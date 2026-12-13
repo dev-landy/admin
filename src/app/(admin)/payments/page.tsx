@@ -82,7 +82,7 @@ function PaymentsPageContent() {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-      <PageHeader title="납부 목록" description="청구월과 실제 납부일을 각각 지정해 내역을 찾습니다. 두 기간의 시작과 종료를 모두 포함합니다." extra={<Space wrap>{returnPath && <ClientLinkButton href={returnPath}>이전 화면</ClientLinkButton>}<ClientLinkButton href={relatedListPath("/payments/duplicates", { tenantId }, currentPath)}>중복 납부 확인</ClientLinkButton></Space>} />
+      <PageHeader title="납부 목록" extra={<Space wrap>{returnPath && <ClientLinkButton href={returnPath}>이전 화면</ClientLinkButton>}<ClientLinkButton href={relatedListPath("/payments/duplicates", { tenantId }, currentPath)}>중복 납부 확인</ClientLinkButton></Space>} />
       <section aria-label="검색 조건과 조회 결과">
         <FilterSection><Form form={filterForm} name="payments-filters" layout="vertical" className="admin-filter-bar" onFinish={applyFilters} onValuesChange={(changed) => {
           if ("userId" in changed) filterForm.setFieldsValue({ propertyId: undefined, tenantId: undefined });

@@ -44,10 +44,10 @@ export function DashboardHome() {
   const queries = useDashboard(!sample, range);
   if (!sample) return <LiveDashboard range={range} onRangeChange={setRange} queries={queries} onSample={() => setSample(true)} />;
   return <div className={styles.home}>
-    <PageHeader title="홈" description="임대인이 관리를 시작하고, 다음 주에도 Landy를 사용하는지 확인합니다." extra={<Space><Text>예시 데이터 보기</Text><Switch aria-label="예시 데이터 보기" checked={sample} onChange={setSample} /></Space>} />
-    <Alert showIcon type={sample ? "warning" : "info"} title={sample ? "실제 운영 수치가 아닌 예시 데이터입니다." : "데이터 연결 대기"} description={sample ? "화면 구성을 확인하기 위한 고정 예시입니다. PostHog·Google Ads의 실제 집계 결과가 아닙니다." : "PostHog·Google Ads 집계가 아직 연결되지 않았습니다. 연결 전 수치는 0 대신 미집계로 표시합니다."} />
+    <PageHeader title="홈" extra={<Space><Text>예시 데이터 보기</Text><Switch aria-label="예시 데이터 보기" checked={sample} onChange={setSample} /></Space>} />
+    <Alert showIcon type={sample ? "warning" : "info"} title={sample ? "실제 운영 수치가 아닌 예시 데이터입니다." : "데이터 연결 대기"} />
     <SignupOverview sample />
-    <div className={styles.period}><Space wrap><Tag>{sample ? "예시 기간" : "집계 기준"}</Tag><Text>{sample ? "2026.09.13 – 2026.10.12" : "최근 30일 · 오늘 제외"}</Text><Text type="secondary">KST · 주간 유지율은 월요일–일요일, 완료된 두 주 기준</Text></Space></div>
+    <div className={styles.period}><Space wrap><Tag>{sample ? "예시 기간" : "집계 기준"}</Tag><Text>{sample ? "2026.09.13 – 2026.10.12" : "최근 30일 · 오늘 제외"}</Text></Space></div>
     <Row gutter={[16, 16]}>{metrics.map(metric => <Col xs={24} sm={12} xl={6} key={metric.title}><Card className={styles.metric}><Statistic title={metric.title} value={sample ? metric.value : "—"} suffix={sample ? metric.suffix : undefined} /><Text type="secondary">{sample ? metric.description : "미집계"}</Text></Card></Col>)}</Row>
     <Row gutter={[20, 20]}>
       <Col xs={24} xl={12}><Card title="실제로 관리하는 임대인" className={styles.panel}>
@@ -60,20 +60,16 @@ export function DashboardHome() {
       <Col xs={24} xl={12}><Card title="로그인 후 관리 전환" className={styles.panel}>
         <Paragraph type="secondary">{sample ? "9.13 – 10.12 로그인 사용자" : "기간 내 로그인 사용자"} · 기간 내 첫 로그인 후 7일 이내</Paragraph>
         {sample ? [["로그인 성공", 120, 100], ["계약·세입자 등록 완료", 75, 62.5], ["등록 후 수납·미납 현황 확인", 48, 40]].map(([label, count, percent]) => <div key={label} className={styles.step}><div className={styles.stepLabel}><Text>{label}</Text><Text>{count}명 · {percent}%</Text></div><Progress percent={Number(percent)} showInfo={false} strokeColor="var(--admin-primary-fill)" /></div>) : <Pending source="PostHog" />}
-        <Text type="secondary">수납 확인은 정보 관리 이용자의 필수 성공 조건이 아닙니다.</Text>
       </Card></Col>
     </Row>
     <Card title="다음 주에도 사용하고 있나요?" extra={<Tag>주간 리텐션</Tag>}>
-      <Paragraph type="secondary">첫 핵심 활동 주별로, 같은 유저가 이후 각 주에도 핵심 활동을 한 비율입니다.</Paragraph>
       {sample ? <Table rowKey="week" pagination={false} size="middle" scroll={{ x: 620 }} dataSource={cohorts} columns={[
         { title: "첫 활동 주", dataIndex: "week" }, { title: "임대인", dataIndex: "users", render: value => `${value}명` },
         ...["시작 주", "1주 후", "2주 후", "3주 후"].map((title, index) => ({ title, key: title, render: (_: unknown, row: typeof cohorts[number]) => { const value = row.values[index]; return typeof value === "number" ? <span className={styles.heat} style={{ background: `color-mix(in srgb, var(--admin-primary-fill) ${value / 4}%, var(--admin-surface))` }}>{value}%</span> : <Text type="secondary">{value}</Text>; } })),
       ]} /> : <Pending source="PostHog" />}
-      <Paragraph type="secondary" className={styles.footnote}>진행 중인 주은 ‘집계 중’, 아직 시작되지 않은 주은 ‘—’로 표시합니다.</Paragraph>
     </Card>
     <Card title="광고가 가입으로 이어지나요?" extra={<Tag>Google Ads</Tag>}>
       {sample ? <><div className={styles.adStats}><Statistic title="광고비" value={480000} prefix="₩" /><Statistic title="가입 전환" value={40} suffix="건" /><Statistic title="가입 CPA" value={12000} prefix="₩" /></div><Table rowKey="name" pagination={false} scroll={{ x: 520 }} dataSource={campaigns} columns={[{ title: "캠페인", dataIndex: "name" }, { title: "광고비", dataIndex: "cost", align: "right", render: won }, { title: "가입 전환", dataIndex: "conversions", align: "right", render: value => `${value}건` }, { title: "가입 CPA", dataIndex: "cpa", align: "right", render: won }]} /></> : <Pending source="Google Ads" />}
-      <Paragraph type="secondary" className={styles.footnote}>Google Ads 귀속 기준이며 최근 전환은 지연 반영될 수 있습니다.</Paragraph>
     </Card>
     <details className={styles.definitions}><summary>지표 정의와 집계 기준</summary><Title level={5}>활성 임대인</Title><Paragraph>계약·세입자 상세 조회·등록·수정 또는 수납·미납 현황 조회·처리 유저를 중복 없이 집계합니다. 자동 화면 노출·백그라운드 이벤트·내부 계정은 제외합니다.</Paragraph><Title level={5}>로그인 후 계약 등록률</Title><Paragraph>기간 내 첫 로그인 후 7일 내 계약·세입자 등록을 완료한 비율입니다. 기간 내 첫 로그인 후 7일이 지나지 않은 유저는 분모에서 제외합니다.</Paragraph><Title level={5}>주간 유지율과 리텐션 표</Title><Paragraph>상단 유지율은 지지난주 전체 핵심 활동 유저 기준입니다. 표는 최초 핵심 활동 주별 신규 집단을 추적하므로 서로 다른 지표입니다.</Paragraph></details>
   </div>;

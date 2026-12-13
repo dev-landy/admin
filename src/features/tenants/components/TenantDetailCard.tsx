@@ -76,11 +76,11 @@ export function TenantDetailCard({ tenant, returnPath = "/tenants", currentPath 
     <Card className={styles.settings} title={<Typography.Title level={2} style={{ margin: 0, fontSize: 18 }}>알림 설정</Typography.Title>}>
       <div className="admin-detail-grid">
         <div className="admin-setting-row">
-          <div><Typography.Text strong>임대인 푸시 알림</Typography.Text><div className="admin-detail-meta">임대인이 앱에서 설정한 푸시 수신 상태</div></div>
+          <div><Typography.Text strong>임대인 푸시 알림</Typography.Text></div>
           <Tag color={tenant.notifyEnabled ? "green" : "default"}>{tenant.notifyEnabled ? "활성" : "비활성"}</Tag>
         </div>
         <div className="admin-setting-row">
-          <div><Typography.Text strong>납부일 알림톡</Typography.Text><div className="admin-detail-meta">세입자에게 발송합니다. 임대인의 세입자 알림톡 설정도 켜져 있어야 나갑니다.</div></div>
+          <div><Typography.Text strong>납부일 알림톡</Typography.Text></div>
           <Switch aria-label="납부일 알림톡" checked={tenant.dueAlimtalkEnabled} loading={isUpdating} disabled={isUpdating || isDeleting}
             checkedChildren="수신" unCheckedChildren="미수신" onChange={handleDueAlimtalkChange} />
         </div>

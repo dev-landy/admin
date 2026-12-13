@@ -74,7 +74,7 @@ function UsersPageContent() {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-      <PageHeader title="유저 관리" description="이메일·전화번호로 전체 사용자를 검색하거나 정확한 ID로 찾습니다." />
+      <PageHeader title="유저 관리" />
       <section aria-label="검색 조건과 조회 결과">
         <FilterSection><Form form={filterForm} name="users-filters" layout="vertical" className="admin-filter-bar" onFinish={applyFilters}>
         <Form.Item name="keyword" label="이메일·전화번호" className="admin-filter-keyword admin-filter-field"><Input allowClear placeholder="전체 사용자에서 검색" /></Form.Item>

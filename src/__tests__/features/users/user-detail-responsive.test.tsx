@@ -42,7 +42,7 @@ function Detail({ subject = user }: { subject?: UserDetail }) {
 
 afterEach(() => { jest.restoreAllMocks(); jest.clearAllMocks(); });
 
-test("사용자 상세의 초기 조회·실패·응답·재조회에서 같은 헤더 설명과 복귀 동작을 유지한다", async () => {
+test("사용자 상세의 초기 조회·실패·응답·재조회에서 같은 헤더와 복귀 동작을 유지한다", async () => {
   const params = Promise.resolve({ userId: String(user.userId) });
   const refetch = jest.fn();
   const content = () => <ConfigProvider theme={{ token: { motion: false } }}><App><UserDetailPage params={params} /></App></ConfigProvider>;
@@ -50,15 +50,12 @@ test("사용자 상세의 초기 조회·실패·응답·재조회에서 같은 
   let view!: ReturnType<typeof render>;
   await act(async () => { view = render(content()); });
   const header = screen.getByRole("heading", { name: "사용자 상세" }).closest(".admin-page-header")!;
-  const description = header.querySelector(".admin-page-description")!.textContent;
-  expect(description).toContain("계정과 소속 건물·임차인·기기를 확인");
   expect(screen.getByLabelText("상세 정보를 불러오는 중")).toBeVisible();
 
   mockUserQuery.mockReturnValue({ data: undefined, isLoading: false, isFetching: false, error: new Error("network"), refetch });
   await act(async () => { view.rerender(content()); });
   expect(screen.getByText("사용자 정보를 불러오지 못했습니다.")).toBeVisible();
   expect(screen.getByRole("heading", { name: "사용자 상세" }).closest(".admin-page-header")).toBe(header);
-  expect(header.querySelector(".admin-page-description")).toHaveTextContent(description!);
   fireEvent.click(screen.getByRole("button", { name: "다시 조회" }));
   expect(refetch).toHaveBeenCalledTimes(1);
 
@@ -66,13 +63,12 @@ test("사용자 상세의 초기 조회·실패·응답·재조회에서 같은 
   await act(async () => { view.rerender(content()); });
   expect(screen.getByText(user.email)).toBeVisible();
   expect(screen.getByRole("heading", { name: "사용자 상세" }).closest(".admin-page-header")).toBe(header);
-  expect(header.querySelector(".admin-page-description")).toHaveTextContent(description!);
   expect(screen.queryByLabelText("상세 정보를 불러오는 중")).not.toBeInTheDocument();
 
   mockUserQuery.mockReturnValue({ data: user, isLoading: false, isFetching: true, error: null, refetch });
   await act(async () => { view.rerender(content()); });
   expect(screen.getByText(user.email)).toBeVisible();
-  expect(header.querySelector(".admin-page-description")).toHaveTextContent(description!);
+  expect(screen.getByRole("heading", { name: "사용자 상세" }).closest(".admin-page-header")).toBe(header);
   fireEvent.click(screen.getByRole("button", { name: /이전 화면으로/ }));
   expect(mockPush).toHaveBeenLastCalledWith("/users?page=2");
 });

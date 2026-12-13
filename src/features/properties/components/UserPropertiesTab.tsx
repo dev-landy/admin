@@ -25,7 +25,7 @@ import { formatDateTime, formatTechnicalDateTime } from "@/lib/format/date";
 import { useDeleteProperty, useUserProperties } from "../hooks";
 import type { UserPropertySummary } from "../types";
 import { DeferredPropertyEditModal, DeferredPropertyTenantsModal } from "./DeferredPropertyModals";
-import { PropertyIdentity, PropertyDeletionDescription } from "./PropertyIdentity";
+import { PropertyIdentity } from "./PropertyIdentity";
 import { UserRetainedPropertyDrawer } from "@/features/users/components/UserRetainedRecordDrawer";
 import { TENANT_FILTER_KEYS } from "@/features/tenants/listFilters";
 
@@ -92,7 +92,7 @@ export function UserPropertiesTab({ userId, navigation, readOnly = false }: { us
         { type: "divider" },
         { key: "delete", label: property.activeTenantCount > 0 ? "건물 삭제 · 등록 계약 있음" : data?.properties.length === 1 ? "건물 삭제 · 마지막 건물" : "건물 삭제",
           danger: true, disabled: isDeleting || property.activeTenantCount > 0 || data?.properties.length === 1,
-          confirm: { title: "건물을 삭제하시겠습니까?", description: <PropertyDeletionDescription property={property} />, okText: "삭제" }, onClick: () => handleDelete(property) },
+          confirm: { title: "건물을 삭제하시겠습니까?", description: <PropertyIdentity property={property} />, okText: "삭제" }, onClick: () => handleDelete(property) },
       ]} />;
   }
   const recordDetails = (property: UserPropertySummary) => <dl className="admin-record-fields">

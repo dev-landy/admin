@@ -27,8 +27,6 @@ const UserTenantsTab = dynamic(() => import("@/features/users/components/UserTen
 const UserFcmTab = dynamic(() => import("@/features/users/components/UserFcmTab").then((module) => module.UserFcmTab), { loading: TabLoading });
 const UserSubscriptionTab = dynamic(() => import("@/features/subscriptions/components/UserSubscriptionTab").then((module) => module.UserSubscriptionTab), { loading: TabLoading });
 
-const USER_DETAIL_DESCRIPTION = "계정과 소속 건물·임차인·기기를 확인하고 알림·권한을 관리합니다.";
-
 type Props = { params: Promise<{ userId: string }> };
 
 function UserDetailPageContent({ params }: Props) {
@@ -50,7 +48,7 @@ function UserDetailPageContent({ params }: Props) {
 
   function renderState(content: ReactNode) {
     return <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-      <PageHeader title="사용자 상세" description={USER_DETAIL_DESCRIPTION} />
+      <PageHeader title="사용자 상세" />
       <Button icon={<ArrowLeftOutlined />} onClick={() => router.push(returnPath)}>이전 화면으로</Button>
       {content}
     </Space>;
@@ -71,7 +69,7 @@ function UserDetailPageContent({ params }: Props) {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-      <PageHeader title="사용자 상세" description={readOnly ? "탈퇴 계정과 현재 보관된 건물·임차인 정보를 읽기 전용으로 확인합니다." : USER_DETAIL_DESCRIPTION} />
+      <PageHeader title="사용자 상세" />
       <Flex justify="space-between" align="center" wrap gap={12}>
         <Button icon={<ArrowLeftOutlined />} onClick={() => router.push(returnPath)}>
           이전 화면으로
@@ -87,8 +85,7 @@ function UserDetailPageContent({ params }: Props) {
           ]}
         />}
       </Flex>
-      {readOnly && <Alert type="info" showIcon title="탈퇴 계정 · 보관 정보 읽기 전용"
-        description="현재 남아 있는 보관 정보이며, 탈퇴 당시의 정확한 사본은 아닙니다. 탈퇴 이후 만들어진 내역은 포함하지 않습니다. 삭제된 기기 토큰과 계약서 원본은 조회할 수 없습니다." />}
+      {readOnly && <Alert type="info" showIcon title="탈퇴 계정 · 보관 정보 읽기 전용" />}
       <QueryErrorAlert error={error} title="사용자 정보를 불러오지 못했습니다." onRetry={refetch} isRetrying={isFetching} hasData />
       <UserDetailCard key={`${userId}-${readOnly ? "retained" : "active"}`} user={user} returnPath={returnPath}>
       <Tabs

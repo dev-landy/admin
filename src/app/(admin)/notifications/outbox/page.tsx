@@ -16,7 +16,6 @@ import { UserLookupSelect } from "@/components/EntityLookupSelect";
 import { FilterDateRange } from "@/components/FilterDateRange";
 import { FilterQuickViews } from "@/components/FilterQuickViews";
 import { FilterMore } from "@/components/FilterMore";
-import { OperationalNotice } from "@/components/OperationalNotice";
 import { FilterSection } from "@/components/FilterSection";
 import { FilterActions } from "@/components/FilterActions";
 import { FilterSummary } from "@/components/FilterSummary";
@@ -86,7 +85,7 @@ function OutboxPageContent() {
 
   return (
     <>
-    <PageHeader title="알림 Outbox" description="푸시 발송 대기열과 실패 원인을 확인하고 재처리합니다."
+    <PageHeader title="알림 Outbox"
       extra={
         <Space wrap>
           <RelatedPageBack />
@@ -143,7 +142,6 @@ function OutboxPageContent() {
       }
     />
     <Card>
-      <OperationalNotice title="재큐잉·전체 대기열 발송 안내">재큐잉은 발송 대기 상태로 되돌립니다. 수동 Dispatch는 목록 필터와 관계없이 전체 대기열을 처리합니다. 대상일이 지난 예약 알림은 건너뛰며, 발송 중인 건은 재큐잉할 수 없습니다.</OperationalNotice>
       <FilterQuickViews views={[
         { label: "실패", active: status === "FAILED", onClick: () => applyFilters({ status: status === "FAILED" ? undefined : "FAILED" }) },
         { label: "건너뜀", active: status === "SKIPPED", onClick: () => applyFilters({ status: status === "SKIPPED" ? undefined : "SKIPPED" }) },

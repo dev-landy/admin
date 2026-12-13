@@ -161,7 +161,6 @@ export function PagedTable<T extends object>({
       <span aria-live="polite" aria-atomic="true">{loading ? "조회 중…" : `조회 결과 ${total.toLocaleString("ko-KR")}건`}</span>
       {sortControl && <ListSortSelect {...sortControl} label={ariaLabel} />}
       {!loading && total > 0 && page <= Math.ceil(total / pageSize) && <span className="admin-results-range">{((page - 1) * pageSize + 1).toLocaleString("ko-KR")}–{Math.min(page * pageSize, total).toLocaleString("ko-KR")}번째 · {page}페이지</span>}
-      {!cards && horizontalOverflow && <span className="admin-results-scroll-hint">표 안에서 좌우로 이동하면 나머지 열을 볼 수 있습니다.</span>}
     </div>
     {hasCompactDetails && <span id={rowGuideId} className="admin-visually-hidden">행을 클릭하거나 Enter 또는 Space 키를 눌러 추가 정보를 펼치거나 접을 수 있습니다. 링크와 작업 버튼은 각각의 기능을 실행합니다.</span>}
     {cards ? <div className="admin-record-list">

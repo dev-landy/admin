@@ -250,8 +250,6 @@ test("일시납 기간을 8개월에서 13개월로 바꿔도 입력 총액을 �
   render(<TestForm onFinish={onFinish} initialRentChargeFrequency="ONE_TIME" initialValues={{
     startDate: dayjs("2026-03-20"), endDate: dayjs("2026-11-19"), rentManwon: 800.0001,
   }} />);
-  expect(screen.getByText("계약 기간 전체의 임대료 합계입니다.")).toBeInTheDocument();
-  expect(screen.getByText("시작월에 납부하며, 시작일보다 이르면 시작일로 맞춥니다.")).toBeInTheDocument();
   const end = screen.getByLabelText("계약 종료일");
   fireEvent.change(end, { target: { value: "2027-04-19" } });
   fireEvent.blur(end);
@@ -520,7 +518,6 @@ test("만원을 기본 표시하고 단위만 바꾸면 입력값과 실제 금�
     );
 
     expect(screen.getByLabelText("계약 시작일")).toBeDisabled();
-    expect(screen.getByText("계약기간 일시납의 시작일은 등록 후 수정할 수 없습니다.")).toBeInTheDocument();
     const descriptionIds = screen.getByLabelText("계약 시작일").getAttribute("aria-describedby")?.split(/\s+/) ?? [];
     expect(descriptionIds.some((id) => document.getElementById(id)?.textContent?.includes("계약기간 일시납의 시작일은 등록 후 수정할 수 없습니다."))).toBe(true);
   });

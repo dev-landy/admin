@@ -186,7 +186,6 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
             <Form.Item
               label="최신 버전"
               name="latestVersion"
-              extra="사용자에게 보여줄 버전 문자열입니다. 예: 1.4.2"
               rules={textRules("최신 버전을 입력하세요.")}
             >
               <Input placeholder="1.4.2" />
@@ -197,7 +196,6 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
                   <Form.Item
                     label="최신 빌드 번호"
                     name="latestBuildNumber"
-                    extra={`${MIN_BUILD_NUMBER} 이상의 정수로 입력합니다.`}
                     rules={buildNumberRules("최신 빌드 번호를 입력하세요.")}
                   >
                     <InputNumber min={MIN_BUILD_NUMBER} precision={0} style={{ width: "100%" }} />
@@ -205,7 +203,6 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
                   <Form.Item
                     label="최소 지원 빌드 번호"
                     name="minSupportedBuildNumber"
-                    extra={`${MIN_BUILD_NUMBER} 이상, 최신 빌드 번호 이하입니다. 이 번호보다 낮은 빌드는 강제 업데이트 대상이 됩니다.`}
                     // 최신 빌드 번호가 바뀌면 이 필드 규칙을 다시 확인해야 한다.
                     dependencies={["latestBuildNumber"]}
                     rules={[
@@ -231,7 +228,6 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
             <Form.Item
               label="스토어 URL"
               name="storeUrl"
-              extra="업데이트 안내에서 열 스토어 주소입니다."
               // 형식 오류 하나에 같은 안내가 두 번 뜨지 않게 첫 실패에서 멈춘다.
               validateFirst
               rules={[

@@ -316,54 +316,48 @@ function BatchScheduleEditor({ schedule, onClose, disabled = false }: Props) {
         )}
 
         {values.mode === "hourlyRange" && (
-          <>
-            <div style={{ marginBottom: 24 }}><FormFieldGrid columns={3}>
-              <Form.Item
-                label={`시작 시 (0~${MAX_HOUR})`}
-                name="startHour"
-                rules={rangeRules("시작 시를 입력하세요.", 0, MAX_HOUR)}
-              >
-                <InputNumber min={0} max={MAX_HOUR} />
-              </Form.Item>
-              <Form.Item
-                label={`종료 시 (0~${MAX_HOUR})`}
-                name="endHour"
-                // 시작 시가 바뀌면 종료 시 규칙을 다시 확인해야 한다.
-                dependencies={["startHour"]}
-                rules={[
-                  ...rangeRules("종료 시를 입력하세요.", 0, MAX_HOUR),
-                  ({ getFieldValue }) => ({
-                    validator: (_rule, value) => {
-                      const startHour: unknown = getFieldValue("startHour");
-                      if (!isNumber(value) || !isNumber(startHour) || startHour <= value) {
-                        return Promise.resolve();
-                      }
-                      return Promise.reject(new Error("종료 시는 시작 시보다 빠를 수 없습니다."));
-                    },
-                  }),
-                ]}
-              >
-                <InputNumber min={0} max={MAX_HOUR} />
-              </Form.Item>
-              <Form.Item
-                label={`분 (0~${MAX_MINUTE})`}
-                name="minute"
-                rules={rangeRules("분을 입력하세요.", 0, MAX_MINUTE)}
-              >
-                <InputNumber min={0} max={MAX_MINUTE} />
-              </Form.Item>
-            </FormFieldGrid></div>
-            <div style={{ marginBottom: 24 }}>
-              <Text type="secondary">시작 시는 종료 시보다 늦을 수 없습니다.</Text>
-            </div>
-          </>
+          <div style={{ marginBottom: 24 }}><FormFieldGrid columns={3}>
+            <Form.Item
+              label={`시작 시 (0~${MAX_HOUR})`}
+              name="startHour"
+              rules={rangeRules("시작 시를 입력하세요.", 0, MAX_HOUR)}
+            >
+              <InputNumber min={0} max={MAX_HOUR} />
+            </Form.Item>
+            <Form.Item
+              label={`종료 시 (0~${MAX_HOUR})`}
+              name="endHour"
+              // 시작 시가 바뀌면 종료 시 규칙을 다시 확인해야 한다.
+              dependencies={["startHour"]}
+              rules={[
+                ...rangeRules("종료 시를 입력하세요.", 0, MAX_HOUR),
+                ({ getFieldValue }) => ({
+                  validator: (_rule, value) => {
+                    const startHour: unknown = getFieldValue("startHour");
+                    if (!isNumber(value) || !isNumber(startHour) || startHour <= value) {
+                      return Promise.resolve();
+                    }
+                    return Promise.reject(new Error("종료 시는 시작 시보다 빠를 수 없습니다."));
+                  },
+                }),
+              ]}
+            >
+              <InputNumber min={0} max={MAX_HOUR} />
+            </Form.Item>
+            <Form.Item
+              label={`분 (0~${MAX_MINUTE})`}
+              name="minute"
+              rules={rangeRules("분을 입력하세요.", 0, MAX_MINUTE)}
+            >
+              <InputNumber min={0} max={MAX_MINUTE} />
+            </Form.Item>
+          </FormFieldGrid></div>
         )}
 
         {values.mode === "manual" && (
           <Form.Item
             label="크론 식"
             name="cronExpression"
-            extra={<Text type="secondary">Spring 크론 형식(초 분 시 일 월 요일)입니다. 예: 0 0 9 * * *</Text>}
             rules={[{ required: true, whitespace: true, message: "크론 식을 입력하세요." }]}
           >
             <Input maxLength={100} placeholder="0 0 9 * * *" />

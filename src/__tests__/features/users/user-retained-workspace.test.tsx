@@ -64,10 +64,9 @@ test("상세 재조회에서 탈퇴가 확인되면 이전 역할 변경 확인�
   expect(mockMutate).not.toHaveBeenCalled();
 });
 
-test("사용자 상세의 서버 탈퇴 상태가 전체 탭에 읽기 전용으로 전달되고 보관 범위를 설명한다", async () => {
+test("사용자 상세의 서버 탈퇴 상태가 전체 탭에 읽기 전용으로 전달된다", async () => {
   await act(async () => { render(shell(<UserDetailPage params={Promise.resolve({ userId: "150" })} />)); });
   expect(screen.getByText("탈퇴 계정 · 보관 정보 읽기 전용")).toBeVisible();
-  expect(screen.getByText(/탈퇴 당시의 정확한 사본은 아닙니다/)).toBeVisible();
   expect(screen.getByRole("tab", { name: "보관 건물" })).toBeVisible();
   expect(screen.getByRole("tab", { name: "보관 임차인" })).toBeVisible();
   expect(screen.getByRole("button", { name: "보관 임차인 보기" })).toBeVisible();

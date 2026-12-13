@@ -164,11 +164,9 @@ export function ContractDocumentPropertyField({ userId, value, onChange, onAvail
       afterClose={() => selectRef.current?.focus()}
     >
       <Space orientation="vertical" size={20} style={{ width: "100%", marginTop: 12 }}>
-        <Text type="secondary">{modal === "new" ? "이 임대인의 건물을 추가하고, 등록할 건물로 선택합니다." : "계약서 원본과 건물의 이름·주소를 대조해 주세요."}</Text>
         {modal && <PropertyDraftForm submitRef={propertyFormRef} disabled={disabled} onFinish={applyBuilding}
           initialValues={modal === "new" ? { name: "", address: "" } : { name: building?.name ?? "", address: building?.address ?? "" }} />}
-        <Alert type="info" showIcon title="계약 등록을 눌렀을 때 함께 저장합니다."
-          description={modal === "edit" && value.kind === "existing" ? "수정된 건물 이름과 주소는 이 건물의 다른 계약에도 표시됩니다." : "현재 입력한 임차인 정보는 그대로 유지됩니다."} />
+        {modal === "edit" && value.kind === "existing" && <Alert type="info" showIcon title="수정된 건물 이름과 주소는 이 건물의 다른 계약에도 표시됩니다." />}
       </Space>
     </Modal>
   </>;

@@ -11,7 +11,6 @@
 .step { margin: 18px 0; }
 .stepLabel { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .heat { display: block; padding: 8px 12px; border-radius: 4px; text-align: center; color: var(--admin-text); font-variant-numeric: tabular-nums; }
-.footnote { margin-top: 16px; margin-bottom: 0 !important; }
 .adStats { display: flex; flex-wrap: wrap; gap: 24px 48px; margin-bottom: 24px; }
 .definitions { color: var(--admin-text-secondary); padding: 0 4px; }
 .definitions summary { cursor: pointer; padding: 8px 0; }

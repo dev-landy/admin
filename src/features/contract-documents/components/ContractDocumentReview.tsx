@@ -2,8 +2,8 @@
 
 import { type RefObject, useCallback, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, App, Button, Card, Flex, Form, Input, Modal, Popconfirm, Select, Space, Spin, Switch, Tag, Typography } from "antd";
-import { ArrowLeftOutlined, LockOutlined } from "@ant-design/icons";
+import { Alert, App, Button, Card, Flex, Form, Input, Modal, Popconfirm, Select, Space, Spin, Switch, Tag, Tooltip, Typography } from "antd";
+import { ArrowLeftOutlined } from "@ant-design/icons";
 
 import {
   useContractDocument, useContractDocumentDraft, useContractDocumentFiles, useRegisterContractDocument, useRejectContractDocument,
@@ -121,9 +121,8 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
     : !propertyAvailable ? "등록할 건물을 선택하거나 새 건물 정보를 완성해 주세요."
     : watchedValues?.rentChargeFrequency === "ONE_TIME" && watchedValues.billingTiming === "POSTPAID" ? "계약기간 일시납은 선불로 설정해 주세요."
     : !((watchedValues?.rentManwon ?? 0) >= 0) ? "임대료는 0 이상으로 입력해 주세요."
-    : missingTenantFields.length > 0 ? `필수 입력: ${missingTenantFields.join(" · ")}. 값을 입력하면 등록 버튼이 활성화됩니다.`
+    : missingTenantFields.length > 0 ? `필요: ${missingTenantFields.join(" · ")}`
     : undefined;
-
 
   // PATCH는 본문 없이 성공한다. 생략한 필드를 서버가 유지할 수 있으므로 저장 이후에만 확정값을 다시 읽는다.
   async function syncSavedTenant() {
@@ -245,7 +244,6 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
         {isPendingReview && <ContractDocumentPropertyField userId={document.userId} value={propertySelection}
           onChange={setPropertySelection} onAvailabilityChange={setPropertyAvailable} onDirtyChange={setPropertyDraftDirty} disabled={isBusy} />}
         <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-          <Text type="secondary">{isPendingReview ? "원본과 입력값을 확인한 뒤 등록해 주세요." : "납부 방식과 임대료 납부 유형은 변경할 수 없습니다."}</Text>
           {savedTenantState === "failed" && <Alert type="warning" showIcon title="저장 완료 · 저장된 정보 조회 실패"
             description="중복 저장을 막기 위해 입력을 잠시 잠갔습니다. 저장된 정보를 다시 확인해 주세요."
             action={<Button onClick={retrySavedTenantLookup}>저장된 정보 다시 조회</Button>} />}
@@ -258,10 +256,15 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
             }}>
             <TenantInfoFormFields form={form} contractTypeEditable={isPendingReview} billingTimingEditable={isPendingReview} rentChargeFrequencyEditable={isPendingReview} skipAuxiliaryTabStops />
             {isPendingReview ? <ContractDocumentActions ref={actionBarRef}>
-              <RowActions subject="계약서 등록" primary={<Button type="primary" htmlType="submit" block loading={registerMutation.isPending || updateTenantMutation.isPending}
-                aria-describedby={submitDisabledReason ? submitReasonId : undefined} disabled={isBusy || savedTenantState !== "idle" || !canSubmit}>계약 등록</Button>} items={[]} />
+              <RowActions subject="계약서 등록" primary={<Tooltip title={submitDisabledReason}>
+                {/* 비활성 버튼은 포인터 이벤트를 받지 않으므로 감싼 요소에서 툴팁을 연다. */}
+                <span className={styles.submitWrapper}>
+                  <Button type="primary" htmlType="submit" block loading={registerMutation.isPending || updateTenantMutation.isPending}
+                    aria-describedby={submitDisabledReason ? submitReasonId : undefined} disabled={isBusy || savedTenantState !== "idle" || !canSubmit}>계약 등록</Button>
+                  {submitDisabledReason && <span id={submitReasonId} className="admin-visually-hidden">{submitDisabledReason}</span>}
+                </span>
+              </Tooltip>} items={[]} />
               <RowActions subject="계약서 반려" primary={<Button danger htmlType="button" disabled={isBusy} onClick={openRejectionModal}>반려</Button>} items={[]} />
-              {submitDisabledReason && <p id={submitReasonId} style={{ gridColumn: "1 / -1", margin: 0, color: "var(--admin-text-muted)", fontSize: 12 }}>{submitDisabledReason}</p>}
             </ContractDocumentActions> : <ContractDocumentActions ref={actionBarRef}>
               <Button type="primary" htmlType="submit" block loading={updateTenantMutation.isPending}
                 disabled={isBusy || savedTenantState !== "idle" || !canSubmit || !isDirty}>수정</Button>
@@ -270,40 +273,32 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
         </Space>
       </Card>
       {isPendingReview && (draftQuery.data || draftQuery.isError) && <Card title="이전 검수 입력" size="small">
-        <Space orientation="vertical" style={{ width: "100%" }}>
-          <Text type="secondary">이전에 보관한 검수 입력값이 있으면 다시 불러올 수 있습니다.</Text>
-          {draftQuery.isError ? <Alert type="warning" showIcon
-            title={errorMessage(draftQuery.error, "이전 검수 입력을 불러오지 못했습니다. 원본을 확인해 직접 입력할 수 있습니다.")}
-            action={<Button size="small" onClick={() => draftQuery.refetch()}>이전 입력 다시 조회</Button>} /> : (
-            <Popconfirm title="이전 검수 입력을 불러올까요?" description="현재 입력값을 이전 검수 입력으로 바꿉니다."
-              okText="불러오기" cancelText="취소" disabled={isBusy} onConfirm={() => applyValues(draftQuery.data!.values)}>
-              <Button disabled={isBusy}>이전 검수 입력 불러오기</Button>
-            </Popconfirm>
-          )}
-        </Space>
+        {draftQuery.isError ? <Alert type="warning" showIcon
+          title={errorMessage(draftQuery.error, "이전 검수 입력을 불러오지 못했습니다. 원본을 확인해 직접 입력할 수 있습니다.")}
+          action={<Button size="small" onClick={() => draftQuery.refetch()}>이전 입력 다시 조회</Button>} /> : (
+          <Popconfirm title="이전 검수 입력을 불러올까요?" description="현재 입력값을 이전 검수 입력으로 바꿉니다."
+            okText="불러오기" cancelText="취소" disabled={isBusy} onConfirm={() => applyValues(draftQuery.data!.values)}>
+            <Button disabled={isBusy}>이전 검수 입력 불러오기</Button>
+          </Popconfirm>
+        )}
       </Card>}
       <Modal title="계약서 반려" open={rejectionModalOpen} onOk={handleReject} onCancel={closeRejectionModal}
         okText="반려 확정" cancelText="취소" confirmLoading={rejectMutation.isPending}
         okButtonProps={{ danger: true, disabled: !rejectionReason || isBusy }} cancelButtonProps={{ disabled: isBusy }}
         closable={!isBusy} mask={{ closable: !isBusy }} keyboard={!isBusy} destroyOnHidden>
         <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-          <Text>사유를 선택한 뒤 반려를 확정해 주세요.</Text>
-          <Text type="secondary">반려한 계약서 원본은 보존되며 완료 목록에서 다시 열람할 수 있습니다.</Text>
           <Form layout="vertical">
             <Form.Item label="반려 사유" htmlFor="contract-rejection-reason" required>
               <Select<ContractDocumentRejectionReason | ""> id="contract-rejection-reason" aria-label="반려 사유" options={REJECTION_OPTIONS}
                 value={rejectionReason ?? ""} onChange={selectRejectionReason} disabled={isBusy} style={{ width: "100%" }} />
             </Form.Item>
-            {!rejectionReason && <p id={rejectionSettingsHintId} className={styles.rejectionSettingsNotice} role="status">
-              <LockOutlined aria-hidden="true" />
-              <span>반려 사유를 먼저 선택해 주세요.</span>
-            </p>}
+            {!rejectionReason && <span id={rejectionSettingsHintId} className="admin-visually-hidden">반려 사유를 먼저 선택해 주세요.</span>}
             <Card size="small" className={styles.rejectionSettings} role="group" aria-label="반려 결과 알림 설정"
               aria-disabled={!rejectionReason} aria-describedby={!rejectionReason ? rejectionSettingsHintId : undefined}>
               <Space orientation="vertical" size={8} style={{ width: "100%" }}>
                 <Flex align="center" justify="space-between" gap={12}>
                   <Text id="contract-rejection-notification-label">사용자에게 결과 알림 보내기</Text>
-                  <Switch aria-labelledby="contract-rejection-notification-label" aria-describedby="contract-rejection-notification-effect"
+                  <Switch aria-labelledby="contract-rejection-notification-label"
                     checkedChildren="켬" unCheckedChildren="끔" checked={rejectionNotifyUser} onChange={changeRejectionNotification}
                     disabled={isBusy || !rejectionReason} />
                 </Flex>
@@ -311,16 +306,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
                   <Tag>{rejectionNotificationOverridden ? "직접 변경" : "사유 기본값"}</Tag>
                   <Text type="secondary">{REJECTION_NOTIFICATION_DEFAULTS[rejectionReason] ? "기본: 알림 켬" : "기본: 알림 끔"}</Text>
                 </Space>}
-                <Text id="contract-rejection-notification-effect" type="secondary" aria-live="polite">
-                  {!rejectionReason ? "사유를 선택하면 알림 기본값이 적용됩니다." : rejectionNotifyUser
-                    ? "이 계약서의 반려 결과를 인앱 알림과 푸시로 알립니다."
-                    : "이 계약서는 인앱 알림과 푸시 없이 반려 처리합니다."}
-                </Text>
-                <Form.Item label="푸시 메시지" htmlFor={rejectionMessageId}
-                  extra={rejectionNotifyUser
-                    ? "기본 문구를 수정할 수 있습니다. 비워 두면 공통 반려 안내를 보냅니다."
-                    : "알림을 켜면 메시지를 작성할 수 있습니다."}
-                  style={{ marginBottom: 0 }}>
+                <Form.Item label="푸시 메시지" htmlFor={rejectionMessageId} style={{ marginBottom: 0 }}>
                   <Input.TextArea id={rejectionMessageId} value={rejectionMessage} onChange={(event) => setRejectionMessage(event.target.value)}
                     placeholder="예: 계약서 하단이 잘려 있어요. 전체 내용이 보이도록 다시 촬영해 주세요."
                     maxLength={255} showCount styles={{ root: { marginBottom: 22 } }}
@@ -343,8 +329,7 @@ function ContractDocumentForm({ document, onCompleted, actionBarRef }: { documen
     queryKey: tenantKeys.detail(document.tenantId ?? 0),
     queryFn: () => fetchTenant(document.tenantId!), enabled: isRegistered, refetchOnMount: "always",
   });
-  if (document.status === "REJECTED") return <Alert type="info" showIcon title="반려된 계약서입니다."
-    description="보존된 계약서 원본을 이 화면에서 확인할 수 있습니다." />;
+  if (document.status === "REJECTED") return <Alert type="info" showIcon title="반려된 계약서입니다." />;
   // 최초 진입에서는 캐시보다 이번 조회 결과를 기준으로 폼을 만든다. 이후 조회는 편집 중인 폼을 유지한다.
   if (isRegistered && initialTenantValues === null && tenantQuery.isFetchedAfterMount && tenantQuery.isSuccess && !tenantQuery.isFetching) {
     setInitialTenantValues(fromTenantDetail(tenantQuery.data));
@@ -391,7 +376,6 @@ export function ContractDocumentReview({ documentId, onBack, continuation }: {
           isLoading={filesQuery.isPending} hasError={filesQuery.isError} isRefreshing={filesQuery.isFetching}
           onRefresh={refreshSource} actionBarRef={actionBarRef}>
           <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-            <Text type="secondary">원본에는 개인정보가 포함되어 있을 수 있습니다.<br />검수 목적으로만 열람해 주세요.</Text>
             {filesQuery.isPending ? <Spin /> : filesQuery.isError ? <Alert type="error" showIcon title={errorMessage(filesQuery.error, "원본을 불러오지 못했습니다. 보관 기간이나 접근 권한을 확인해 주세요.")} /> :
               <>{filesQuery.data?.files.length === 0 && <Alert type="info" showIcon title="열람할 수 있는 계약서 원본이 없습니다." description="보관 기간이 지났거나 파일이 삭제되었을 수 있습니다." />}{filesQuery.data?.files.map((file) => <ContractDocumentSourceImage
                 key={JSON.stringify([file.fileId, file.url, filesQuery.dataUpdatedAt])} file={file}

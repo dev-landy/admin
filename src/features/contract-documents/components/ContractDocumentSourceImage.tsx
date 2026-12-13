@@ -2,7 +2,7 @@
 
 import { RefreshButton } from "@/components/RefreshButton";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Button, Grid, Image } from "antd";
 import { RotateRightOutlined } from "@ant-design/icons";
 
@@ -31,7 +31,6 @@ export function ContractDocumentSourceImage({ file, isRefreshing, onRefresh }: {
   onRefresh: () => void;
 }) {
   const isSplitView = Grid.useBreakpoint().xl ?? true;
-  const zoomDescriptionId = useId();
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(100);
   const [rotation, setRotation] = useState(0);
@@ -137,9 +136,7 @@ export function ContractDocumentSourceImage({ file, isRefreshing, onRefresh }: {
         disabled={aspectRatio === null} onClick={() => setRotation((value) => (value + 90) % 360)}>90° 회전</Button>
       <span className="admin-visually-hidden" role="status">계약서 {page}페이지 회전 {rotation}도</span>
     </div>
-    <span id={zoomDescriptionId} className="admin-visually-hidden">핀치로 확대·축소하거나 +, -, 0 키를 사용할 수 있습니다.</span>
     <div ref={viewportRef} className={styles.imageViewport} tabIndex={0} role="region" aria-label={`계약서 ${page}페이지 확대 원본`}
-      aria-describedby={zoomDescriptionId}
       onKeyDown={(event) => {
         if (event.ctrlKey || event.metaKey || event.altKey) return;
         if (event.key === "+" || event.key === "=") {

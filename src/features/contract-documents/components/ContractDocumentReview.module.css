@@ -77,15 +77,7 @@
 
 .actions :global(.admin-row-actions:first-child) { width: 100%; }
 .actions > :only-child { grid-column: 1 / -1; }
-
-.rejectionSettingsNotice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 8px;
-  color: var(--admin-text-secondary);
-  line-height: 1.5;
-}
+.submitWrapper { display: block; width: 100%; }
 
 .rejectionSettings[aria-disabled="true"] {
   background: var(--admin-surface-subtle);

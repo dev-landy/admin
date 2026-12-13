@@ -130,7 +130,7 @@ test("매월 초안도 종료일이 없으면 등록을 막고 입력 후에만 
   const end = screen.getByLabelText("계약 종료일");
   expect(end).toHaveAttribute("aria-required", "true");
   expect(submit).toBeDisabled();
-  expect(await screen.findByText(/필수 입력: 계약 종료일/)).toBeInTheDocument();
+  await waitFor(() => expect(submit).toHaveAccessibleDescription(/필요: 계약 종료일/));
   fireEvent.submit(end.closest("form")!);
   expect(await screen.findByText("계약 종료일을 선택해 주세요.")).toBeInTheDocument();
   expect(mockRegister).not.toHaveBeenCalled();
@@ -705,7 +705,6 @@ test("반려 사유를 선택한 뒤 첫 항목으로 돌아오면 확정과 알
   expect(within(dialog).getByLabelText("푸시 메시지")).toBeDisabled();
   expect(within(dialog).getByLabelText("푸시 메시지")).toHaveValue("");
   expect(within(dialog).queryByText("직접 변경")).not.toBeInTheDocument();
-  expect(within(dialog).getByText("사유를 선택하면 알림 기본값이 적용됩니다.")).toBeInTheDocument();
   fireEvent.click(confirm);
   expect(mockReject).not.toHaveBeenCalled();
 
@@ -748,7 +747,6 @@ test("반려 사유 네 가지의 알림·문구 기본값을 표시·전송하�
     expect(message).toHaveValue(notificationMessage);
     if (notifyUser) expect(message).toBeEnabled();
     else expect(message).toBeDisabled();
-    expect(within(dialog).getByText(notifyUser ? "이 계약서의 반려 결과를 인앱 알림과 푸시로 알립니다." : "이 계약서는 인앱 알림과 푸시 없이 반려 처리합니다.")).toBeInTheDocument();
     fireEvent.click(confirm);
     await waitFor(() => expect(mockReject).toHaveBeenNthCalledWith(index + 1, DOCUMENT.documentId, {
       reason, notifyUser, ...(notifyUser ? { notificationMessage } : {}),
@@ -827,7 +825,6 @@ test("기본 알림이 꺼진 중복 제출은 빈 메시지를 표시하고 알
   expect(within(dialog).getByText("푸시 메시지", { selector: "label" })).toBeInTheDocument();
   expect(message).toHaveValue("");
   expect(message).toBeDisabled();
-  expect(within(dialog).getByText("알림을 켜면 메시지를 작성할 수 있습니다.")).toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole("switch", { name: "사용자에게 결과 알림 보내기" }));
   expect(message).toBeEnabled();
   expect(message).toHaveValue("");
@@ -854,8 +851,6 @@ test("반려 모달을 취소하면 요청하지 않고 다시 열 때 사유와
   expect(within(reopenedDialog).getByRole("button", { name: "반려 확정" })).toBeDisabled();
   expect(within(reopenedDialog).getByRole("switch", { name: "사용자에게 결과 알림 보내기" })).toBeDisabled();
   expect(within(reopenedDialog).queryByText("직접 변경")).not.toBeInTheDocument();
-  expect(within(reopenedDialog).getByText("사유를 선택하면 알림 기본값이 적용됩니다.")).toBeInTheDocument();
-  expect(within(reopenedDialog).queryByText("이 계약서는 인앱 알림과 푸시 없이 반려 처리합니다.")).not.toBeInTheDocument();
   expect(within(reopenedDialog).getByLabelText("푸시 메시지")).toHaveValue("");
 });
 
@@ -987,7 +982,6 @@ test("반려 문서는 읽기 전용이며 등록과 초안 조회를 제공하�
   mockDocument.mockResolvedValue({ ...DOCUMENT, status: "REJECTED" });
   renderReview();
   expect(await screen.findByText("반려된 계약서입니다.")).toBeInTheDocument();
-  expect(screen.getByText("보존된 계약서 원본을 이 화면에서 확인할 수 있습니다.")).toBeInTheDocument();
   expect(await openOriginal()).toHaveAttribute("src", "https://example.test/contract.jpg");
   expect(mockFiles).toHaveBeenCalledWith(DOCUMENT.documentId);
   expect(screen.queryByRole("button", { name: "계약 등록" })).not.toBeInTheDocument();
@@ -1158,7 +1152,7 @@ test("등록 불가 사유는 실제 필수 정보 조건을 설명하고 원본
   mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
   renderReview();
   const registration = await screen.findByRole("button", { name: "계약 등록" });
-  await waitFor(() => expect(registration).toHaveAccessibleDescription(/필수 입력.*세입자 이름.*연락처.*계약 시작일/));
+  await waitFor(() => expect(registration).toHaveAccessibleDescription(/필요: .*세입자 이름.*연락처.*계약 시작일/));
   expect(registration).toBeDisabled();
   await applyDraft();
   await waitFor(() => expect(registration).toBeEnabled());
@@ -1170,7 +1164,7 @@ test("등록 불가 사유는 실제 필수 정보 조건을 설명하고 원본
 test("실제 필수 값을 직접 입력하면 누락 안내가 사라지고 등록할 수 있다", async () => {
   renderReview();
   const registration = await screen.findByRole("button", { name: "계약 등록" });
-  await waitFor(() => expect(registration).toHaveAccessibleDescription(/필수 입력.*호실.*세입자 이름.*연락처.*계약 시작일/));
+  await waitFor(() => expect(registration).toHaveAccessibleDescription(/필요: 호실.*세입자 이름.*연락처.*계약 시작일/));
   expect(screen.getByLabelText("세입자 이름")).toHaveValue("");
   expect(screen.getByLabelText("호실")).toHaveValue("");
   await act(async () => {
@@ -1186,8 +1180,12 @@ test("실제 필수 값을 직접 입력하면 누락 안내가 사라지고 등
   await waitFor(() => expect(registration).toBeEnabled());
   expect(registration).not.toHaveAttribute("aria-describedby");
   await act(async () => { fireEvent.change(screen.getByLabelText("연락처"), { target: { value: "" } }); });
-  await waitFor(() => expect(registration).toHaveAccessibleDescription("필수 입력: 연락처. 값을 입력하면 등록 버튼이 활성화됩니다."));
+  await waitFor(() => expect(registration).toHaveAccessibleDescription("필요: 연락처"));
   expect(registration).toBeDisabled();
+  // 비활성 사유는 상시 문단 대신 등록 버튼에 마우스를 올렸을 때만 툴팁으로 보인다.
+  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  fireEvent.mouseEnter(registration.parentElement!);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("필요: 연락처");
   await act(async () => { fireEvent.change(screen.getByLabelText("연락처"), { target: { value: "010-1234-5678" } }); });
   await waitFor(() => expect(registration).toBeEnabled());
   fireEvent.click(registration);

@@ -12,6 +12,7 @@ import {
   Select,
   Space,
   theme,
+  Tooltip,
 } from "antd";
 import type { DatePickerProps, FormInstance, InputNumberProps, InputProps, InputRef } from "antd";
 import { CalendarOutlined, CloseCircleFilled } from "@ant-design/icons";
@@ -290,14 +291,19 @@ function DateAddonPicker({
   value,
   onChange,
   disabled,
+  disabledReason,
   style,
   ...pickerProps
 }: {
   field: "startDate" | "endDate";
   onChange?: (value: Dayjs | null) => void;
+  /** 비활성 이유. 호버 툴팁과 입력의 접근성 설명으로만 제공한다. */
+  disabledReason?: string;
 } & Omit<DatePickerProps<Dayjs, false>, "onChange">) {
   const [open, setOpen] = useState(false);
   const form = Form.useFormInstance<TenantInfoFormValues>();
+  const disabledReasonId = useId();
+  const reason = disabled ? disabledReason : undefined;
 
   function commitDate(next: Dayjs | null) {
     const current: Dayjs | null | undefined = form.getFieldValue(field);
@@ -310,10 +316,11 @@ function DateAddonPicker({
     commitDateInput(target, TENANT_DATE_INPUT_FORMATS, form.getFieldValue(field), commitDate);
   }
 
-  return (
+  const picker = (
     <Space.Compact data-tenant-date-field={field} style={{ width: "100%" }}>
       <TenantDatePicker
         {...pickerProps}
+        aria-describedby={[pickerProps["aria-describedby"], reason ? disabledReasonId : undefined].filter(Boolean).join(" ") || undefined}
         allowClear={pickerProps.allowClear === false ? false : { clearIcon: <DateClearIcon /> }}
         value={value ?? null}
         onChange={commitDate}
@@ -343,6 +350,16 @@ function DateAddonPicker({
         onClick={() => setOpen(true)}
       />
     </Space.Compact>
+  );
+  if (!reason) return picker;
+  // 비활성 입력은 포인터 이벤트를 받지 않으므로 감싼 요소에서 툴팁을 연다.
+  return (
+    <Tooltip title={reason}>
+      <span className={styles.tooltipTarget}>
+        {picker}
+        <span id={disabledReasonId} className="admin-visually-hidden">{reason}</span>
+      </span>
+    </Tooltip>
   );
 }
 
@@ -561,7 +578,6 @@ export function TenantInfoFormFields({
             </div>
           )}
         </div>
-        <p className={styles.moneyHint}>금액을 비워 두면 0원으로 저장됩니다. 원본에서 금액 유무를 확인해 주세요.</p>
         <div data-field="deposit" className={styles.fullField}>
           <Form.Item
             label="보증금"
@@ -575,9 +591,6 @@ export function TenantInfoFormFields({
           <Form.Item
             label={rentLabel}
             name="rentManwon"
-            extra={oneTime ? (rentChargeFrequencyEditable
-              ? `계약 기간 전체의 ${isParking ? "주차비" : "임대료"} 합계입니다.`
-              : "총액은 최초 납기 전이며 시작월에 납부 기록이 없을 때만 정정할 수 있습니다.") : undefined}
             rules={[{ type: "number", min: 0, message: "임대료는 0 이상이어야 합니다." }]}
           >
             <MoneyInputWithUnit
@@ -592,9 +605,6 @@ export function TenantInfoFormFields({
             label="임대료 납부 유형"
             name="rentChargeFrequency"
             rules={[{ required: true, message: "임대료 납부 유형을 선택해 주세요." }]}
-            extra={oneTime
-              ? "위 금액은 계약기간 전체 총액입니다. 금액은 자동 환산하지 않으며, 관리비는 매월 별도로 청구합니다."
-              : "계약 기간 동안 매월 임대료와 관리비를 청구합니다."}
           >
             <Radio.Group
               aria-label="임대료 납부 유형"
@@ -628,9 +638,6 @@ export function TenantInfoFormFields({
           <Form.Item
             label="납부일"
             name="paymentDay"
-            extra={oneTime
-              ? "시작월에 납부하며, 시작일보다 이르면 시작일로 맞춥니다."
-              : "비워두면 계약 시작일과 같은 날짜로 채웁니다."}
             rules={[
               { required: true, message: "납부일을 입력해 주세요." },
               { type: "number", min: 1, max: 31, message: "1~31 사이의 날짜만 가능합니다." },
@@ -650,17 +657,13 @@ export function TenantInfoFormFields({
           <Form.Item
             label="계약 시작일"
             name="startDate"
-            extra={
-              oneTimeStartDateImmutable
-                ? "계약기간 일시납의 시작일은 등록 후 수정할 수 없습니다."
-                : undefined
-            }
             rules={[{ required: true, message: "계약 시작일을 선택해 주세요." }]}
           >
             <DateAddonPicker
               field="startDate"
               placeholder={dayjs().add(1, "month").startOf("month").format("YYYY-MM-DD")}
               disabled={oneTimeStartDateImmutable || undefined}
+              disabledReason="계약기간 일시납의 시작일은 등록 후 수정할 수 없습니다."
               onChange={(nextDate) => {
                 if (nextDate && form.getFieldValue("paymentDay") == null) {
                   form.setFieldValue("paymentDay", nextDate.date());

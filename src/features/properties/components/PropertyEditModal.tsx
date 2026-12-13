@@ -115,8 +115,7 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
           <Input />
         </Form.Item>
         <Form.Item label="주소" name="address" dependencies={["clearAddress"]}
-          rules={[{ validator: (rule, value) => clearAddress ? Promise.resolve() : maxCodePoints(rule, value) }]}
-          extra="주소를 비워 두면 기존 주소를 유지합니다. 지우려면 주소 삭제를 선택해 주세요.">
+          rules={[{ validator: (rule, value) => clearAddress ? Promise.resolve() : maxCodePoints(rule, value) }]}>
           <Input disabled={isPending || clearAddress} placeholder="주소 없음" />
         </Form.Item>
         <Form.Item name="clearAddress" valuePropName="checked">

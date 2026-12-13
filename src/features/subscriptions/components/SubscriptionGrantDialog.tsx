@@ -77,11 +77,8 @@ export function SubscriptionGrantDialog({ userId, email, open, disabled, submit,
     confirmLoading={pending} okButtonProps={{ disabled, "aria-label": operation ? "같은 요청 다시 확인" : "Pro 지급" }}
     cancelButtonProps={{ disabled: pending }} closable={!pending} keyboard={!pending} mask={{ closable: false }}>
     <p>사용자 #{userId} · {email}</p>
-    <p>스토어 결제 없이 Pro를 지급합니다. 기존 스토어 구독의 자동 갱신은 바뀌지 않습니다.</p>
     {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
-    {operation && <Alert type="info" showIcon title="최초 지급 요청의 내용으로 재확인합니다."
-      description="결과 확인 전에는 기간과 사유를 변경하지 않습니다. 창을 닫았다 열어도 같은 요청을 사용합니다."
-      style={{ marginBottom: 16 }} />}
+    {operation && <Alert type="info" showIcon title="최초 지급 요청의 내용으로 재확인합니다." style={{ marginBottom: 16 }} />}
     <Form name={`subscription-grant-${userId}`} form={form} layout="vertical" initialValues={{ permanent: false }} disabled={disabled || pending || Boolean(operation)}>
       <Form.Item name="permanent" label="이용 기간">
         <Radio.Group options={[{ label: "기간 지정", value: false }, { label: "영구", value: true }]} />

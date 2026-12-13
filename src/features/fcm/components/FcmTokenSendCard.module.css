@@ -4,6 +4,7 @@
 .workspace :global(.admin-filter-more-fields) { grid-template-columns: minmax(0, 1fr); }
 .workspace :global(.admin-filter-buttons .ant-form-item-label) { display: none; }
 .target { margin-top: 16px; padding: 16px; border: 1px solid var(--admin-border); border-radius: 8px; background: var(--admin-surface-subtle); }
+.submitTrigger { display: inline-block; }
 .token { color: var(--admin-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .devicePagination { flex-wrap: wrap; row-gap: 8px; margin-bottom: 12px; }
 @media (min-width: 1200px) { .workspace { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; } }

@@ -30,7 +30,6 @@ export function RetentionPeriod({ range, onChange, formId, loading, onRefresh }:
       <label>종료일 <Input aria-label="리텐션 종료일" type="date" value={end} max={today} onChange={event => setEnd(event.target.value)} style={{ width: 155 }} /></label>
       <Button type="primary" htmlType="submit" loading={loading}>기간 적용</Button>
     </Space>
-    <Typography.Text type="secondary">선택 날짜가 속한 주 전체를 포함합니다. 해당 집단의 이후 3주 활동도 추적합니다. MAU·광고 기간은 변경되지 않습니다.</Typography.Text>
     {pending && <Typography.Text role="status" type="warning">변경한 기간이 아직 적용되지 않았습니다. ‘기간 적용’ 또는 ‘리텐션 다시 조회’를 눌러주세요.</Typography.Text>}
     {error && <Alert type="error" title={error} showIcon />}
   </Space></form>;

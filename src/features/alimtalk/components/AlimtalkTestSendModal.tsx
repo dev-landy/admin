@@ -109,7 +109,7 @@ export function AlimtalkTestSendModal({ open, onClose }: Props) {
           type="warning"
           showIcon
           title="실제로 과금되는 발송입니다"
-          description="입력한 번호로 카카오 알림톡이 그대로 나갑니다. 세입자 발송 이력에는 남지 않으며, 건 추적은 메시지 ID로 공급자 콘솔에서 합니다."
+          description="입력한 번호로 카카오 알림톡이 그대로 나갑니다."
         />
         <Segmented
           block
@@ -122,9 +122,7 @@ export function AlimtalkTestSendModal({ open, onClose }: Props) {
         {error && (
           <QueryErrorAlert error={error} title={queryProblem?.title ?? "승인 템플릿을 불러오지 못했습니다."} onRetry={refetch} isRetrying={isFetching} hasData={data !== undefined} />
         )}
-        {!isFetching && !error && !approved && <Alert type="warning" showIcon
-          title="저장된 승인 정보가 필요합니다"
-          description="템플릿 설정에서 ID를 저장하거나 승인 정보를 갱신한 뒤 테스트 발송을 다시 열어 주세요." />}
+        {!isFetching && !error && !approved && <Alert type="warning" showIcon title="저장된 승인 정보가 필요합니다" />}
         {template?.content != null && <ApprovedAlimtalkDetails template={template} />}
         {approved && template && (
           <>

@@ -158,7 +158,6 @@ export function UserDetailCard({ user, returnPath = "/users", children }: { user
       </div>
     </Card>
     {readOnly ? <Card className={styles.settings} title={<Typography.Title level={2} style={{ margin: 0, fontSize: 18 }}>보관된 알림·권한 설정</Typography.Title>}>
-      <Typography.Paragraph type="secondary">보관된 설정값이며, 현재 발송 가능 상태를 뜻하지 않습니다.</Typography.Paragraph>
       <dl className={styles.profileMetadata}>
         <div><dt>관리 권한</dt><dd>{user.role === "ADMIN" ? "관리자" : "사용자"}</dd></div>
         <div><dt>납부일 알림</dt><dd>{user.notifyDue ? "활성" : "비활성"}</dd></div>
@@ -172,22 +171,22 @@ export function UserDetailCard({ user, returnPath = "/users", children }: { user
     <Card className={styles.settings} title={<Typography.Title level={2} style={{ margin: 0, fontSize: 18 }}>알림·권한 설정</Typography.Title>}>
       <div className="admin-detail-grid">
         <div className="admin-setting-row">
-          <div><Typography.Text strong>관리 권한</Typography.Text><div className="admin-detail-meta">관리자는 어드민에 접근할 수 있습니다. 변경 전에 대상과 권한을 확인합니다.</div></div>
+          <div><Typography.Text strong>관리 권한</Typography.Text></div>
           <Select ref={roleSelect} value={user.role} onChange={handleRoleChange} loading={isRolePending} disabled={isRolePending || isDeleting}
             aria-label="사용자 역할" options={[{ label: "사용자", value: "USER" }, { label: "관리자", value: "ADMIN" }]} style={{ minWidth: 120 }} />
         </div>
         <div className="admin-setting-row">
-          <div><Typography.Text strong>납부일 알림</Typography.Text><div className="admin-detail-meta">사용자에게 보내는 납부일 푸시 알림</div></div>
+          <div><Typography.Text strong>납부일 알림</Typography.Text></div>
           <Switch checked={user.notifyDue} loading={isNotifyPending} disabled={isNotifyPending || isDeleting} aria-label="납부일 알림"
             checkedChildren="활성" unCheckedChildren="비활성" onChange={(enabled) => handleNotifyChange("notifyDue", enabled)} />
         </div>
         <div className="admin-setting-row">
-          <div><Typography.Text strong>연체 알림</Typography.Text><div className="admin-detail-meta">사용자에게 보내는 연체 푸시 알림</div></div>
+          <div><Typography.Text strong>연체 알림</Typography.Text></div>
           <Switch checked={user.notifyOverdue} loading={isNotifyPending} disabled={isNotifyPending || isDeleting} aria-label="연체 알림"
             checkedChildren="활성" unCheckedChildren="비활성" onChange={(enabled) => handleNotifyChange("notifyOverdue", enabled)} />
         </div>
         <div className="admin-setting-row">
-          <div><Typography.Text strong>세입자 알림톡</Typography.Text><div className="admin-detail-meta">켜져 있어도 임차인별 설정이 켜져 있어야 발송됩니다. 끄면 이 사용자의 세입자 발송이 모두 중지됩니다.</div></div>
+          <div><Typography.Text strong>세입자 알림톡</Typography.Text></div>
           <Switch aria-label="세입자 알림톡" checked={user.alimtalkEnabled} loading={isAlimtalkPending} disabled={isAlimtalkPending || isDeleting}
             checkedChildren="사용" unCheckedChildren="중지" onChange={handleAlimtalkChange} />
         </div>

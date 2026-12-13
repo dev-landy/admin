@@ -18,7 +18,7 @@ import type { ListNavigation } from "@/lib/navigation/useScopedListState";
 import { useDeleteProperty } from "../hooks";
 import type { PropertySummary } from "../types";
 import { DeferredPropertyEditModal, DeferredPropertyTenantsModal } from "./DeferredPropertyModals";
-import { PropertyIdentity, PropertyDeletionDescription } from "./PropertyIdentity";
+import { PropertyIdentity } from "./PropertyIdentity";
 
 type Props = {
   sortControl?: ListSortControl;
@@ -75,7 +75,7 @@ export function PropertyTable({ sortControl,
         { key: "edit", label: "건물 정보 수정", onClick: () => setEditing(property) },
         { type: "divider" },
         { key: "delete", label: property.activeTenantCount > 0 ? "건물 삭제 · 등록 계약 있음" : "건물 삭제", danger: true, disabled: isDeleting || property.activeTenantCount > 0,
-          confirm: { title: "건물을 삭제하시겠습니까?", description: <PropertyDeletionDescription property={property} />, okText: "삭제" }, onClick: () => handleDelete(property) },
+          confirm: { title: "건물을 삭제하시겠습니까?", description: <PropertyIdentity property={property} />, okText: "삭제" }, onClick: () => handleDelete(property) },
       ]} />;
   }
   const recordDetails = (property: PropertySummary) => <dl className="admin-record-fields">

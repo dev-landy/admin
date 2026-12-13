@@ -6,6 +6,10 @@
   border-bottom: 1px solid var(--admin-border);
 }
 
+.correctionTrigger {
+  display: inline-block;
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;

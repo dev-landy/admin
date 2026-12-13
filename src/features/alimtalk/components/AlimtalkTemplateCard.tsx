@@ -120,11 +120,9 @@ export function AlimtalkTemplateCard({ template }: { template: AlimtalkTemplate 
     >
       {!savedTemplate.sendable && <Alert className={styles.recoveryAlert} classNames={{ actions: styles.alertActions }}
         type="warning" showIcon style={{ marginBottom: 16 }} title="이 종류는 지금 발송되지 않습니다"
-        description={<><span>발송 사용을 켜고, 저장된 ID와 일치하는 승인 정보를 준비해야 합니다. ID를 저장하면 승인 정보를 함께 가져옵니다.</span>
-          {viewport === "mobile" && <div className={styles.warningRecovery}>{syncButton}</div>}</>}
+        description={viewport === "mobile" ? <div className={styles.warningRecovery}>{syncButton}</div> : undefined}
         action={viewport === "mobile" ? undefined : syncButton} />}
-      {idsChanged && <Alert type="info" showIcon style={{ marginBottom: 16 }} title="ID 변경 사항을 먼저 저장하세요"
-        description="저장할 때 새 ID의 승인 정보를 함께 가져옵니다. 입력 중인 ID로는 승인 정보를 갱신하지 않습니다." />}
+      {idsChanged && <Alert type="info" showIcon style={{ marginBottom: 16 }} title="ID 변경 사항을 먼저 저장하세요" />}
       {syncError != null && <Alert type="error" showIcon style={{ marginBottom: 16 }} title="승인 정보를 갱신하지 못했습니다."
         description={parseProblemDetail(syncError)?.detail ?? "마지막으로 저장한 승인 정보를 표시하고 있습니다. 다시 갱신해 주세요."}
         action={<Button disabled={syncDisabled} onClick={handleSync}>다시 갱신</Button>} />}

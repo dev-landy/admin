@@ -1,6 +1,6 @@
 "use client";
 
-import { Descriptions, Drawer, Typography } from "antd";
+import { Descriptions, Drawer } from "antd";
 import { useAdminViewport } from "@/components/useAdminViewport";
 import { formatTechnicalDateTime } from "@/lib/format/date";
 import { formatManwon } from "@/lib/format/currency";
@@ -36,7 +36,7 @@ export function UserRetainedTenantDetails({ tenant }: { tenant: AdminUserTenant 
 
 export function UserRetainedTenantDrawer({ tenant, onClose }: { tenant: AdminUserTenant | null; onClose: () => void }) {
   return <Drawer title={tenant ? `보관 임차인 #${tenant.tenantId}` : "보관 임차인"} open={tenant !== null} onClose={onClose} size="min(620px, 100vw)" destroyOnHidden>
-    {tenant && <><Typography.Paragraph type="secondary">현재 보관된 값만 표시합니다. 수정하거나 알림을 발송할 수 없습니다.</Typography.Paragraph><UserRetainedTenantDetails tenant={tenant} /></>}
+    {tenant && <UserRetainedTenantDetails tenant={tenant} />}
   </Drawer>;
 }
 

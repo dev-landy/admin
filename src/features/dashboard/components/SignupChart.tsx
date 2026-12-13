@@ -107,8 +107,6 @@ export function SignupChart({ points, today }: { points: SignupPoint[]; today: s
       </div>
     </div>
 
-    <p className={styles.interactionHint}>마우스·터치로 확인 · ← → 키로 날짜 이동</p>
-
     {maximum === 0 && <figcaption className={styles.emptyPeriod}>이 기간에 신규 가입자가 없습니다.</figcaption>}
   </figure>;
 }

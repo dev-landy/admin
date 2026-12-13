@@ -68,7 +68,6 @@ export function UserSubscriptionTab({ userId, email, readOnly = false }: { userI
               { key: "fetched", label: "마지막 조회 (한국 시간)", children: time(store.fetchedAt) },
             ]} />
           </Card>)}
-          <Typography.Text type="secondary">Sandbox 원천 권한은 서버에서 허용한 테스트 계정에만 적용됩니다. 실제 이용 여부는 위 ‘현재 Pro 혜택’을 기준으로 확인하세요.</Typography.Text>
         </Space> },
         { key: "grants", label: `서버 지급 이력 (${data.grants.length})`, children: <Space orientation="vertical" style={{ width: "100%" }}>
           {!data.grants.length && <Empty description="서버 지급 이력이 없습니다." image={Empty.PRESENTED_IMAGE_SIMPLE} />}

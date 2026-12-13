@@ -95,7 +95,7 @@ function BatchExecutionsPageContent() {
 
   return (
     <>
-    <PageHeader title="배치 실행 이력" description="작업별 실행 결과, 처리 시간, 종료 메시지를 확인합니다."
+    <PageHeader title="배치 실행 이력"
       extra={<div className="admin-actions"><Link href="/batch/schedules">배치 설정 보기</Link>
         <RefreshButton loading={isFetching} onClick={() => refetch()}>
           새로고침

@@ -98,7 +98,6 @@ body {
 .admin-results-range { font-size: 12px; color: var(--admin-text-muted); font-weight: 400; }
 .admin-list-sort { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; font-weight: 400; }
 .admin-list-sort .admin-native-select { min-width: 112px; }
-.admin-results-scroll-hint { flex-basis: 100%; font-size: 12px; color: var(--admin-text-muted); font-weight: 400; }
 .admin-entity-cell, .admin-cell-stack { display: flex; flex-direction: column; gap: 4px; min-width: 0; text-align: left; }
 .admin-entity-primary { color: var(--admin-text); font-weight: 600; line-height: 1.5; }
 .admin-entity-primary a, .admin-entity-secondary a { color: var(--admin-link); }
@@ -323,10 +322,6 @@ html:root .ant-tag.ant-tag-orange:not(.ant-tag-disabled) { color: var(--admin-or
 .admin-pagination-loading .ant-pagination-item, .admin-pagination-loading .ant-pagination-simple-pager, .admin-pagination-loading .ant-pagination-options { visibility: hidden; }
 .admin-filter-section { container-type: inline-size; container-name: admin-filter; }
 .admin-entity-cell > .ant-tag { align-self: flex-start; }
-.admin-operation-notice { margin-bottom: 16px; border: 1px solid var(--admin-border); border-radius: 8px; background: var(--admin-info-bg); color: var(--admin-text); }
-.admin-operation-notice > summary { padding: 12px 16px; cursor: pointer; font-weight: 500; }
-.admin-operation-notice > summary > span { margin-inline-start: 8px; color: var(--admin-text-muted); font-size: 12px; }
-.admin-operation-notice > div { padding: 0 16px 16px; font-size: 13px; line-height: 1.65; }
 @media (min-width: 768px) {
   .ant-form.admin-filter-bar { grid-template-columns: repeat(var(--admin-primary-fields, 3), minmax(0, 1fr)) auto; }
   .admin-filter-bar > .admin-filter-keyword { grid-column: auto; }

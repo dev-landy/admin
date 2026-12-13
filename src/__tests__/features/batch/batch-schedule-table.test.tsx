@@ -258,8 +258,6 @@ test("종료 시가 시작 시보다 빠르면 저장하지 않고 이유를 알
   fireEvent.click(screen.getByRole("button", { name: "수정" }));
 
   const dialog = await screen.findByRole("dialog");
-  expect(within(dialog).getByText("시작 시는 종료 시보다 늦을 수 없습니다.")).toBeInTheDocument();
-
   fireEvent.change(within(dialog).getByLabelText("종료 시 (0~23)"), { target: { value: "9" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
 

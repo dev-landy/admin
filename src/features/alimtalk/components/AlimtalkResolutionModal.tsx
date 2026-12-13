@@ -78,7 +78,7 @@ export function AlimtalkResolutionModal({
             title={isReady ? "제출 전 요청을 미발송으로 종료합니다" : "공급자 콘솔에서 확인한 결과로 종결하세요"}
             description={isReady
               ? "FAILED로 종료하며 새 발송은 하지 않습니다. 종결 후에도 같은 날 재요청은 계속 차단됩니다."
-              : "SENT는 공급자 접수 확인, FAILED는 미접수 확인입니다. 접수 여부를 확인할 수 없으면 UNKNOWN을 선택하세요. 새 발송은 하지 않으며, 같은 날 재요청은 계속 차단됩니다."}
+              : "새 발송은 하지 않으며, 같은 날 재요청은 계속 차단됩니다."}
             style={{ marginBottom: 16 }}
           />
           <Descriptions

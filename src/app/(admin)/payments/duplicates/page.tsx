@@ -60,7 +60,7 @@ function DuplicatesPageContent() {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-      <PageHeader title="납부 중복 탐지" description="동일 임차인·청구월에 여러 납부가 등록된 내역입니다. 해당 청구월의 납부 내역을 바로 확인할 수 있습니다." extra={<Space wrap>{returnPath && <ClientLinkButton href={returnPath}>이전 화면</ClientLinkButton>}<ClientLinkButton href={relatedListPath("/payments", { tenantId })}>납부 목록</ClientLinkButton></Space>} />
+      <PageHeader title="납부 중복 탐지" extra={<Space wrap>{returnPath && <ClientLinkButton href={returnPath}>이전 화면</ClientLinkButton>}<ClientLinkButton href={relatedListPath("/payments", { tenantId })}>납부 목록</ClientLinkButton></Space>} />
     <section aria-label="검색 조건과 조회 결과">
       <FilterSection><Form form={filterForm} name="duplicates-filters" layout="vertical" className="admin-filter-bar" onFinish={applyFilters}>
         <Form.Item name="tenantId" label="임차인" className="admin-filter-field"><TenantLookupSelect /></Form.Item>

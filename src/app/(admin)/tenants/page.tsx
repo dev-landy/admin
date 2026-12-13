@@ -68,7 +68,7 @@ function TenantsPageContent() {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-      <PageHeader title="임차인 관리" description="이름·전화번호·호실로 전체 임차인을 검색하고 건물·계약 상태로 좁힙니다. 계약 날짜는 입력한 날짜와 정확히 일치하는 계약을 찾습니다." />
+      <PageHeader title="임차인 관리" />
       <section aria-label="검색 조건과 조회 결과">
         <FilterSection><Form form={filterForm} name="tenants-filters" layout="vertical" className="admin-filter-bar" onFinish={applyFilters}
           onValuesChange={(changed) => { if (Object.hasOwn(changed, "userId")) filterForm.setFieldValue("propertyId", undefined); }}>

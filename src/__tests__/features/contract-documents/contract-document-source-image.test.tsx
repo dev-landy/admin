@@ -141,7 +141,6 @@ test("좁은 화면에서 키보드로 배율을 조절하되 브라우저 확�
   const region = screen.getByRole("region", { name: "계약서 1페이지 확대 원본" });
   region.focus();
   expect(region).toHaveFocus();
-  expect(region).toHaveAccessibleDescription("핀치로 확대·축소하거나 +, -, 0 키를 사용할 수 있습니다.");
   fireEvent.keyDown(region, { key: "+" });
   expect(region.firstElementChild).toHaveStyle({ width: "125%" });
   fireEvent.keyDown(region, { key: "-" });

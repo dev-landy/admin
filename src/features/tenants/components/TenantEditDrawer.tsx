@@ -2,8 +2,8 @@
 
 import { EntityCell } from "@/components/EntityCell";
 import styles from "./TenantEditDrawer.module.css";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Alert, App, Button, Drawer, Form, Modal } from "antd";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { Alert, App, Button, Drawer, Form, Modal, Tooltip } from "antd";
 
 import { useUnsavedChanges } from "@/components/NavigationGuard";
 import { parseProblemDetail } from "@/lib/api/problem";
@@ -21,6 +21,8 @@ import {
 } from "./TenantInfoForm";
 
 type Props = { tenant: TenantDetail; open: boolean; onClose: () => void; queryError?: ReactNode };
+
+const UNSAVED_INPUT_REASON = "작성 중인 임차인 정보를 먼저 저장하거나 취소해 주세요.";
 
 function ContractTypeCorrectionModal({ tenant, from, onCancel, onSuccess }: {
   tenant: TenantDetail; from: CorrectableContractType; onCancel: () => void; onSuccess: () => void;
@@ -60,6 +62,7 @@ export function TenantEditDrawer({ tenant, open, onClose, queryError }: Props) {
   const [form] = Form.useForm<TenantInfoFormValues>();
 
   const formRoot = useRef<HTMLDivElement>(null);
+  const correctionReasonId = useId();
   const closeConfirmation = useRef<{ destroy: () => void } | null>(null);
 
   const identity = `${tenant.tenantId}-${open}`;
@@ -124,14 +127,19 @@ export function TenantEditDrawer({ tenant, open, onClose, queryError }: Props) {
       <div className={styles.context}>
         <EntityCell primary={tenant.name} secondary={`호실 ${tenant.roomNumber} · ${tenant.phone}`} meta={`수정 대상 · 임차인 #${tenant.tenantId}`} />
         {(currentType === "ROOM" || currentType === "COMMERCIAL") && <div>
-          <Button disabled={busy || isDirty} onClick={() => {
-            if (hasUnsavedInput()) {
-              notification.info({ title: "작성 중인 임차인 정보를 먼저 저장하거나 취소해 주세요." });
-              return;
-            }
-            setCorrectionFrom(currentType);
-          }}>계약 유형 정정</Button>
-          {isDirty && <div className="admin-detail-meta">작성 중인 임차인 정보를 먼저 저장하거나 취소해 주세요.</div>}
+          <Tooltip title={isDirty ? UNSAVED_INPUT_REASON : undefined}>
+            {/* 비활성 버튼은 포인터 이벤트를 받지 않으므로 감싼 요소에서 툴팁을 연다. */}
+            <span className={styles.correctionTrigger}>
+              <Button disabled={busy || isDirty} aria-describedby={isDirty ? correctionReasonId : undefined} onClick={() => {
+                if (hasUnsavedInput()) {
+                  notification.info({ title: UNSAVED_INPUT_REASON });
+                  return;
+                }
+                setCorrectionFrom(currentType);
+              }}>계약 유형 정정</Button>
+              {isDirty && <span id={correctionReasonId} className="admin-visually-hidden">{UNSAVED_INPUT_REASON}</span>}
+            </span>
+          </Tooltip>
         </div>}
       </div>
       {queryError}

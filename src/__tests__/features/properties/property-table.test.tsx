@@ -34,8 +34,7 @@ test("건물 이름·주소·임대인을 함께 식별하고 삭제는 더보�
   expect(screen.queryByRole("button", { name: "삭제" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "건물 #3 건물 더보기" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "건물 삭제" }));
-  expect(await screen.findByText("마지막 남은 건물이거나 등록된 임차인 계약 정보가 남아 있으면 삭제할 수 없습니다.")).toBeInTheDocument();
-  const confirm = screen.getByRole("dialog");
+  const confirm = await screen.findByRole("dialog");
   await waitFor(() => {
     expect(within(confirm).getByText("건물 #3")).toBeVisible();
     expect(within(confirm).getByText("서울 강남구 역삼동")).toBeVisible();

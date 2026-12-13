@@ -197,11 +197,6 @@ function ContractDocumentsPageContent() {
     />
     <section aria-label="검색 조건과 조회 결과">
       <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-        <Text type="secondary">
-          {listStatus === "PENDING"
-            ? "원본을 확인해 직접 등록하거나 반려할 수 있습니다."
-            : "등록 또는 반려 결정이 완료된 계약서 목록입니다(최신순). 반려한 계약서도 열람할 수 있습니다. 이전에 삭제된 원본은 표시되지 않을 수 있습니다."}
-        </Text>
         <FilterSection><Form form={filterForm} name="contract-list-filters" onValuesChange={(changes) => { if ("userId" in changes) filterForm.setFieldsValue({ propertyId: undefined, tenantId: undefined }); else if ("propertyId" in changes) filterForm.setFieldValue("tenantId", undefined); }} layout="vertical" className="admin-filter-bar"
           onFinish={(values: typeof filters & { createdRange?: [Dayjs | null, Dayjs | null]; updatedRange?: [Dayjs | null, Dayjs | null] }) => {
             const { createdRange, updatedRange, ...rest } = values;
@@ -266,13 +261,7 @@ function ContractDocumentsPageContent() {
           items={[{
             key: "operations",
             label: "운영 도구",
-            children: <Space orientation="vertical" size={12}>
-              <Text type="secondary">
-                전체 계약서의 파일 보관·삭제가 실패했거나 이전 처리 흐름이 멈췄을 때 사용합니다.
-                임차인 등록과 결과 알림이 이어질 수 있습니다.
-              </Text>
-              <ContractStorageRetriesButton />
-            </Space>,
+            children: <ContractStorageRetriesButton />,
           }]}
         />
       </Space>

@@ -89,7 +89,7 @@ function NotificationsPageContent() {
 
   return (
     <>
-      <PageHeader title="인앱 알림" description="유저에게 저장된 알림과 읽음 상태를 확인합니다. 행을 선택하면 상세 정보를 볼 수 있습니다."
+      <PageHeader title="인앱 알림"
         extra={<div className="admin-actions"><RelatedPageBack /><Link href="/notifications/outbox">발송 대기열 보기</Link><RefreshButton loading={isFetching} onClick={() => refetch()}>새로고침</RefreshButton><Button type="primary" onClick={() => setSendModalOpen(true)}>커스텀 알림 발송</Button></div>} />
       <section aria-label="검색 조건과 조회 결과">
         <FilterQuickViews views={[

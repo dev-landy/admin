@@ -1,9 +1,9 @@
 "use client";
 
-import { cloneElement, isValidElement, useEffect, useRef, useState } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Pagination, Select, Space, Typography } from "antd";
+import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Pagination, Select, Space, Tooltip, Typography } from "antd";
 
 import { UserLookupSelect } from "@/components/EntityLookupSelect";
 import { EntityCell } from "@/components/EntityCell";
@@ -58,6 +58,8 @@ export function FcmTokenSendCard() {
   const registered = (tokens.data?.fcmTokens ?? []).filter((token) => token.userId === selection.userId);
   const target = registered.find((token) => token.fcmTokenId === selection.tokenId);
   const verified = target !== undefined && !tokens.isFetching && !tokens.isError;
+  const sendReasonId = useId();
+  const sendDisabledReason = verified ? undefined : "등록 기기를 확인·선택하면 발송할 수 있습니다.";
   useEffect(() => {
     generation.current += 1;
     return () => { generation.current += 1; };
@@ -153,12 +155,17 @@ export function FcmTokenSendCard() {
       </section>
       <section aria-label="테스트 메시지 작성">
         <Typography.Title level={2} style={{ fontSize: 16, marginTop: 0 }}>2. 메시지 작성·확인</Typography.Title>
-        <Alert type="info" showIcon title="선택한 기기에 테스트 알림을 직접 발송합니다." description="CUSTOM 알림으로 저장되며 Outbox는 생성하지 않습니다." style={{ marginBottom: 16 }} />
         <Form name="fcm-token-send" form={form} layout="vertical" onFinish={prepareSend} disabled={locked} scrollToFirstError={{ focus: true }}>
           <Form.Item label="제목" name="title" rules={[{ required: true, whitespace: true, message: "제목을 입력하세요." }]}><Input placeholder="테스트 알림" /></Form.Item>
           <Form.Item label="내용" name="body" rules={[{ required: true, whitespace: true, message: "내용을 입력하세요." }]}><Input.TextArea rows={3} placeholder="테스트 메시지입니다." /></Form.Item>
-          <Button type="primary" htmlType="submit" loading={locked} disabled={locked || !verified}>발송 내용 확인</Button>
-          {!verified && <div className="admin-detail-meta">등록 기기를 확인·선택하면 발송할 수 있습니다.</div>}
+          <Tooltip title={sendDisabledReason}>
+            {/* 비활성 버튼은 포인터 이벤트를 받지 않으므로 감싼 요소에서 툴팁을 연다. */}
+            <span className={styles.submitTrigger}>
+              <Button type="primary" htmlType="submit" loading={locked} disabled={locked || !verified}
+                aria-describedby={sendDisabledReason ? sendReasonId : undefined}>발송 내용 확인</Button>
+              {sendDisabledReason && <span id={sendReasonId} className="admin-visually-hidden">{sendDisabledReason}</span>}
+            </span>
+          </Tooltip>
         </Form>
       </section>
     </div>
@@ -166,7 +173,8 @@ export function FcmTokenSendCard() {
       okText="발송" cancelText="취소" confirmLoading={locked} cancelButtonProps={{ disabled: locked, autoFocus: true }} okButtonProps={{ disabled: locked || !verified, "aria-label": "발송" }}
       closable={!locked} keyboard={!locked} mask={{ closable: !locked }}>
       {confirmation && <><Typography.Paragraph>유저 #{confirmation.userId} · {confirmation.token.platform === "ANDROID" ? "Android" : "iOS"} · 토큰 #{confirmation.token.fcmTokenId}</Typography.Paragraph>
-        <Typography.Paragraph strong>{confirmation.values.title}</Typography.Paragraph><Typography.Paragraph style={{ whiteSpace: "pre-wrap" }}>{confirmation.values.body}</Typography.Paragraph></>}
+        <Typography.Paragraph strong>{confirmation.values.title}</Typography.Paragraph><Typography.Paragraph style={{ whiteSpace: "pre-wrap" }}>{confirmation.values.body}</Typography.Paragraph>
+        <Typography.Paragraph type="secondary">CUSTOM 인앱 알림으로도 저장됩니다.</Typography.Paragraph></>}
     </Modal>
   </Card>;
 }

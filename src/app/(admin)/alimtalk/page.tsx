@@ -24,7 +24,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { UserLookupSelect, TenantLookupSelect } from "@/components/EntityLookupSelect";
 import { FilterDateRange } from "@/components/FilterDateRange";
 import { FilterQuickViews } from "@/components/FilterQuickViews";
-import { Alert, Button, Card, DatePicker, Empty, Form, Input, InputNumber, Select, Space, Spin, Tabs } from "antd";
+import { Button, Card, DatePicker, Empty, Form, Input, InputNumber, Select, Space, Spin, Tabs } from "antd";
 import { SendOutlined } from "@ant-design/icons";
 
 import { AlimtalkHistoryTable } from "@/features/alimtalk/components/AlimtalkHistoryTable";
@@ -38,12 +38,6 @@ function TemplatesTab() {
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-      <Alert
-        type="info"
-        showIcon
-        title="저장하면 재시작 없이 다음 발송부터 적용됩니다"
-        description="ID를 저장하면 승인 정보를 함께 가져옵니다. 실제 발송과 임대인 미리보기는 같은 저장 승인 정보를 사용합니다."
-      />
       <Space wrap>
         <RefreshButton loading={isFetching} onClick={() => refetch()}>
           새로고침
@@ -116,13 +110,6 @@ function HistoryTab() {
 
   return (
     <>
-      <Alert
-        type="info"
-        showIcon
-        title="제출 전(READY)과 결과 대기(PENDING)는 미결 건입니다"
-        description="발송 점검에서 발견한 미결 건은 공급자 상태와 실제 실행이 끝났는지 확인한 뒤 종결하세요. 종결은 재발송하지 않으며 같은 날 재요청 제한도 유지됩니다."
-        style={{ marginBottom: 16 }}
-      />
       <RefreshButton loading={isFetching} onClick={() => refetch()} style={{ marginBottom: 16 }}>
         새로고침
       </RefreshButton>
@@ -205,7 +192,7 @@ function AlimtalkPageContent() {
   return (
     <>
     <RelatedPageBack />
-    <PageHeader title="알림톡" description="카카오 알림톡 템플릿과 발송 이력을 관리합니다." />
+    <PageHeader title="알림톡" />
     <Card>
       <Tabs
         activeKey={tab}

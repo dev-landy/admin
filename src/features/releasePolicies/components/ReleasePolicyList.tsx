@@ -125,7 +125,7 @@ export function ReleasePolicyList() {
 
   return (
     <div>
-      <PageHeader title="릴리즈 정책" description="플랫폼과 배포 채널별 최신 버전과 강제 업데이트 기준을 관리합니다." extra={<RefreshButton loading={isFetching} onClick={() => refetch()}>새로고침</RefreshButton>} />
+      <PageHeader title="릴리즈 정책" extra={<RefreshButton loading={isFetching} onClick={() => refetch()}>새로고침</RefreshButton>} />
       <FilterSection><Form layout="vertical" className="admin-filter-bar">
         <Form.Item label="플랫폼" htmlFor="release-policy-platform"><Select id="release-policy-platform" value={platform} onChange={(value) => updateQuery({ platform: value, page: "1" })} allowClear placeholder="전체" options={[{ label: "ANDROID", value: "ANDROID" }, { label: "IOS", value: "IOS" }]} style={{ minWidth: 140 }} /></Form.Item>
         <Form.Item label="배포 채널" htmlFor="release-policy-channel"><Select id="release-policy-channel" value={channel} onChange={(value) => updateQuery({ channel: value, page: "1" })} allowClear placeholder="전체" options={["DEVELOPMENT", "PREVIEW", "PRODUCTION"].map((value) => ({ label: value, value }))} style={{ minWidth: 140 }} /></Form.Item>
