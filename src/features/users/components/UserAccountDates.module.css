@@ -1,0 +1,3 @@
+/* 라벨은 사용자 칸의 가입 경로·기기 OS·알림 라벨과 같은 모양으로 흐리게 두고 값과 붙여 줄마다 구분한다. */
+.line { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.label { color: var(--admin-text-muted); font-size: 12px; }

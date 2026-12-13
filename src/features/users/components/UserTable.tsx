@@ -17,14 +17,7 @@ import { useDeleteUser } from "../hooks";
 import type { UserSummary, UserRole, OAuthProvider, UserStatus } from "../types";
 import { UserDeviceStatusLine, UserDevicePlatforms, UserPushStatus, UserSignupProvider } from "./UserDevicePlatforms";
 import { UserAccountStatus, UserAdminBadge } from "./UserAccountStatus";
-
-/** 가입일과 탈퇴일은 같은 계정 수명의 시작과 끝이라 한 칸에 위아래로 붙여 둔다. */
-function UserAccountDates({ user }: { user: UserSummary }) {
-  return <div className="admin-cell-stack">
-    <span>가입일 {formatKoreanDate(user.createdAt)}</span>
-    {user.deletedAt != null && <span>탈퇴일 {formatKoreanDate(user.deletedAt)}</span>}
-  </div>;
-}
+import { UserAccountDates } from "./UserAccountDates";
 
 /**
  * 카드는 칸을 두 열 격자에 순서대로 채우므로 탈퇴일을 별도 칸으로 두면 기기 OS·알림 줄 아래로 밀려 가입일과 멀어진다.

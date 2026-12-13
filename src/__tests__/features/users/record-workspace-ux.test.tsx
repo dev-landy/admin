@@ -159,18 +159,20 @@ test("중간·넓은 화면 모두 상태 칩과 가입·탈퇴일을 별도 열
   const props = { data: [user, member], loading: false, page: 1, pageSize: 20, total: 2, filters: {}, onFilterChange: jest.fn(), onPageChange: jest.fn() };
   const view = render(<UserTable {...props} />, { wrapper });
   const row = screen.getByRole("row", { name: /member@example\.com/ });
-  expect(within(row).getByText("가입일 2026년 10월 5일")).toBeVisible();
+  expect(within(row).getByText("가입일:")).toBeVisible();
+  expect(within(row).getByText("2026년 10월 5일")).toBeVisible();
   expect(within(row).getByText("카카오", { exact: true })).toBeVisible();
   expect(within(row).queryByText(/사용자/)).not.toBeInTheDocument();
   // 상태 칸에는 칩만 두고 가입·탈퇴일은 이력 칸에 둔다. 관리자 행은 상태 칸에 관리자 칩 하나만 둔다.
   expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["사용자", "상태", "이력", "작업"]);
   const adminRow = screen.getByRole("row", { name: /landy@example\.com/ });
   expect(within(adminRow).getByText("관리자", { exact: true })).toBeVisible();
-  expect(within(adminRow).getByText("가입일 2026년 10월 5일")).toBeVisible();
+  expect(within(adminRow).getByText("2026년 10월 5일")).toBeVisible();
   expect(within(row).queryByRole("button", { name: "추가 정보 펼치기" })).not.toBeInTheDocument();
 
   mockViewport.mockReturnValue("wide");
   view.rerender(<UserTable {...props} />);
   expect(screen.getByRole("columnheader", { name: "이력" })).toBeVisible();
-  expect(screen.getAllByText("가입일 2026년 10월 5일")[0]).toBeVisible();
+  expect(screen.getAllByText("가입일:")[0]).toBeVisible();
+  expect(screen.getAllByText("2026년 10월 5일")[0]).toBeVisible();
 });
