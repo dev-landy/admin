@@ -15,8 +15,7 @@ import { listDetailPath, relatedListPath } from "@/lib/navigation/listReturn";
 import { formatKoreanDate } from "@/lib/format/date";
 import { useDeleteUser } from "../hooks";
 import type { UserSummary, UserRole, OAuthProvider, UserStatus } from "../types";
-import { OAUTH_PROVIDER_LABELS } from "../oauthProvider";
-import { UserDeviceStatusLine, UserDevicePlatforms, UserPushStatus } from "./UserDevicePlatforms";
+import { UserDeviceStatusLine, UserDevicePlatforms, UserPushStatus, UserSignupProvider } from "./UserDevicePlatforms";
 import { UserAccountStatus, UserAdminBadge } from "./UserAccountStatus";
 
 // 관리자는 운영자 한 명뿐이고 나머지는 모두 사용자라, 역할은 관리자 행에서만 칩으로 드러낸다.
@@ -64,6 +63,7 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
       title: "사용자", key: "identity", width: 290,
       render: (_, user) => <EntityCell primary={user.email} secondary={user.phone || "전화번호 없음"} meta={`유저 #${user.userId}`}>
         <UserDeviceStatusLine>
+          <UserSignupProvider provider={user.provider} showLabel />
           <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} showLabel />
           <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} showLabel />
         </UserDeviceStatusLine>
@@ -73,7 +73,6 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
       title: "상태", key: "account", width: 220,
       render: (_, user) => isAdmin(user) ? <UserAdminBadge /> : <EntityCell
         primary={<UserAccountStatus user={user} />}
-        secondary={<span>{OAUTH_PROVIDER_LABELS[user.provider] ?? user.provider}</span>}
         meta={<div className="admin-cell-stack"><span>가입일 {formatKoreanDate(user.createdAt)}</span>
           {user.deletedAt != null && <span>탈퇴일 {formatKoreanDate(user.deletedAt)}</span>}
         </div>}
@@ -90,9 +89,9 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
   const wideColumns: TableColumnsType<UserSummary> = [
     { ...columns[0], render: (_, user) => <EntityCell primary={user.email} meta={`유저 #${user.userId}`} /> },
     { title: "전화번호", dataIndex: "phone", width: 160, render: (value: string | null) => value || "미등록" },
+    { title: "가입 경로", dataIndex: "provider", width: 120, render: (value: OAuthProvider) => <UserSignupProvider provider={value} /> },
     { title: "기기 OS", key: "devicePlatform", width: 120, render: (_, user) => <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} /> },
     { title: "알림", key: "pushEnabled", width: 100, render: (_, user) => <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} /> },
-    { title: "가입 경로", dataIndex: "provider", width: 110, render: (value: OAuthProvider) => OAUTH_PROVIDER_LABELS[value] ?? value },
     { title: "상태", dataIndex: "status", width: 160, render: (_value, user) => isAdmin(user) ? <UserAdminBadge /> : <EntityCell
       primary={<UserAccountStatus user={user} />} meta={user.deletedAt != null ? `탈퇴일 ${formatKoreanDate(user.deletedAt)}` : undefined} /> },
     columns[2], columns[3],
@@ -107,10 +106,10 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
       subtitle={user.phone || "전화번호 미등록"} meta={`유저 #${user.userId}`}
       extra={isAdmin(user) ? <UserAdminBadge /> : <UserAccountStatus user={user} />}
       fields={[
+        { label: "가입 경로", value: <UserSignupProvider provider={user.provider} /> },
+        { label: "가입일", value: formatKoreanDate(user.createdAt) },
         { label: "기기 OS", value: <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} /> },
         { label: "알림", value: <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} /> },
-        { label: "가입 경로", value: OAUTH_PROVIDER_LABELS[user.provider] ?? user.provider },
-        { label: "가입일", value: formatKoreanDate(user.createdAt) },
         ...(user.deletedAt != null ? [{ label: "탈퇴일", value: formatKoreanDate(user.deletedAt) }] : []),
       ]}
       actions={renderActions(user)} />}

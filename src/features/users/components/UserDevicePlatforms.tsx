@@ -1,7 +1,9 @@
 "use client";
 
 import { Tag } from "antd";
-import type { UserDevicePlatform } from "../types";
+import { AppleFilled } from "@ant-design/icons";
+import type { OAuthProvider, UserDevicePlatform } from "../types";
+import { OAUTH_PROVIDER_LABELS } from "../oauthProvider";
 import styles from "./UserDevicePlatforms.module.css";
 
 type ChipTone = "android" | "ios" | "both" | "on" | "neutral" | "unknown";
@@ -35,6 +37,43 @@ function LabeledChip({ label, showLabel, children }: { label: string; showLabel:
     {showLabel && <span className={styles.label}>{label}:</span>}
     <span className={styles.badges}>{children}</span>
   </span>;
+}
+
+function KakaoMark() {
+  return <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden focusable="false">
+    <path fill="currentColor" d="M12 3C6.48 3 2 6.48 2 10.8c0 2.78 1.86 5.22 4.66 6.6l-.95 3.5c-.08.3.26.54.52.37l4.15-2.75c.53.06 1.07.1 1.62.1 5.52 0 10-3.49 10-7.8S17.52 3 12 3z" />
+  </svg>;
+}
+
+function GoogleMark() {
+  return <svg viewBox="0 0 48 48" width="12" height="12" aria-hidden focusable="false">
+    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+  </svg>;
+}
+
+/**
+ * 가입 경로는 각 서비스의 로그인 버튼 색을 따른 채운 칩이다. 테두리 칩인 기기 OS·알림·가입 상태와 모양부터 달라 겹치지 않는다.
+ * 카카오는 노란 바탕, 애플은 테마의 글자색을 뒤집은 흑백, 구글은 중립 바탕에 네 색 로고다.
+ */
+const PROVIDER_CHIPS: Record<OAuthProvider, { mark: React.ReactNode; style: React.CSSProperties }> = {
+  KAKAO: { mark: <KakaoMark />, style: { color: "rgba(0, 0, 0, 0.85)", backgroundColor: "#fee500", borderColor: "#fee500" } },
+  APPLE: { mark: <AppleFilled />, style: { color: "var(--admin-surface)", backgroundColor: "var(--admin-text)", borderColor: "var(--admin-text)" } },
+  GOOGLE: { mark: <GoogleMark />, style: { color: "var(--admin-text)", backgroundColor: "var(--admin-surface)", borderColor: "var(--admin-border-strong)" } },
+};
+
+export function UserSignupProvider({ provider, showLabel = false }: { provider: OAuthProvider; showLabel?: boolean }) {
+  const chip = PROVIDER_CHIPS[provider];
+  const label = OAUTH_PROVIDER_LABELS[provider] ?? provider;
+  return <LabeledChip label="가입 경로" showLabel={showLabel}>
+    {chip
+      ? <Tag variant="filled" className={`${styles.badge} ${styles.provider}`} style={{ marginInlineEnd: 0, ...chip.style }}>
+        <span className={styles.providerMark}>{chip.mark}</span>{label}
+      </Tag>
+      : <span>{label}</span>}
+  </LabeledChip>;
 }
 
 /** 앱이 보고한 기기 정보를 쓰고, 보고 전 사용자는 등록된 FCM 토큰의 OS로 보완한다. 가입 경로로는 추정하지 않는다. */
@@ -75,7 +114,7 @@ export function UserPushStatus({ pushEnabled, withdrawn = false, showLabel = fal
   return <LabeledChip label="알림" showLabel={showLabel}><StatusChip {...chip} /></LabeledChip>;
 }
 
-/** 기기 OS와 알림을 구분선을 사이에 두고 한 줄에 나란히 둔다. 칸이 좁으면 구분선 없이 위아래로 쌓는다. */
+/** 가입 경로·기기 OS·알림을 구분선을 사이에 두고 한 줄에 나란히 둔다. 칸이 좁으면 구분선 없이 위아래로 쌓는다. */
 export function UserDeviceStatusLine({ children }: { children: React.ReactNode }) {
   return <div className={styles.statusLine}><div className={styles.statusRow}>{children}</div></div>;
 }

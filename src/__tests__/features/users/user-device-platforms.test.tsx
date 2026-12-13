@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
 
 import { useAdminViewport } from "@/components/useAdminViewport";
-import { UserDevicePlatforms, UserPushStatus } from "@/features/users/components/UserDevicePlatforms";
+import { UserDevicePlatforms, UserPushStatus, UserSignupProvider } from "@/features/users/components/UserDevicePlatforms";
 import { UserTable } from "@/features/users/components/UserTable";
 import type { UserSummary } from "@/features/users/types";
 
@@ -49,6 +49,18 @@ test.each([
   render(<UserPushStatus pushEnabled={pushEnabled} showLabel />);
   expect(screen.getByText("알림:")).toBeVisible();
   expect(screen.getByText(expected, { exact: true })).toBeVisible();
+});
+
+test.each([
+  ["KAKAO", "카카오"],
+  ["GOOGLE", "구글"],
+  ["APPLE", "애플"],
+] as const)("가입 경로 %p는 로고를 붙인 %p 칩으로 표시한다", (provider, expected) => {
+  render(<UserSignupProvider provider={provider} showLabel />);
+  expect(screen.getByText("가입 경로:")).toBeVisible();
+  const chip = screen.getByText(expected, { exact: true });
+  expect(chip).toBeVisible();
+  expect(chip.querySelector("svg")).not.toBeNull();
 });
 
 test.each(["mobile", "compact", "wide"] as const)("%s 유저 조회에서 OS와 가입일을 펼침 없이 항상 읽고 로그인 제공자에서 OS를 추론하지 않는다", (viewport) => {
