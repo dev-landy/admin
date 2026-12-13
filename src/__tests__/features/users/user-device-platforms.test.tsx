@@ -86,7 +86,7 @@ test.each(["mobile", "compact", "wide"] as const)("%s 유저 조회에서 OS와 
       expect(within(record).getByText("알림:")).toBeVisible();
     }
     if (viewport === "mobile") expect(within(record).getByText("기기 OS")).toBeVisible();
-    expect(within(record).getByText(viewport === "compact" ? "가입일 2026년 10월 5일" : "2026년 10월 5일")).toBeVisible();
+    expect(within(record).getByText(viewport === "mobile" ? "2026년 10월 5일" : "가입일 2026년 10월 5일")).toBeVisible();
     expect(within(record).queryByRole("button", { name: /펼치기|Expand/ })).not.toBeInTheDocument();
     expect(within(record).queryByText("추가 정보")).not.toBeInTheDocument();
   }

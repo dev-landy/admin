@@ -18,6 +18,15 @@ import type { UserSummary, UserRole, OAuthProvider, UserStatus } from "../types"
 import { UserDeviceStatusLine, UserDevicePlatforms, UserPushStatus, UserSignupProvider } from "./UserDevicePlatforms";
 import { UserAccountStatus, UserAdminBadge } from "./UserAccountStatus";
 
+/** 가입일과 탈퇴일은 같은 계정 수명의 시작과 끝이라 한 칸에 위아래로 붙여 둔다. */
+function UserAccountDates({ user }: { user: UserSummary }) {
+  return <div className="admin-cell-stack">
+    <span>가입일 {formatKoreanDate(user.createdAt)}</span>
+    {user.deletedAt != null && <span>탈퇴일 {formatKoreanDate(user.deletedAt)}</span>}
+  </div>;
+}
+
+
 // 관리자는 운영자 한 명뿐이고 나머지는 모두 사용자라, 역할은 관리자 행에서만 칩으로 드러낸다.
 const isAdmin = (user: UserSummary) => user.role === "ADMIN";
 
@@ -70,37 +79,32 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
       </EntityCell>,
     },
     {
-      title: "상태", key: "account", width: 220,
-      render: (_, user) => isAdmin(user) ? <UserAdminBadge /> : <EntityCell
-        primary={<UserAccountStatus user={user} />}
-        meta={<div className="admin-cell-stack"><span>가입일 {formatKoreanDate(user.createdAt)}</span>
-          {user.deletedAt != null && <span>탈퇴일 {formatKoreanDate(user.deletedAt)}</span>}
-        </div>}
-      />,
+      title: "상태", key: "account", width: 120,
+      render: (_, user) => isAdmin(user) ? <UserAdminBadge /> : <UserAccountStatus user={user} />,
     },
-    { title: "가입일", dataIndex: "createdAt", width: 150, render: formatKoreanDate },
+    { title: "이력", key: "dates", width: 180, render: (_, user) => <UserAccountDates user={user} /> },
     {
       title: "작업", key: "action", width: 124, fixed: "right",
       render: (_, user) => renderActions(user),
     },
   ];
 
-  const compactColumns: TableColumnsType<UserSummary> = [columns[0], columns[1], columns[3]];
+  const compactColumns: TableColumnsType<UserSummary> = columns;
   const wideColumns: TableColumnsType<UserSummary> = [
     { ...columns[0], render: (_, user) => <EntityCell primary={user.email} meta={`유저 #${user.userId}`} /> },
     { title: "전화번호", dataIndex: "phone", width: 160, render: (value: string | null) => value || "미등록" },
     { title: "가입 경로", dataIndex: "provider", width: 120, render: (value: OAuthProvider) => <UserSignupProvider provider={value} /> },
     { title: "기기 OS", key: "devicePlatform", width: 120, render: (_, user) => <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} /> },
     { title: "알림", key: "pushEnabled", width: 100, render: (_, user) => <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} /> },
-    { title: "상태", dataIndex: "status", width: 160, render: (_value, user) => isAdmin(user) ? <UserAdminBadge /> : <EntityCell
-      primary={<UserAccountStatus user={user} />} meta={user.deletedAt != null ? `탈퇴일 ${formatKoreanDate(user.deletedAt)}` : undefined} /> },
+    { ...columns[1], key: "status" },
     columns[2], columns[3],
   ];
 
   return <PagedTable sortControl={sortControl} columns={wideColumns} compactColumns={compactColumns}
     columnSizing={{
       identity: { min: 300, preferred: 580, grow: 2 },
-      account: { min: 240, preferred: 360, grow: 1 },
+      account: { min: 120, preferred: 140 },
+      dates: { min: 180, preferred: 220, grow: 1 },
     }}
     renderCard={(user) => <RecordCard ariaLabel={`유저 #${user.userId} ${user.email}`} title={user.email}
       subtitle={user.phone || "전화번호 미등록"} meta={`유저 #${user.userId}`}

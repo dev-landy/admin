@@ -153,7 +153,7 @@ test("모바일 사용자 카드에서 가입일을 펼치지 않고 확인하�
   expect(path.searchParams.get("returnTo")).toBe("/users?provider=KAKAO&page=4");
 });
 
-test("중간 화면에서도 가입일을 기본 셀에서 읽고 넓은 화면에서는 가입일 열로 비교한다", () => {
+test("중간·넓은 화면 모두 상태 칩과 가입·탈퇴일을 별도 열로 읽는다", () => {
   mockViewport.mockReturnValue("compact");
   const member: UserSummary = { ...user, userId: 13, email: "member@example.com", role: "USER" };
   const props = { data: [user, member], loading: false, page: 1, pageSize: 20, total: 2, filters: {}, onFilterChange: jest.fn(), onPageChange: jest.fn() };
@@ -162,14 +162,15 @@ test("중간 화면에서도 가입일을 기본 셀에서 읽고 넓은 화면�
   expect(within(row).getByText("가입일 2026년 10월 5일")).toBeVisible();
   expect(within(row).getByText("카카오", { exact: true })).toBeVisible();
   expect(within(row).queryByText(/사용자/)).not.toBeInTheDocument();
-  // 관리자 행은 상태 칸에 관리자 칩 하나만 둔다.
+  // 상태 칸에는 칩만 두고 가입·탈퇴일은 이력 칸에 둔다. 관리자 행은 상태 칸에 관리자 칩 하나만 둔다.
+  expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["사용자", "상태", "이력", "작업"]);
   const adminRow = screen.getByRole("row", { name: /landy@example\.com/ });
   expect(within(adminRow).getByText("관리자", { exact: true })).toBeVisible();
-  expect(within(adminRow).queryByText("가입일 2026년 10월 5일")).not.toBeInTheDocument();
+  expect(within(adminRow).getByText("가입일 2026년 10월 5일")).toBeVisible();
   expect(within(row).queryByRole("button", { name: "추가 정보 펼치기" })).not.toBeInTheDocument();
 
   mockViewport.mockReturnValue("wide");
   view.rerender(<UserTable {...props} />);
-  expect(screen.getByRole("columnheader", { name: "가입일" })).toBeVisible();
-  expect(screen.getAllByText("2026년 10월 5일")[0]).toBeVisible();
+  expect(screen.getByRole("columnheader", { name: "이력" })).toBeVisible();
+  expect(screen.getAllByText("가입일 2026년 10월 5일")[0]).toBeVisible();
 });
