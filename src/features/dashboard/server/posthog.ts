@@ -8,7 +8,7 @@ import { AnalyticsError, dateInZone, numeric, readJson, shiftDate, sourceError }
 
 // Only known interactive events and meaningful screens. Do not count lifecycle,
 // login, registration submission or automatic bank-notification events as value.
-const info = "(event = 'room_updated' OR (event = '$screen' AND properties.$screen_name IN ('rooms/[id]', 'rooms/[id]/edit', 'rooms/contract-ocr/[documentId]', 'rooms/contract-ocr/[documentId]/viewer')))";
+const info = "(event = 'room_updated' OR (event = '$screen' AND properties.$screen_name IN ('rooms/[id]', 'rooms/[id]/edit')))";
 const rent = "((event IN ('payment_recorded', 'payment_updated') AND properties.source = 'manual') OR event = 'tenant_overdue_notification_changed' OR (event = '$screen' AND properties.$screen_name IN ('rooms', 'profit', 'profit/income')))";
 const active = `(${info} OR ${rent})`;
 // Mobile uses the backend's numeric userId as distinct_id after identify.
