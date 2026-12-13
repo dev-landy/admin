@@ -17,7 +17,10 @@ import { useDeleteUser } from "../hooks";
 import type { UserSummary, UserRole, OAuthProvider, UserStatus } from "../types";
 import { OAUTH_PROVIDER_LABELS } from "../oauthProvider";
 import { UserDeviceStatusLine, UserDevicePlatforms, UserPushStatus } from "./UserDevicePlatforms";
-import { UserAccountStatus } from "./UserAccountStatus";
+import { UserAccountStatus, UserAdminBadge } from "./UserAccountStatus";
+
+// 관리자는 운영자 한 명뿐이고 나머지는 모두 사용자라, 역할은 관리자 행에서만 칩으로 드러낸다.
+const isAdmin = (user: UserSummary) => user.role === "ADMIN";
 
 type Props = {
   sortControl?: ListSortControl;
@@ -68,7 +71,7 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
     },
     {
       title: "상태", key: "account", width: 220,
-      render: (_, user) => <EntityCell
+      render: (_, user) => isAdmin(user) ? <UserAdminBadge /> : <EntityCell
         primary={<UserAccountStatus user={user} />}
         secondary={<span>{OAUTH_PROVIDER_LABELS[user.provider] ?? user.provider}</span>}
         meta={<div className="admin-cell-stack"><span>가입일 {formatKoreanDate(user.createdAt)}</span>
@@ -90,7 +93,7 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
     { title: "기기 OS", key: "devicePlatform", width: 120, render: (_, user) => <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} withdrawn={user.deletedAt != null} /> },
     { title: "알림", key: "pushEnabled", width: 100, render: (_, user) => <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} /> },
     { title: "가입 경로", dataIndex: "provider", width: 110, render: (value: OAuthProvider) => OAUTH_PROVIDER_LABELS[value] ?? value },
-    { title: "상태", dataIndex: "status", width: 160, render: (_value, user) => <EntityCell
+    { title: "상태", dataIndex: "status", width: 160, render: (_value, user) => isAdmin(user) ? <UserAdminBadge /> : <EntityCell
       primary={<UserAccountStatus user={user} />} meta={user.deletedAt != null ? `탈퇴일 ${formatKoreanDate(user.deletedAt)}` : undefined} /> },
     columns[2], columns[3],
   ];
@@ -102,7 +105,7 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
     }}
     renderCard={(user) => <RecordCard ariaLabel={`유저 #${user.userId} ${user.email}`} title={user.email}
       subtitle={user.phone || "전화번호 미등록"} meta={`유저 #${user.userId}`}
-      extra={<UserAccountStatus user={user} />}
+      extra={isAdmin(user) ? <UserAdminBadge /> : <UserAccountStatus user={user} />}
       fields={[
         { label: "기기 OS", value: <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} withdrawn={user.deletedAt != null} /> },
         { label: "알림", value: <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} /> },

@@ -30,6 +30,7 @@ test("사용자 식별정보는 한 행에서 읽고 주요 상세 동작과 별
   const row = screen.getByRole("row", { name: /landy@example.com.*12.*010-1234-5678.*카카오/ });
   expect(screen.getAllByRole("columnheader")).toHaveLength(8);
   expect(screen.queryByRole("columnheader", { name: "역할" })).not.toBeInTheDocument();
+  expect(within(row).getByText("관리자", { exact: true })).toBeVisible();
   expect(within(row).getByText(user.email)).toBeVisible();
   expect(within(row).getByText(user.phone!)).toBeVisible();
   expect(within(row).getByRole("button", { name: "상세" })).toBeVisible();
@@ -140,7 +141,8 @@ test("모바일 사용자 카드에서 가입일을 펼치지 않고 확인하�
   const card = screen.getByRole("article", { name: "유저 #12 landy@example.com" });
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   expect(within(card).getByText(user.phone!)).toBeVisible();
-  // 가입 경로에는 역할을 붙이지 않는다.
+  // 관리자는 가입 상태 칩 자리에 관리자 칩만 보이고, 가입 경로에는 역할을 붙이지 않는다.
+  expect(within(card).getByText("관리자", { exact: true })).toBeVisible();
   expect(within(card).getByText("카카오", { exact: true })).toBeVisible();
   expect(within(card).queryByText(/· (관리자|사용자)/)).not.toBeInTheDocument();
   expect(within(card).getByText("가입일")).toBeVisible();
@@ -153,15 +155,21 @@ test("모바일 사용자 카드에서 가입일을 펼치지 않고 확인하�
 
 test("중간 화면에서도 가입일을 기본 셀에서 읽고 넓은 화면에서는 가입일 열로 비교한다", () => {
   mockViewport.mockReturnValue("compact");
-  const props = { data: [user], loading: false, page: 1, pageSize: 20, total: 1, filters: {}, onFilterChange: jest.fn(), onPageChange: jest.fn() };
+  const member: UserSummary = { ...user, userId: 13, email: "member@example.com", role: "USER" };
+  const props = { data: [user, member], loading: false, page: 1, pageSize: 20, total: 2, filters: {}, onFilterChange: jest.fn(), onPageChange: jest.fn() };
   const view = render(<UserTable {...props} />, { wrapper });
-  const row = screen.getByRole("row", { name: /landy@example.com.*010-1234-5678/ });
+  const row = screen.getByRole("row", { name: /member@example\.com/ });
   expect(within(row).getByText("가입일 2026년 10월 5일")).toBeVisible();
   expect(within(row).getByText("카카오", { exact: true })).toBeVisible();
+  expect(within(row).queryByText(/사용자/)).not.toBeInTheDocument();
+  // 관리자 행은 상태 칸에 관리자 칩 하나만 둔다.
+  const adminRow = screen.getByRole("row", { name: /landy@example\.com/ });
+  expect(within(adminRow).getByText("관리자", { exact: true })).toBeVisible();
+  expect(within(adminRow).queryByText("가입일 2026년 10월 5일")).not.toBeInTheDocument();
   expect(within(row).queryByRole("button", { name: "추가 정보 펼치기" })).not.toBeInTheDocument();
 
   mockViewport.mockReturnValue("wide");
   view.rerender(<UserTable {...props} />);
   expect(screen.getByRole("columnheader", { name: "가입일" })).toBeVisible();
-  expect(screen.getByText("2026년 10월 5일")).toBeVisible();
+  expect(screen.getAllByText("2026년 10월 5일")[0]).toBeVisible();
 });
