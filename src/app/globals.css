@@ -219,8 +219,9 @@ html:root .ant-tag.ant-tag-orange:not(.ant-tag-disabled) { color: var(--admin-or
 .admin-record-extra { flex-shrink: 0; max-width: 42%; }
 /* 좌우로 나란히 놓인 값은 같은 폭의 여백을 둔 세로 구분선으로 나눈다. */
 :root { --admin-divider-gap: 14px; }
-.admin-record-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 16px 0 0; }
+.admin-record-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px var(--admin-divider-gap); margin: 16px 0 0; }
 .admin-record-fields > div { min-width: 0; }
+.admin-record-fields > div:nth-child(even) { padding-inline-start: var(--admin-divider-gap); border-inline-start: 1px solid var(--admin-border-strong); }
 .admin-record-fields dt { font-size: 12px; color: var(--admin-text-muted); margin-bottom: 4px; }
 .admin-record-fields dd { margin: 0; font-size: 14px; line-height: 1.55; color: var(--admin-text); }
 .admin-record-fields .admin-entity-cell, .admin-record-fields .admin-cell-stack { text-align: start; }
@@ -299,7 +300,6 @@ html:root .ant-tag.ant-tag-orange:not(.ant-tag-disabled) { color: var(--admin-or
   .admin-table-region { padding-bottom: 4px; }
 }
 @media (max-width: 380px) {
-  .admin-record-fields { gap: 12px; }
   .admin-pagination-bar { gap: 6px; }
   .admin-page-size { gap: 4px; font-size: 12px; }
   .admin-pagination-bar .ant-pagination-simple-pager { margin-inline-end: 0; }
