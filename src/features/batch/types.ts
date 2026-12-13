@@ -25,7 +25,8 @@ export type BatchScheduleKey =
   | "DAILY_DISPATCH_AUDIT"
   | "REFRESH_TOKEN_HISTORY_CLEANUP"
   | "DUE_ALIMTALK"
-  | "DUE_ALIMTALK_RETRY";
+  | "DUE_ALIMTALK_RETRY"
+  | "SUBSCRIPTION_RECONCILIATION";
 
 export type BatchExecutionSummary = {
   executionId: number;
