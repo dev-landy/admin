@@ -16,7 +16,7 @@ export function ContractStorageRetriesButton() {
     confirmationOpen.current = true;
     modal.confirm({
       title: "미완료 계약서 작업을 재처리할까요?",
-      content: "전체 계약서의 보관·삭제 등 미완료 파일 작업을 다시 시도하고, 보내지 못한 처리 결과 알림을 이어서 보냅니다. 임차인 등록은 다시 하지 않으며, 일부 작업이 실패해도 다른 작업은 처리될 수 있습니다.",
+      content: "전체 계약서의 보관·삭제 등 미완료 파일 작업을 다시 시도하고, 처리는 끝났지만 결과 알림을 아직 만들지 못한 업로드의 결과 알림을 만듭니다. 임차인 등록은 다시 하지 않으며, 일부 작업이 실패해도 다른 작업은 처리될 수 있습니다.",
       okText: "재처리",
       cancelText: "취소",
       afterClose: () => { confirmationOpen.current = false; },
