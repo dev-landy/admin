@@ -5,6 +5,9 @@ import { App, Button } from "antd";
 import { useRetryContractStorage } from "../hooks";
 import { parseProblemDetail } from "@/lib/api/problem";
 
+/** 서버가 복구 모드라 작업을 시작하지 않고 거절한 응답이다. 처리된 작업이 없다. */
+const RETRY_PAUSED_PROBLEM_TYPE = "/problems/contract-storage-retry-paused";
+
 export function ContractStorageRetriesButton() {
   const { modal, notification } = App.useApp();
   const retryMutation = useRetryContractStorage();
@@ -30,7 +33,12 @@ export function ContractStorageRetriesButton() {
             description: `시도한 파일 작업: ${result.attempted}건. 실패한 시도도 포함되며, 0건이어도 다른 미완료 작업이 모두 정리됐다는 뜻은 아닙니다.`,
           });
         } catch (error) {
-          const detail = parseProblemDetail(error)?.detail;
+          const problem = parseProblemDetail(error);
+          if (problem?.type === RETRY_PAUSED_PROBLEM_TYPE) {
+            notification.warning({ title: "재처리를 시작하지 않았습니다.", description: problem.detail });
+            return;
+          }
+          const detail = problem?.detail;
           notification.error({
             title: "재처리 결과를 확인하지 못했습니다.",
             description: `${detail ? `${detail} ` : ""}일부 작업은 이미 처리됐을 수 있습니다. 목록과 처리 상태를 확인한 뒤 다시 요청해 주세요.`,

@@ -37,11 +37,11 @@ async function openConfirmation() {
   return screen.findByRole("dialog");
 }
 
-function problem(detail: string) {
-  return new AxiosError("service unavailable", undefined, undefined, undefined, {
-    data: { type: "/problems/service-unavailable", title: "처리 실패", status: 503, detail },
-    status: 503,
-    statusText: "Service Unavailable",
+function problem(detail: string, type = "/problems/service-unavailable", status = 503) {
+  return new AxiosError("request failed", undefined, undefined, undefined, {
+    data: { type, title: "처리 실패", status, detail },
+    status,
+    statusText: status === 409 ? "Conflict" : "Service Unavailable",
     headers: new AxiosHeaders(),
     config: { headers: new AxiosHeaders() },
   });
@@ -152,6 +152,20 @@ test("Problem Detail 오류의 내용을 표시하며 자동 재시도하지 않
   const description = screen.getByText(/등록 결과를 확인한 뒤 재처리해 주세요\./);
   expect(description).toHaveTextContent("일부 작업은 이미 처리됐을 수 있습니다.");
   expect(description).toHaveTextContent("목록과 처리 상태를 확인한 뒤 다시 요청해 주세요.");
+  expect(mockRetry).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(recoveryButton()).toBeEnabled());
+});
+
+test("복구 모드 거절은 처리된 작업이 없다고 안내하고 부분 처리 안내를 붙이지 않는다", async () => {
+  const detail = "복구 모드에서는 계약서 후속 작업을 재처리하지 않습니다. 저장소를 대조하고 복구 모드를 해제하면 자동으로 이어서 처리합니다.";
+  mockRetry.mockRejectedValue(problem(detail, "/problems/contract-storage-retry-paused", 409));
+  renderRecoveryButton();
+  const dialog = await openConfirmation();
+  fireEvent.click(within(dialog).getByRole("button", { name: "재처리" }));
+
+  expect(await screen.findByText("재처리를 시작하지 않았습니다.")).toBeInTheDocument();
+  expect(screen.getByText(detail)).toBeInTheDocument();
+  expect(screen.queryByText(/일부 작업은 이미 처리됐을 수 있습니다/)).not.toBeInTheDocument();
   expect(mockRetry).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(recoveryButton()).toBeEnabled());
 });
