@@ -11,3 +11,4 @@
 /* 기기 OS·알림 줄의 칩 시작 위치를 맞춘다. */
 .label { min-width: 4.4em; color: var(--admin-text-muted); font-size: 12px; white-space: nowrap; }
 .badge { font-size: 12px; font-weight: 500; line-height: 20px; }
+.empty { color: var(--admin-text-muted); font-size: 12px; line-height: 22px; }

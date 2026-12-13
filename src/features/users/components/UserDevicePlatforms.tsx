@@ -42,18 +42,32 @@ export function resolveDevicePlatform(devicePlatform?: string | null, fcmPlatfor
   return android && ios ? "BOTH" : android ? "ANDROID" : ios ? "IOS" : null;
 }
 
-export function UserDevicePlatforms({ devicePlatform, fcmPlatforms, showLabel = false }: {
+/** 탈퇴하면 기기 정보를 지우므로 미확인 대신 값 없음으로 표시한다. */
+function WithdrawnValue({ label, showLabel }: { label: string; showLabel: boolean }) {
+  return <LabeledChip label={label} showLabel={showLabel}>
+    <span className={styles.empty} aria-label="탈퇴 계정 · 정보 없음">-</span>
+  </LabeledChip>;
+}
+
+export function UserDevicePlatforms({ devicePlatform, fcmPlatforms, withdrawn = false, showLabel = false }: {
   devicePlatform?: string | null;
   fcmPlatforms?: readonly (string | null)[] | null;
+  withdrawn?: boolean;
   showLabel?: boolean;
 }) {
+  if (withdrawn) return <WithdrawnValue label="기기 OS" showLabel={showLabel} />;
   const platform = resolveDevicePlatform(devicePlatform, fcmPlatforms);
   const chip = platform ? PLATFORM_CHIPS[platform] : { label: "미확인", tone: "neutral" as const };
   return <LabeledChip label="기기 OS" showLabel={showLabel}><StatusChip {...chip} /></LabeledChip>;
 }
 
 /** 최근 기기 중 하나라도 OS 알림을 허용했으면 on이다. 앱이 아직 보고하지 않은 사용자는 미확인으로 둔다. */
-export function UserPushStatus({ pushEnabled, showLabel = false }: { pushEnabled?: boolean | null; showLabel?: boolean }) {
+export function UserPushStatus({ pushEnabled, withdrawn = false, showLabel = false }: {
+  pushEnabled?: boolean | null;
+  withdrawn?: boolean;
+  showLabel?: boolean;
+}) {
+  if (withdrawn) return <WithdrawnValue label="알림" showLabel={showLabel} />;
   const chip = pushEnabled === true ? { label: "on", tone: "on" as const }
     : pushEnabled === false ? { label: "off", tone: "neutral" as const }
     : { label: "미확인", tone: "neutral" as const };

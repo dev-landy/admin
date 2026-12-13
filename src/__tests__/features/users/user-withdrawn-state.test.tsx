@@ -45,9 +45,11 @@ test.each(["wide", "compact", "mobile"] as const)("%s 목록은 탈퇴와 가입
   expect(within(retired).getAllByRole("button")).toHaveLength(1);
   expect(within(retired).getByRole("button", { name: "상세" })).toBeVisible();
   expect(within(retired).queryByRole("link")).not.toBeInTheDocument();
-  // 기기 보고가 없는 탈퇴 계정은 OS와 알림이 모두 미확인이다.
-  for (const chip of within(retired).getAllByText("미확인", { exact: true })) expect(chip).toBeVisible();
-  expect(within(retired).getAllByText("미확인", { exact: true })).toHaveLength(2);
+  // 탈퇴하면 기기 정보를 지우므로 OS와 알림은 미확인 칩 대신 값 없음(-)으로 표시한다.
+  expect(within(retired).queryByText("미확인", { exact: true })).not.toBeInTheDocument();
+  const empties = within(retired).getAllByLabelText("탈퇴 계정 · 정보 없음");
+  expect(empties).toHaveLength(2);
+  for (const empty of empties) expect(empty).toHaveTextContent("-");
   fireEvent.click(retired);
   fireEvent.keyDown(retired, { key: "Enter" });
   expect(mockPush).not.toHaveBeenCalled();

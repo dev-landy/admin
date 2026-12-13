@@ -61,8 +61,8 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
       title: "사용자", key: "identity", width: 290,
       render: (_, user) => <EntityCell primary={user.email} secondary={user.phone || "전화번호 없음"} meta={`유저 #${user.userId}`}>
         <div className="admin-cell-stack">
-          <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} showLabel />
-          <UserPushStatus pushEnabled={user.pushEnabled} showLabel />
+          <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} withdrawn={user.deletedAt != null} showLabel />
+          <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} showLabel />
         </div>
       </EntityCell>,
     },
@@ -87,8 +87,8 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
   const wideColumns: TableColumnsType<UserSummary> = [
     { ...columns[0], render: (_, user) => <EntityCell primary={user.email} meta={`유저 #${user.userId}`} /> },
     { title: "전화번호", dataIndex: "phone", width: 160, render: (value: string | null) => value || "미등록" },
-    { title: "기기 OS", key: "devicePlatform", width: 120, render: (_, user) => <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} /> },
-    { title: "알림", key: "pushEnabled", width: 100, render: (_, user) => <UserPushStatus pushEnabled={user.pushEnabled} /> },
+    { title: "기기 OS", key: "devicePlatform", width: 120, render: (_, user) => <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} withdrawn={user.deletedAt != null} /> },
+    { title: "알림", key: "pushEnabled", width: 100, render: (_, user) => <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} /> },
     { title: "가입 경로", dataIndex: "provider", width: 110, render: (value: OAuthProvider) => OAUTH_PROVIDER_LABELS[value] ?? value },
     { title: "상태", dataIndex: "status", width: 160, render: (_value, user) => <EntityCell
       primary={<UserAccountStatus user={user} />} meta={user.deletedAt != null ? `탈퇴일 ${formatKoreanDate(user.deletedAt)}` : undefined} /> },
@@ -105,8 +105,8 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
       subtitle={user.phone || "전화번호 미등록"} meta={`유저 #${user.userId}`}
       extra={<UserAccountStatus user={user} />}
       fields={[
-        { label: "기기 OS", value: <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} /> },
-        { label: "알림", value: <UserPushStatus pushEnabled={user.pushEnabled} /> },
+        { label: "기기 OS", value: <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} withdrawn={user.deletedAt != null} /> },
+        { label: "알림", value: <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} /> },
         { label: "가입·권한", value: `${OAUTH_PROVIDER_LABELS[user.provider] ?? user.provider} · ${user.role === "ADMIN" ? "관리자" : "사용자"}` },
         { label: "가입일", value: formatKoreanDate(user.createdAt) },
         ...(user.deletedAt != null ? [{ label: "탈퇴일", value: formatKoreanDate(user.deletedAt) }] : []),
