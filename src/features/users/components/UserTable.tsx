@@ -67,10 +67,10 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
       </EntityCell>,
     },
     {
-      title: "상태·권한", key: "account", width: 220,
+      title: "상태", key: "account", width: 220,
       render: (_, user) => <EntityCell
         primary={<UserAccountStatus user={user} />}
-        secondary={<span>{OAUTH_PROVIDER_LABELS[user.provider] ?? user.provider} · {user.role === "ADMIN" ? "관리자" : "사용자"}</span>}
+        secondary={<span>{OAUTH_PROVIDER_LABELS[user.provider] ?? user.provider}</span>}
         meta={<div className="admin-cell-stack"><span>가입일 {formatKoreanDate(user.createdAt)}</span>
           {user.deletedAt != null && <span>탈퇴일 {formatKoreanDate(user.deletedAt)}</span>}
         </div>}
@@ -92,7 +92,6 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
     { title: "가입 경로", dataIndex: "provider", width: 110, render: (value: OAuthProvider) => OAUTH_PROVIDER_LABELS[value] ?? value },
     { title: "상태", dataIndex: "status", width: 160, render: (_value, user) => <EntityCell
       primary={<UserAccountStatus user={user} />} meta={user.deletedAt != null ? `탈퇴일 ${formatKoreanDate(user.deletedAt)}` : undefined} /> },
-    { title: "역할", dataIndex: "role", width: 100, render: (value: UserRole) => value === "ADMIN" ? "관리자" : "사용자" },
     columns[2], columns[3],
   ];
 
@@ -107,7 +106,7 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
       fields={[
         { label: "기기 OS", value: <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} withdrawn={user.deletedAt != null} /> },
         { label: "알림", value: <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} /> },
-        { label: "가입·권한", value: `${OAUTH_PROVIDER_LABELS[user.provider] ?? user.provider} · ${user.role === "ADMIN" ? "관리자" : "사용자"}` },
+        { label: "가입 경로", value: OAUTH_PROVIDER_LABELS[user.provider] ?? user.provider },
         { label: "가입일", value: formatKoreanDate(user.createdAt) },
         ...(user.deletedAt != null ? [{ label: "탈퇴일", value: formatKoreanDate(user.deletedAt) }] : []),
       ]}

@@ -28,7 +28,8 @@ beforeEach(() => { jest.clearAllMocks(); mockViewport.mockReturnValue("wide"); m
 test("사용자 식별정보는 한 행에서 읽고 주요 상세 동작과 별도 삭제 확인을 제공한다", async () => {
   render(<UserTable data={[user]} loading={false} page={1} pageSize={20} total={1} filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} returnPath="/users?keyword=landy&page=3" />, { wrapper });
   const row = screen.getByRole("row", { name: /landy@example.com.*12.*010-1234-5678.*카카오/ });
-  expect(screen.getAllByRole("columnheader")).toHaveLength(9);
+  expect(screen.getAllByRole("columnheader")).toHaveLength(8);
+  expect(screen.queryByRole("columnheader", { name: "역할" })).not.toBeInTheDocument();
   expect(within(row).getByText(user.email)).toBeVisible();
   expect(within(row).getByText(user.phone!)).toBeVisible();
   expect(within(row).getByRole("button", { name: "상세" })).toBeVisible();
@@ -139,7 +140,9 @@ test("모바일 사용자 카드에서 가입일을 펼치지 않고 확인하�
   const card = screen.getByRole("article", { name: "유저 #12 landy@example.com" });
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   expect(within(card).getByText(user.phone!)).toBeVisible();
-  expect(within(card).getByText("카카오 · 관리자")).toBeVisible();
+  // 가입 경로에는 역할을 붙이지 않는다.
+  expect(within(card).getByText("카카오", { exact: true })).toBeVisible();
+  expect(within(card).queryByText(/· (관리자|사용자)/)).not.toBeInTheDocument();
   expect(within(card).getByText("가입일")).toBeVisible();
   expect(within(card).getByText("2026년 10월 5일")).toBeVisible();
   expect(within(card).queryByText("추가 정보")).not.toBeInTheDocument();
@@ -154,7 +157,7 @@ test("중간 화면에서도 가입일을 기본 셀에서 읽고 넓은 화면�
   const view = render(<UserTable {...props} />, { wrapper });
   const row = screen.getByRole("row", { name: /landy@example.com.*010-1234-5678/ });
   expect(within(row).getByText("가입일 2026년 10월 5일")).toBeVisible();
-  expect(within(row).getByText("카카오 · 관리자")).toBeVisible();
+  expect(within(row).getByText("카카오", { exact: true })).toBeVisible();
   expect(within(row).queryByRole("button", { name: "추가 정보 펼치기" })).not.toBeInTheDocument();
 
   mockViewport.mockReturnValue("wide");
