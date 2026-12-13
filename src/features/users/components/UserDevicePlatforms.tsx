@@ -46,32 +46,29 @@ export function resolveDevicePlatform(devicePlatform?: string | null, fcmPlatfor
   return android && ios ? "BOTH" : android ? "ANDROID" : ios ? "IOS" : null;
 }
 
-/** 탈퇴하면 기기 정보를 지우므로 미확인 대신 값 없음으로 표시한다. */
-function WithdrawnValue({ label, showLabel }: { label: string; showLabel: boolean }) {
-  return <LabeledChip label={label} showLabel={showLabel}>
-    <span className={styles.empty} aria-label="탈퇴 계정 · 정보 없음">-</span>
-  </LabeledChip>;
-}
-
-export function UserDevicePlatforms({ devicePlatform, fcmPlatforms, withdrawn = false, showLabel = false }: {
+/** 탈퇴 계정도 탈퇴 시점까지 보고된 기기로 마지막 OS를 보여준다. */
+export function UserDevicePlatforms({ devicePlatform, fcmPlatforms, showLabel = false }: {
   devicePlatform?: string | null;
   fcmPlatforms?: readonly (string | null)[] | null;
-  withdrawn?: boolean;
   showLabel?: boolean;
 }) {
-  if (withdrawn) return <WithdrawnValue label="기기 OS" showLabel={showLabel} />;
   const platform = resolveDevicePlatform(devicePlatform, fcmPlatforms);
   const chip = platform ? PLATFORM_CHIPS[platform] : { label: "미확인", tone: "unknown" as const };
   return <LabeledChip label="기기 OS" showLabel={showLabel}><StatusChip {...chip} /></LabeledChip>;
 }
 
-/** 최근 기기 중 하나라도 OS 알림을 허용했으면 on이다. 앱이 아직 보고하지 않은 사용자는 미확인으로 둔다. */
+/**
+ * 최근 기기 중 하나라도 OS 알림을 허용했으면 on이다. 앱이 아직 보고하지 않은 사용자는 미확인으로 둔다.
+ * 탈퇴 계정은 알림을 받을 수 없으므로 권한 대신 상태 칸과 같은 탈퇴 칩을 보여준다.
+ */
 export function UserPushStatus({ pushEnabled, withdrawn = false, showLabel = false }: {
   pushEnabled?: boolean | null;
   withdrawn?: boolean;
   showLabel?: boolean;
 }) {
-  if (withdrawn) return <WithdrawnValue label="알림" showLabel={showLabel} />;
+  if (withdrawn) return <LabeledChip label="알림" showLabel={showLabel}>
+    <Tag variant="filled" color="error" className={styles.badge} style={{ marginInlineEnd: 0 }}>탈퇴</Tag>
+  </LabeledChip>;
   const chip = pushEnabled === true ? { label: "on", tone: "on" as const }
     : pushEnabled === false ? { label: "off", tone: "neutral" as const }
     : { label: "미확인", tone: "unknown" as const };

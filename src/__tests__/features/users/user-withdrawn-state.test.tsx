@@ -18,7 +18,7 @@ const active: UserSummary = {
   role: "USER", status: "ONBOARDED", createdAt: "2026-09-01T09:00:00", deletedAt: null, fcmPlatforms: ["ANDROID", "IOS"],
 };
 const withdrawn: UserSummary = {
-  ...active, userId: 13, email: "withdrawn@example.test", deletedAt: "2026-10-05T15:42:09", fcmPlatforms: [],
+  ...active, userId: 13, email: "withdrawn@example.test", deletedAt: "2026-10-05T15:42:09", fcmPlatforms: [], devicePlatform: "IOS", pushEnabled: null,
 };
 const legacy: UserSummary = {
   userId: 14, email: "legacy@example.test", phone: null, provider: "APPLE", role: "USER", status: "DRAFT", createdAt: "2026-09-02T09:00:00",
@@ -38,18 +38,16 @@ test.each(["wide", "compact", "mobile"] as const)("%s 목록은 탈퇴와 가입
     ? screen.getByRole("article", { name: `유저 #${user.userId} ${user.email}` })
     : screen.getByRole("row", { name: new RegExp(user.email.replaceAll(".", "\\.")) });
   const retired = record(withdrawn);
-  expect(within(retired).getByText("탈퇴", { exact: true })).toBeVisible();
   expect(within(retired).queryByText("온보딩 완료")).not.toBeInTheDocument();
   expect(within(retired).getByText(mode === "mobile" ? "2026년 10월 5일" : "탈퇴일 2026년 10월 5일")).toBeVisible();
   if (mode === "mobile") expect(within(retired).getByText("탈퇴일", { exact: true })).toBeVisible();
   expect(within(retired).getAllByRole("button")).toHaveLength(1);
   expect(within(retired).getByRole("button", { name: "상세" })).toBeVisible();
   expect(within(retired).queryByRole("link")).not.toBeInTheDocument();
-  // 탈퇴하면 기기 정보를 지우므로 OS와 알림은 미확인 칩 대신 값 없음(-)으로 표시한다.
+  // 알림 칸은 권한 대신 상태 칸과 같은 탈퇴 칩을 보여주고, 기기 OS는 탈퇴 시점의 마지막 값을 그대로 보여준다.
+  expect(within(retired).getAllByText("탈퇴", { exact: true })).toHaveLength(2);
+  expect(within(retired).getByText("iOS", { exact: true })).toBeVisible();
   expect(within(retired).queryByText("미확인", { exact: true })).not.toBeInTheDocument();
-  const empties = within(retired).getAllByLabelText("탈퇴 계정 · 정보 없음");
-  expect(empties).toHaveLength(2);
-  for (const empty of empties) expect(empty).toHaveTextContent("-");
   fireEvent.click(retired);
   fireEvent.keyDown(retired, { key: "Enter" });
   expect(mockPush).not.toHaveBeenCalled();
