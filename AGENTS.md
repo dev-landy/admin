@@ -50,7 +50,6 @@ src/
     icon.tsx            # 환경 색상 파비콘 (NEXT_PUBLIC_APP_ENV 기반, ImageResponse)
     globals.css         # 최소 글로벌 리셋 (antd가 자체 reset 제공)
     login/              # Kakao 로그인 페이지
-    contract-ocr/       # 과거 Slack 주소를 현재 계약서 화면으로 리다이렉트
     auth/kakao/         # OAuth start/exchange 라우트 핸들러 + callback 페이지
     (admin)/
       layout.tsx        # 클라이언트 AuthGuard + 사이드바·헤더

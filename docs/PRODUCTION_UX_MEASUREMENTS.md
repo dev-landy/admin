@@ -21,7 +21,7 @@
 | `/users` | 477.7 | 536 | 560 | 67 | cold |
 | `/properties` | 550.0 | 452 | 468 | 111 | cold |
 | `/tenants` | 526.9 | 648 | 660 | 56 | cold |
-| `/contract-ocr` | 480.1 | 536 | 552 | 39 | cold |
+| `/contract-documents` | 480.1 | 536 | 552 | 39 | cold |
 | `/payments` | 481.1 | 700 | 696 | 61 | cold |
 | `/payments/duplicates` | 472.1 | 604 | 616 | 33 | cold |
 | `/notifications` | 501.6 | 684 | 696 | 39 | cold |
@@ -33,7 +33,7 @@
 | `/batch` | 521.1 | 752 | 764 | 68, 31 | cold |
 | `/users/:id` | 560.0 | 880 | 892 | 52, 38 | cold |
 | `/tenants/:id` | 495.6 | 464 | 444 | 45 | normal cache |
-| `/contract-ocr/:documentId` | 515.2 | 364 | 364 | 130, 130 | normal cache; after detail data visible |
+| `/contract-documents/:documentId` | 515.2 | 364 | 364 | 130, 130 | normal cache; after detail data visible |
 
 원본 이미지 1개는 naturalWidth/Height0이고 이미지 `ERR_BLOCKED_BY_ORB`도 관측됐다. 이 오류만으로 서명·보관 만료·삭제·권한의 원인을 단정하지 않는다. 이미지가 실패해도 분명한 복구 안내가 없는 UI 문제를 별도로 보완했다.
 

@@ -12,7 +12,6 @@ test("원래 목록 쿼리를 유지하고 외부 URL과 알려지지 않은 내
   for (const path of ["https://evil.test/contract-documents", "//evil.test/contract-documents", "javascript:alert(1)", "/\\evil.test", "/users", "/contract-documents/../users", "/contract-documents%2F..%2Fusers", "/contract-documents\n"]) {
     expect(contractListReturnPath(path)).toBe("/contract-documents");
   }
-  expect(contractListReturnPath(null, true)).toBe("/contract-documents?status=completed");
   expect(contractListReturnPath("/contract-documents?page=-1&size=Infinity&status=bad")).toBe("/contract-documents?page=1&size=20");
 });
 

@@ -9,8 +9,8 @@ function positiveInteger(value: string | null, fallback: number, max: number) {
 }
 
 // returnTo is user-controlled. Only the known list route is a valid return destination.
-export function contractListReturnPath(value: string | null | undefined, fromCompleted = false) {
-  const fallback = fromCompleted ? `${LIST_PATH}?status=completed` : LIST_PATH;
+export function contractListReturnPath(value: string | null | undefined) {
+  const fallback = LIST_PATH;
   if (!value || !value.startsWith("/") || value.startsWith("//") || /[\\\u0000-\u001f]/.test(value)) return fallback;
   try {
     const url = new URL(value, "https://admin.invalid");

@@ -35,9 +35,3 @@ test("외부 반환 주소를 전달해도 계약서 목록으로만 복귀한�
   expect(mockPush).toHaveBeenCalledWith("/contract-documents");
 });
 
-test("기존 from=completed 상세 링크도 완료 목록 복귀를 유지한다", async () => {
-  mockQuery = "from=completed";
-  await renderPage();
-  fireEvent.click(screen.getByRole("button", { name: "목록으로" }));
-  expect(mockPush).toHaveBeenCalledWith("/contract-documents?status=completed");
-});

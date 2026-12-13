@@ -22,8 +22,8 @@
 | app/admin-navigation-ux.test.tsx | keep | 7 → 7 | 상세 경로의 가장 구체적인 메뉴 선택, 키보드 진입 경로와 사이드바 제어 검증. |
 | app/auth/kakao/exchange.test.ts | keep | 5 → 5 | OAuth state/쿠키 단일 사용, token 교환, upstream 실패, backend 응답 비노출 경계. |
 | app/batch/page.test.tsx | change | 2 → 2 | 이미 폐기된 날짜 지정 실행 버튼의 부재 단언과 제목 smoke 제거. API 필터/재조회/날짜 필터 페이지 초기화 검증 유지. |
-| app/contract-ocr/detail-page.test.tsx | keep | 3 → 3 | 반환 목록 상태 보존, 외부 반환 주소 거부, 기존 링크 호환. |
-| app/contract-ocr/page.test.tsx | keep | 4 → 4 | 검수/완료 반환 문맥, 처리 후 페이지 보정, 실패에서 페이지 오보정 방지. |
+| app/contract-documents/detail-page.test.tsx | keep | 3 → 2 | 반환 목록 상태 보존, 외부 반환 주소 거부. |
+| app/contract-documents/page.test.tsx | keep | 4 → 4 | 검수/완료 반환 문맥, 처리 후 페이지 보정, 실패에서 페이지 오보정 방지. |
 | app/notifications/page.test.tsx | keep | 8 → 8 | 필터/서버 outboxes 필드 바인딩, 최초/캐시 실패, dispatch 부분 실패/구버전 빈 응답의 중복 요청 방지. |
 | app/operations/filter-ux.test.tsx | keep | 7 → 7 | 미제출 입력과 적용 URL 분리, 외부 URL 변경, 초기화 및 실제 API 조건 보존. |
 | app/query-failure.test.tsx | change | 18 → 6 | 각 화면을 최초 실패→캐시 실패→정상 응답으로 rerender. 기존 재조회·데이터 유지·오류 제거 단언 모두 보존. |
@@ -84,25 +84,25 @@ ClientLinkButton 최종 좁은 회귀: 1 suite / 8 cases PASS(1.92초), 로그 w
 ## 계약서와 임차인 데이터 흐름
 
 
-범위: `/Users/castledoor/code/git/landy/admin/src/__tests__/features/{contract-ocr,tenants,properties,payments}`. 새 미추적 파일을 포함해 19개 전부 읽었다. 변경은 담당 테스트에 한정하며 생산 코드·공용 fixture·설정·기존 QA 결과는 수정하지 않았다.
+범위: `/Users/castledoor/code/git/landy/admin/src/__tests__/features/{contract-documents,tenants,properties,payments}`. 새 미추적 파일을 포함해 19개 전부 읽었다. 변경은 담당 테스트에 한정하며 생산 코드·공용 fixture·설정·기존 QA 결과는 수정하지 않았다.
 
 기준 snapshot은 `/tmp/landy-admin-test-audit-data-before.json`, 최종 등록 수는 `/tmp/landy-admin-test-audit-data-after.json`이다. `test.each`의 배열 행을 펼친 Jest 사례 수 기준 **193 → 153, 40개 감소**이며 파일은 19 → 18개다. 순차 matrix로 합친 입력 조합은 삭제되지 않았으므로 등록된 test 개수 감소가 동일 비율의 기능 coverage 감소를 뜻하지 않는다.
 
 | 파일(상기 features 기준) | 판단 | 사례 수 | 근거 및 보존 경계 |
 | --- | --- | --- | --- |
-| contract-ocr/api.test.ts | change | 15 → 8 | 단순 GET 응답 미러와 세 건물 payload의 투명 passthrough 중복 제거. 반려 enum 반복은 한 요청 경계 사례로 축소. 0-based 목록 변환, flat 등록 payload, notify true/false, OCR 202, draft/latest 204 및 오류 전파, storage 회수 경계 유지. 네 반려 사유의 실제 전송은 review의 단일 흐름에서 모두 검증. |
-| contract-ocr/contract-document-actions.test.tsx | change | 5 → 3 | 별도 desktop 정적 사례는 mobile→desktop→mobile 전환 사례와 중복. 일반 children/AntD disabled/HTML form passthrough는 실제 OCR 등록·반려 UI에 중복되어 삭제. 모바일 가상키보드 이동·화면 전환·visualViewport 부재 동작은 유지. |
-| contract-ocr/contract-document-completion-ux.test.tsx | keep | 3 → 3 | 다음 조회 중복 요청, 이전 화면 callback 무효화, 성공한 처리를 실패로 오해하지 않는 재조회 복구는 각각 독립적인 운영 위험. 작은 완료 컴포넌트에서 유지. |
-| contract-ocr/contract-document-review.test.tsx | change | 64 → 54 | DOM 순서/부모/lastElementChild 단언 삭제. desktop 원본 표시는 source-panel 전환 사례로 보존. 원본 키보드 접근/확대 금지와 초안 보호·실패 이탈 보호·완료 후 경고 해제는 기존 실제 흐름에 합침. 네 반려 사유는 한 검수 화면에서 3회의 실패 복구 뒤 최종 성공하며 각 payload/default를 모두 검증. 등록/반려/권한/건물 초안/캐시/409/중복요청·응답 유실의 고유 시나리오는 유지. |
-| contract-ocr/contract-document-source-panel.test.tsx | change | 6 → 4 | 화면 아래/위/숨겨진 액션바의 세 boundary를 하나의 열린 원본에서 순차 검증하여 동일 Card 렌더 감소. 실제 키보드 viewport 이동·액션바 크기 변경·공간 0·desktop 전환/측정 해제는 유지. 일반 스냅샷 대신 가려짐을 막는 사용자 기능 경계이므로 파일 유지. |
-| contract-ocr/contract-storage-retries-button.test.tsx | change | 6 → 5 | 양수 attempted 표시는 중복 요청을 막는 기존 성공 흐름의 attempted=2 단언으로 통합. attempted=0이 전체 완료가 아니라는 고유 의미는 별도 유지. 범위 확인·취소·pending·부분 실패·Problem Detail·자동 재시도 금지 유지. |
-| contract-ocr/hooks.test.tsx | keep | 11 → 11 | 다른 도메인 캐시 무효화·접수 캐시 즉시 반영·대기/진행 polling 중지·전역 회수의 자동 재시도 금지는 제품 상태 정책이며 TanStack 자체 동작 검사와 구분. 가벼운 hook 테스트라 유지. |
-| contract-ocr/navigation.test.ts | keep | 9 → 9 | 외부 URL 거부와 페이지 감소·다른 관리자 처리·불일치 큐/오류는 UI 한 성공 흐름으로 대체할 수 없는 보안/동시성 경계. 순수 함수·mock fetch로 저렴하게 유지. |
+| contract-documents/api.test.ts | change | 15 → 8 | 단순 GET 응답 미러와 세 건물 payload의 투명 passthrough 중복 제거. 반려 enum 반복은 한 요청 경계 사례로 축소. 0-based 목록 변환, flat 등록 payload, notify true/false, draft/latest 204 및 오류 전파, storage 회수 경계 유지. 네 반려 사유의 실제 전송은 review의 단일 흐름에서 모두 검증. |
+| contract-documents/contract-document-actions.test.tsx | change | 5 → 3 | 별도 desktop 정적 사례는 mobile→desktop→mobile 전환 사례와 중복. 일반 children/AntD disabled/HTML form passthrough는 실제 계약서 등록·반려 UI에 중복되어 삭제. 모바일 가상키보드 이동·화면 전환·visualViewport 부재 동작은 유지. |
+| contract-documents/contract-document-completion-ux.test.tsx | keep | 3 → 3 | 다음 조회 중복 요청, 이전 화면 callback 무효화, 성공한 처리를 실패로 오해하지 않는 재조회 복구는 각각 독립적인 운영 위험. 작은 완료 컴포넌트에서 유지. |
+| contract-documents/contract-document-review.test.tsx | change | 64 → 54 | DOM 순서/부모/lastElementChild 단언 삭제. desktop 원본 표시는 source-panel 전환 사례로 보존. 원본 키보드 접근/확대 금지와 초안 보호·실패 이탈 보호·완료 후 경고 해제는 기존 실제 흐름에 합침. 네 반려 사유는 한 검수 화면에서 3회의 실패 복구 뒤 최종 성공하며 각 payload/default를 모두 검증. 등록/반려/권한/건물 초안/캐시/409/중복요청·응답 유실의 고유 시나리오는 유지. |
+| contract-documents/contract-document-source-panel.test.tsx | change | 6 → 4 | 화면 아래/위/숨겨진 액션바의 세 boundary를 하나의 열린 원본에서 순차 검증하여 동일 Card 렌더 감소. 실제 키보드 viewport 이동·액션바 크기 변경·공간 0·desktop 전환/측정 해제는 유지. 일반 스냅샷 대신 가려짐을 막는 사용자 기능 경계이므로 파일 유지. |
+| contract-documents/contract-storage-retries-button.test.tsx | change | 6 → 5 | 양수 attempted 표시는 중복 요청을 막는 기존 성공 흐름의 attempted=2 단언으로 통합. attempted=0이 전체 완료가 아니라는 고유 의미는 별도 유지. 범위 확인·취소·pending·부분 실패·Problem Detail·자동 재시도 금지 유지. |
+| contract-documents/hooks.test.tsx | keep | 11 → 11 | 다른 도메인 캐시 무효화·접수 캐시 즉시 반영·대기/진행 polling 중지·전역 회수의 자동 재시도 금지는 제품 상태 정책이며 TanStack 자체 동작 검사와 구분. 가벼운 hook 테스트라 유지. |
+| contract-documents/navigation.test.ts | keep | 9 → 9 | 외부 URL 거부와 페이지 감소·다른 관리자 처리·불일치 큐/오류는 UI 한 성공 흐름으로 대체할 수 없는 보안/동시성 경계. 순수 함수·mock fetch로 저렴하게 유지. |
 | tenants/billing-cycle.test.ts | keep | 2 → 2 | 월세/연세 표시와 legacy 누락 응답의 MONTHLY fallback은 현재 client/API 호환 정책. 순수 함수 2건은 싸며 서로 다른 branch를 검증. |
 | tenants/billing-timing.test.ts | keep | 2 → 2 | 선불/후불 표시와 legacy 누락 응답 PREPAID fallback을 구분. 순수 함수 2건 유지. |
 | tenants/tenant-due-alimtalk.test.tsx | change | 2 → 1 | 초기 별도 수신 표시와 토글 writer를 한 화면의 조회→변경 흐름에 통합. 임대인 push와 분리된 초기값 및 dueAlimtalkEnabled 단일 PATCH 의미 유지. |
 | tenants/tenant-edit-drawer-ux.test.tsx | change | 4 → 3 | 같은 record의 background refetch 초안 보존을 계속 수정/폐기 흐름에 통합. 날짜 미확정 이탈 보호, pending lock/실패 후 초안 보존은 독립 위험이라 유지. 확인창 title 텍스트 복제 수 대신 접근성 dialog 이름을 확인. |
-| tenants/tenant-edit-drawer.test.tsx | keep | 6 → 6 | 일반 저장과 overlap 승인·취소·재실패·다른 임차인/닫힌 화면의 stale callback은 서로 다른 mutation lifecycle. OCR 등록과 동일 helper를 쓰더라도 수정 adapter와 session 경계가 달라 그대로 유지. |
+| tenants/tenant-edit-drawer.test.tsx | keep | 6 → 6 | 일반 저장과 overlap 승인·취소·재실패·다른 임차인/닫힌 화면의 stale callback은 서로 다른 mutation lifecycle. 계약서 등록과 동일 helper를 쓰더라도 수정 adapter와 session 경계가 달라 그대로 유지. |
 | tenants/tenant-info-form.test.tsx | change | 46 → 33 | optional rent 3개, 상가/기타 2개, 주차 번호 2개, invalid 날짜 5개, 기간 계산 6개를 같은 실제 Form의 순차 matrix로 합침. 모든 기존 입력/날짜 기대값·실제 제출 payload 유지. 납부일 min/max DOM 속성만 검사하던 사례는 0/32 저장 차단과 31일 허용 행동으로 교체. 정밀 금액/원단위·청구/계약 불변·차량번호 삭제·strict 날짜/Enter/blur·ARIA/ref·raw date/null/disabled/최신 store race를 유지. |
 | properties/api.test.ts | change | 5 → 3 | 단순 URL과 mock body 반환만 확인하는 유저 하위 GET 및 일반 PATCH 반복 제거. 필터·page 전송, 명시 clearAddress, DELETE 204 계약 경계 유지. 건물 편집 실제 payload/검증/취소는 property-edit-modal에서 유지. |
 | properties/property-edit-modal.test.tsx | keep | 3 → 3 | 주소 비우기 vs 명시 삭제, Unicode code point 255/256, 실패 후 초안·계속 수정·폐기·추가 쓰기 방지는 모두 제품 의미가 다름. ops의 users/modal-ux 중복 property 취소 사례 제거 근거로 공유. |
@@ -112,10 +112,10 @@ ClientLinkButton 최종 좁은 회귀: 1 suite / 8 cases PASS(1.92초), 로그 w
 
 ### coverage 보존 지도
 
-- 등록/반려: OCR flat payload·건물 선택/수정/추가 배타성·소유 목록·등록 잠금·반려 네 사유/알림 기본값 및 양방향 override·사유 초기화·pending 중복 요청 차단을 실제 UI/API 경계에서 유지한다.
-- 실패/응답 유실: 초안·선택·건물 재조회 복구, 저장 성공 후 조회 실패와 PATCH 실패 구분, OCR 접수 확인·queue 실패·partial storage 시도·자동 재시도 금지·409 overlap 승인 범위 유지.
+- 등록/반려: 평탄한 등록 payload·건물 선택/수정/추가 배타성·소유 목록·등록 잠금·반려 네 사유/알림 기본값 및 양방향 override·사유 초기화·pending 중복 요청 차단을 실제 UI/API 경계에서 유지한다.
+- 실패/응답 유실: 초안·선택·건물 재조회 복구, 저장 성공 후 조회 실패와 PATCH 실패 구분, 계약서 접수 확인·queue 실패·partial storage 시도·자동 재시도 금지·409 overlap 승인 범위 유지.
 - 초안/세션: form 입력, 미확정 날짜, 적용 전 건물 입력, query refetch, 완료 후 이탈 경고 해제, 임차인 교체/unmount 뒤 callback 무효화를 유지한다.
-- 금액/청구/권한: 1원 정밀도·만원/원 표시 전환·server/OCR 적용·음수 거부·null/undefined/0·YEARLY PREPAID 및 시작일 불변·청구 조건 PATCH 제외·차량번호 삭제 의미 유지.
+- 금액/청구/권한: 1원 정밀도·만원/원 표시 전환·server 값 적용·음수 거부·null/undefined/0·YEARLY PREPAID 및 시작일 불변·청구 조건 PATCH 제외·차량번호 삭제 의미 유지.
 - 날짜: Enter/blur 8자리 지원, 잘못된 5종 날짜 양쪽 필드, 부분 입력, 윤일, 6개 기간 경계 기대값, 필수 clear, end<start, 실제 Picker ref/ARIA, disabled/null 및 store-watch race 유지. public Form.setFieldsValue로 matrix 초기값만 바꾸며 AntD/DatePicker/mock dirty를 대체하지 않았다.
 - 원본/액션: 원본 열기·새로고침·Escape focus 복귀·입력 보존·keyboard focus·click 확대 금지, 가상키보드 위치 변경/viewport 부재 및 원본 가려짐 boundary 유지.
 
@@ -228,7 +228,7 @@ coverage %를 측정하지 않았으므로 전체 line/branch coverage 수치가
 
 - 파일: src/__tests__/features/query-freshness.test.tsx
 - 결정: **keep**, 1→1 case, 변경 없음.
-- 근거: 실제 QueryClientProvider와 10개 기능 query hook을 연결하고 browser visibilitychange 이벤트를 발생시켜 API boundary mock 호출 횟수를 관찰한다. 최초 조회는 모두 한 번, hidden 전환에서는 운영 API 재호출 없음, visible 복귀에서는 notifications/outbox/alimtalk history/batch executions/OCR pending 목록만 재조회하며 일반·편집·원본 API는 추가 호출하지 않는다. 같은 client로 재마운트하면 운영 목록은 다시 조회하고 users/batch schedules/templates/편집 draft의 fresh 캐시는 유지한다. 이는 staleTime/refetchOnWindowFocus 리터럴 복사가 아니라, 기능별 정책이 실제 API 요청에 미치는 통합 계약이므로 라이브러리 자체 검증으로 삭제하지 않는다.
+- 근거: 실제 QueryClientProvider와 10개 기능 query hook을 연결하고 browser visibilitychange 이벤트를 발생시켜 API boundary mock 호출 횟수를 관찰한다. 최초 조회는 모두 한 번, hidden 전환에서는 운영 API 재호출 없음, visible 복귀에서는 notifications/outbox/alimtalk history/batch executions/계약서 검수 대기 목록만 재조회하며 일반·편집·원본 API는 추가 호출하지 않는다. 같은 client로 재마운트하면 운영 목록은 다시 조회하고 users/batch schedules/templates/편집 draft의 fresh 캐시는 유지한다. 이는 staleTime/refetchOnWindowFocus 리터럴 복사가 아니라, 기능별 정책이 실제 API 요청에 미치는 통합 계약이므로 라이브러리 자체 검증으로 삭제하지 않는다.
 - cleanup: 두 hook mount를 unmount하고 client.clear, visibility getter 복원, 전역 focusManager 기본 상태 복원을 finally에서 수행한다.
 - 검증 범위: 짧은 fresh 구간의 탭 복귀/재마운트 동작이다. 원본 file URL 재마운트 재발급이나 TTL 만료 이후 일반 query 재조회는 이 case의 최종 assertion 대상에 포함하지 않으며, 그 동작까지 증명했다고 기록하지 않는다. query-policy 27 case의 retry/header 함수 검증과도 대상이 다르다.
 - 최신 root 전체 검증 77 suite/498 case PASS에 포함된 새 WIP이며 이번 읽기 전용 감사에서 테스트/source/config를 수정하지 않았고 재실행하지 않았다.
