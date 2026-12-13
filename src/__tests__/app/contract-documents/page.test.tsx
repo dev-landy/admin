@@ -1,7 +1,7 @@
 import "@/test-utils/antd";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import ContractOcrPage from "@/app/(admin)/contract-documents/page";
-import { useContractDocuments } from "@/features/contract-ocr/hooks";
+import ContractDocumentsPage from "@/app/(admin)/contract-documents/page";
+import { useContractDocuments } from "@/features/contract-documents/hooks";
 import { DOCUMENT } from "@/test-utils/contractDocumentFixtures";
 import { App, ConfigProvider } from "antd";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,9 +13,9 @@ const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockRouter = { push: mockPush, replace: mockReplace };
 jest.mock("next/navigation", () => ({ useRouter: () => mockRouter, useSearchParams: () => new URLSearchParams(mockQuery) }));
-jest.mock("@/features/contract-ocr/hooks", () => ({ useContractDocuments: jest.fn() }));
-jest.mock("@/features/contract-ocr/components/ContractStorageRetriesButton", () => ({ ContractStorageRetriesButton: () => null }));
-jest.mock("@/features/contract-ocr/api", () => ({ fetchContractDocuments: jest.fn() }));
+jest.mock("@/features/contract-documents/hooks", () => ({ useContractDocuments: jest.fn() }));
+jest.mock("@/features/contract-documents/components/ContractStorageRetriesButton", () => ({ ContractStorageRetriesButton: () => null }));
+jest.mock("@/features/contract-documents/api", () => ({ fetchContractDocuments: jest.fn() }));
 jest.mock("@/components/useAdminViewport", () => ({ useAdminViewport: jest.fn() }));
 jest.mock("@/features/users/api", () => ({ fetchUser: jest.fn(async (userId: number) => ({ userId, email: `user${userId}@example.com` })), fetchUsers: jest.fn(async ({ keyword, userId }: { keyword?: string; userId?: number }) => ({ users: [7, 12, 19].filter((id) => userId !== undefined ? id === userId : !keyword || String(id) === keyword).map((userId) => ({ userId, email: `user${userId}@example.com`, phone: "010-****-1234" })) })) }));
 jest.mock("@/features/tenants/api", () => ({ fetchTenant: jest.fn(async (tenantId: number) => ({ tenantId, name: "임차인", roomNumber: "101" })), fetchTenants: jest.fn(async () => ({ tenants: [] })) }));
@@ -24,7 +24,7 @@ const useDocuments = jest.mocked(useContractDocuments);
 const emptyFilters = { userId: undefined, propertyId: undefined, tenantId: undefined, uploadId: undefined, documentStatus: undefined, createdFrom: undefined, createdTo: undefined, updatedFrom: undefined, updatedTo: undefined };
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<ContractOcrPage />, { wrapper: ({ children }) => <QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><App>{children}</App></ConfigProvider></QueryClientProvider> });
+  return render(<ContractDocumentsPage />, { wrapper: ({ children }) => <QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><App>{children}</App></ConfigProvider></QueryClientProvider> });
 }
 beforeEach(() => {
   jest.clearAllMocks();
@@ -48,7 +48,7 @@ test.each(["wide", "compact"] as const)("%s 상태 열에서 전체·등록 완�
       sort: "createdAt,desc", updatedFrom: "2026-10-01", ...(documentStatus ? { documentStatus } : {}),
     });
     mockQuery = params.toString();
-    view.rerender(<ContractOcrPage />);
+    view.rerender(<ContractDocumentsPage />);
     expect(useDocuments).toHaveBeenLastCalledWith("COMPLETED", 1, 50, {
       ...emptyFilters, userId: 12, propertyId: 8, sort: "createdAt,desc", updatedFrom: "2026-10-01", documentStatus,
     });
@@ -69,7 +69,7 @@ test("작은 화면의 상세 조건도 전체·등록 완료·반려를 제공�
   await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1));
   expect(new URLSearchParams(mockPush.mock.calls.at(-1)[0]).get("documentStatus")).toBe("REJECTED");
   mockQuery = mockPush.mock.calls.at(-1)[0].slice(1);
-  view.rerender(<ContractOcrPage />);
+  view.rerender(<ContractDocumentsPage />);
   fireEvent.mouseDown(screen.getByRole("combobox", { name: "상태" }));
   fireEvent.click(await screen.findByText("전체", { selector: ".ant-select-item-option-content" }));
   fireEvent.click(screen.getByRole("button", { name: "조회" }));
@@ -149,6 +149,6 @@ test("완료에서 대기 탭으로 바꿀 때 완료 전용 조건을 지우고
   fireEvent.click(screen.getByRole("radio", { name: "검수 대기" }));
   const query = new URLSearchParams(mockPush.mock.calls[0][0]);
   expect(Object.fromEntries(query)).toEqual({ size: "50", userId: "12", propertyId: "8", createdFrom: "2026-10-01" });
-  mockQuery = query.toString(); view.rerender(<ContractOcrPage />);
+  mockQuery = query.toString(); view.rerender(<ContractDocumentsPage />);
   expect(useDocuments).toHaveBeenLastCalledWith("PENDING", 1, 50, { ...emptyFilters, userId: 12, propertyId: 8, createdFrom: "2026-10-01" });
 });

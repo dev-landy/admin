@@ -28,15 +28,15 @@ import { PagedTable } from "@/components/PagedTable";
 import { EntityCell } from "@/components/EntityCell";
 import { RowActions } from "@/components/RowActions";
 import { listDetailPath, relatedListPath } from "@/lib/navigation/listReturn";
-import { useContractDocuments } from "@/features/contract-ocr/hooks";
-import { ContractStorageRetriesButton } from "@/features/contract-ocr/components/ContractStorageRetriesButton";
+import { useContractDocuments } from "@/features/contract-documents/hooks";
+import { ContractStorageRetriesButton } from "@/features/contract-documents/components/ContractStorageRetriesButton";
 import type {
   ContractDocument,
   ContractDocumentListStatus,
-} from "@/features/contract-ocr/types";
+} from "@/features/contract-documents/types";
 
 import { formatDateTime } from "@/lib/format/date";
-import { contractListReturnPath, contractListFilters, contractReviewPath } from "@/features/contract-ocr/navigation";
+import { contractListReturnPath, contractListFilters, contractReviewPath } from "@/features/contract-documents/navigation";
 
 const { Text } = Typography;
 
@@ -57,7 +57,7 @@ function statusTag(record: ContractDocument) {
 }
 
 // 탭·페이지 상태를 URL 쿼리에 둔다 — 열람 화면에서 뒤로가기해도 보던 탭이 유지된다.
-function ContractOcrPageContent() {
+function ContractDocumentsPageContent() {
   const [filterForm] = Form.useForm();
   const draftUserId: number | undefined = Form.useWatch("userId", filterForm);
   const draftPropertyId: number | undefined = Form.useWatch("propertyId", filterForm);
@@ -281,10 +281,10 @@ function ContractOcrPageContent() {
   );
 }
 
-export default function ContractOcrPage() {
+export default function ContractDocumentsPage() {
   return (
     <Suspense fallback={<Spin style={{ display: "block", textAlign: "center", margin: "80px 0" }} />}>
-      <ContractOcrPageContent />
+      <ContractDocumentsPageContent />
     </Suspense>
   );
 }

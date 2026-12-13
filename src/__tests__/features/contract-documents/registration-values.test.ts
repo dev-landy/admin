@@ -1,4 +1,4 @@
-import { toContractRegistrationValues } from "@/features/contract-ocr/registrationValues";
+import { toContractRegistrationValues } from "@/features/contract-documents/registrationValues";
 import { VALUES } from "@/test-utils/contractDocumentFixtures";
 
 test.each(["2026-11-19", "2027-04-19"])("8개월·13개월 일시납도 합의 총액을 그대로 등록한다: %s", (endDate) => {

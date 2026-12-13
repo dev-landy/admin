@@ -1,8 +1,8 @@
-import { contractListReturnPath, contractReviewPath, contractReviewPosition, findNextPendingContract } from "@/features/contract-ocr/navigation";
-import { fetchContractDocuments } from "@/features/contract-ocr/api";
+import { contractListReturnPath, contractReviewPath, contractReviewPosition, findNextPendingContract } from "@/features/contract-documents/navigation";
+import { fetchContractDocuments } from "@/features/contract-documents/api";
 import { DOCUMENT } from "@/test-utils/contractDocumentFixtures";
 
-jest.mock("@/features/contract-ocr/api", () => ({ fetchContractDocuments: jest.fn() }));
+jest.mock("@/features/contract-documents/api", () => ({ fetchContractDocuments: jest.fn() }));
 const fetchDocuments = jest.mocked(fetchContractDocuments);
 const emptyFilters = { userId: undefined, propertyId: undefined, tenantId: undefined, uploadId: undefined, documentStatus: undefined, createdFrom: undefined, createdTo: undefined, updatedFrom: undefined, updatedTo: undefined };
 beforeEach(() => jest.resetAllMocks());

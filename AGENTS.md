@@ -63,7 +63,7 @@ src/
     env.server.ts       # 서버 전용 시크릿 (Kakao) — 클라이언트 임포트 시 throw
     app-env.ts          # 배포 환경(prod/dev/local)별 표시 메타 (라벨/색상)
   features/             # 도메인별 모듈 — 보통 api.ts / hooks.ts / types.ts / components/
-                        # auth, users, properties, tenants, contract-ocr, payments,
+                        # auth, users, properties, tenants, contract-documents, payments,
                         # notifications, fcm, alimtalk, releasePolicies
   lib/
     api/

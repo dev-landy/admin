@@ -1,12 +1,12 @@
 import "@/test-utils/antd";
 
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { ContractDocumentCompletion } from "@/features/contract-ocr/components/ContractDocumentCompletion";
-import { findNextPendingContract } from "@/features/contract-ocr/navigation";
+import { ContractDocumentCompletion } from "@/features/contract-documents/components/ContractDocumentCompletion";
+import { findNextPendingContract } from "@/features/contract-documents/navigation";
 import { DOCUMENT } from "@/test-utils/contractDocumentFixtures";
 
-jest.mock("@/features/contract-ocr/navigation", () => ({
-  ...jest.requireActual("@/features/contract-ocr/navigation"),
+jest.mock("@/features/contract-documents/navigation", () => ({
+  ...jest.requireActual("@/features/contract-documents/navigation"),
   findNextPendingContract: jest.fn(),
 }));
 const mockFindNext = jest.mocked(findNextPendingContract);

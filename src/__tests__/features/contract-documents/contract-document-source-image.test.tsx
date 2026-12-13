@@ -1,7 +1,7 @@
 import "@/test-utils/antd";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Grid } from "antd";
-import { ContractDocumentSourceImage } from "@/features/contract-ocr/components/ContractDocumentSourceImage";
+import { ContractDocumentSourceImage } from "@/features/contract-documents/components/ContractDocumentSourceImage";
 
 const file = { fileId: "local-original", fileIndex: 0, contentType: "image/png", url: "https://example.test/original.png", expiresAt: "2026-10-06T00:00:00" };
 

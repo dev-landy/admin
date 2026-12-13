@@ -5,8 +5,8 @@ import ContractReviewPage from "@/app/(admin)/contract-documents/[documentId]/pa
 let mockQuery = "";
 const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: mockPush }), useSearchParams: () => new URLSearchParams(mockQuery) }));
-jest.mock("@/features/contract-ocr/api", () => ({ fetchContractDocuments: jest.fn() }));
-jest.mock("@/features/contract-ocr/components/ContractDocumentReview", () => ({
+jest.mock("@/features/contract-documents/api", () => ({ fetchContractDocuments: jest.fn() }));
+jest.mock("@/features/contract-documents/components/ContractDocumentReview", () => ({
   ContractDocumentReview: ({ documentId, onBack, continuation }: { documentId: string; onBack: () => void; continuation: { returnPath: string; position: number } }) =>
     <div data-testid="review" data-return-path={continuation.returnPath} data-position={continuation.position}>{documentId}<button onClick={onBack}>목록으로</button></div>,
 }));

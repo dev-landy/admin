@@ -1,9 +1,9 @@
 import { apiClient } from "@/lib/api/client";
 import {
   fetchContractDocuments, fetchContractDocumentDraft, registerContractDocument, rejectContractDocument, retryContractStorage,
-} from "@/features/contract-ocr/api";
+} from "@/features/contract-documents/api";
 import { DOCUMENT, VALUES } from "@/test-utils/contractDocumentFixtures";
-import { toContractRegistrationValues } from "@/features/contract-ocr/registrationValues";
+import { toContractRegistrationValues } from "@/features/contract-documents/registrationValues";
 
 jest.mock("@/lib/api/client", () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
 const mockGet = jest.mocked(apiClient.get);

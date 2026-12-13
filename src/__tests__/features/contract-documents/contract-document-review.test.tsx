@@ -5,12 +5,12 @@ import { App, ConfigProvider, Grid } from "antd";
 import { useAdminViewport } from "@/components/useAdminViewport";
 jest.mock("@/components/useAdminViewport", () => ({ useAdminViewport: jest.fn() }));
 import { AxiosError, AxiosHeaders } from "axios";
-import { ContractDocumentReview } from "@/features/contract-ocr/components/ContractDocumentReview";
-import { contractDocumentKeys } from "@/features/contract-ocr/hooks";
+import { ContractDocumentReview } from "@/features/contract-documents/components/ContractDocumentReview";
+import { contractDocumentKeys } from "@/features/contract-documents/hooks";
 import {
   fetchContractDocument, fetchContractDocumentDraft, fetchContractDocumentFiles, fetchContractDocuments,
   registerContractDocument, rejectContractDocument,
-} from "@/features/contract-ocr/api";
+} from "@/features/contract-documents/api";
 import { fetchTenant, updateTenant } from "@/features/tenants/api";
 import { tenantKeys } from "@/features/tenants/hooks";
 import { fetchUserProperties, updateProperty } from "@/features/properties/api";
@@ -18,7 +18,7 @@ import { propertyKeys } from "@/features/properties/hooks";
 import { DOCUMENT, TENANT, VALUES } from "@/test-utils/contractDocumentFixtures";
 import { NavigationGuardProvider } from "@/components/NavigationGuard";
 
-jest.mock("@/features/contract-ocr/api", () => ({
+jest.mock("@/features/contract-documents/api", () => ({
   fetchContractDocument: jest.fn(), fetchContractDocumentDraft: jest.fn(), fetchContractDocumentFiles: jest.fn(),
   registerContractDocument: jest.fn(), rejectContractDocument: jest.fn(),
   fetchContractDocuments: jest.fn(),

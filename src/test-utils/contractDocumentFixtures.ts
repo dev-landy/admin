@@ -1,4 +1,4 @@
-import type { ContractDocument, RegisterContractDocumentRequest } from "@/features/contract-ocr/types";
+import type { ContractDocument, RegisterContractDocumentRequest } from "@/features/contract-documents/types";
 import type { TenantDetail } from "@/features/tenants/types";
 
 export const DOCUMENT: ContractDocument = {

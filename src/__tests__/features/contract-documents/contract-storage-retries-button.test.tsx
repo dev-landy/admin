@@ -3,10 +3,10 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App, ConfigProvider } from "antd";
 import { AxiosError, AxiosHeaders } from "axios";
-import { ContractStorageRetriesButton } from "@/features/contract-ocr/components/ContractStorageRetriesButton";
-import { retryContractStorage } from "@/features/contract-ocr/api";
+import { ContractStorageRetriesButton } from "@/features/contract-documents/components/ContractStorageRetriesButton";
+import { retryContractStorage } from "@/features/contract-documents/api";
 
-jest.mock("@/features/contract-ocr/api", () => ({ retryContractStorage: jest.fn() }));
+jest.mock("@/features/contract-documents/api", () => ({ retryContractStorage: jest.fn() }));
 
 const mockRetry = jest.mocked(retryContractStorage);
 let client: QueryClient;

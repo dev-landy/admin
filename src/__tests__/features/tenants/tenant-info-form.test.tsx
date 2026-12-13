@@ -370,7 +370,7 @@ test("만원을 기본 표시하고 단위만 바꾸면 입력값과 실제 금�
     expect(toTenantValues(onFinish.mock.calls[0][0]).rentPrice).toBe(60_000_002);
   });
 
-  test("원 단위 전환은 다른 금액에 영향을 주지 않고 초안·OCR·저장된 서버값을 현재 단위로 표시한다", async () => {
+  test("원 단위 전환은 다른 금액에 영향을 주지 않고 초안·저장된 서버값을 현재 단위로 표시한다", async () => {
     const onFinish = jest.fn();
     render(<TestForm onFinish={onFinish} appliedValues={EXACT_MONEY_VALUES} />);
     fireEvent.click(screen.getByRole("button", { name: "월 임대료 만원 단위, 원으로 전환" }));
@@ -461,7 +461,7 @@ test("만원을 기본 표시하고 단위만 바꾸면 입력값과 실제 금�
     );
   });
 
-  test("OCR payload에 계약 청구 조건을 포함하고 수정 payload에서는 제외한다", () => {
+  test("계약서 등록 payload에 계약 청구 조건을 포함하고 수정 payload에서는 제외한다", () => {
     const formValues: TenantInfoFormValues = {
       room: "101",
       name: "홍길동",

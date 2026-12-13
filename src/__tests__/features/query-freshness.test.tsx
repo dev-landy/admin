@@ -8,8 +8,8 @@ import { fetchAlimtalks, fetchAlimtalkTemplates } from "@/features/alimtalk/api"
 import { useAlimtalks, useAlimtalkTemplates } from "@/features/alimtalk/hooks";
 import { fetchBatchExecutions, fetchBatchSchedules } from "@/features/batch/api";
 import { useBatchExecutions, useBatchSchedules } from "@/features/batch/hooks";
-import { fetchContractDocuments, fetchContractDocumentDraft, fetchContractDocumentFiles } from "@/features/contract-ocr/api";
-import { useContractDocuments, useContractDocumentDraft, useContractDocumentFiles } from "@/features/contract-ocr/hooks";
+import { fetchContractDocuments, fetchContractDocumentDraft, fetchContractDocumentFiles } from "@/features/contract-documents/api";
+import { useContractDocuments, useContractDocumentDraft, useContractDocumentFiles } from "@/features/contract-documents/hooks";
 import { fetchUsers } from "@/features/users/api";
 import { useUsers } from "@/features/users/hooks";
 import { getQueryClient } from "@/lib/query/get-query-client";
@@ -17,7 +17,7 @@ import { getQueryClient } from "@/lib/query/get-query-client";
 jest.mock("@/features/notifications/api");
 jest.mock("@/features/alimtalk/api");
 jest.mock("@/features/batch/api");
-jest.mock("@/features/contract-ocr/api");
+jest.mock("@/features/contract-documents/api");
 jest.mock("@/features/users/api");
 
 const params = { page: 1, size: 20 };

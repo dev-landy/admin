@@ -3,7 +3,7 @@ import { createRef, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Button } from "antd";
 import { Grid } from "antd";
-import { ContractDocumentActions } from "@/features/contract-ocr/components/ContractDocumentActions";
+import { ContractDocumentActions } from "@/features/contract-documents/components/ContractDocumentActions";
 
 class TestVisualViewport extends EventTarget {
   height = 900;

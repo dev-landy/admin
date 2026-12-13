@@ -3,8 +3,8 @@
 import { Suspense, use } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Spin } from "antd";
-import { ContractDocumentReview } from "@/features/contract-ocr/components/ContractDocumentReview";
-import { contractListReturnPath, contractReviewPosition } from "@/features/contract-ocr/navigation";
+import { ContractDocumentReview } from "@/features/contract-documents/components/ContractDocumentReview";
+import { contractListReturnPath, contractReviewPosition } from "@/features/contract-documents/navigation";
 
 function ContractDocumentReviewContent({ documentId }: { documentId: string }) {
   const router = useRouter();

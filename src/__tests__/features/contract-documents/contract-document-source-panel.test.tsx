@@ -3,7 +3,7 @@ import { createRef } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ConfigProvider, Grid } from "antd";
 
-import { ContractDocumentSourcePanel } from "@/features/contract-ocr/components/ContractDocumentSourcePanel";
+import { ContractDocumentSourcePanel } from "@/features/contract-documents/components/ContractDocumentSourcePanel";
 
 const originalViewport = Object.getOwnPropertyDescriptor(window, "visualViewport");
 const originalHeight = Object.getOwnPropertyDescriptor(window, "innerHeight");

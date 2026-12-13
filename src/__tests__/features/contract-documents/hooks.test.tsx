@@ -1,11 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { registerContractDocument, rejectContractDocument, retryContractStorage } from "@/features/contract-ocr/api";
-import { contractDocumentKeys, useRegisterContractDocument, useRejectContractDocument, useRetryContractStorage } from "@/features/contract-ocr/hooks";
+import { registerContractDocument, rejectContractDocument, retryContractStorage } from "@/features/contract-documents/api";
+import { contractDocumentKeys, useRegisterContractDocument, useRejectContractDocument, useRetryContractStorage } from "@/features/contract-documents/hooks";
 import { VALUES } from "@/test-utils/contractDocumentFixtures";
 
-jest.mock("@/features/contract-ocr/api", () => ({
+jest.mock("@/features/contract-documents/api", () => ({
   registerContractDocument: jest.fn(), rejectContractDocument: jest.fn(), retryContractStorage: jest.fn(),
 }));
 const mockRegister = jest.mocked(registerContractDocument);
