@@ -67,7 +67,7 @@ export function SignupChart({ points, today }: { points: SignupPoint[]; today: s
       } as CSSProperties}>
         <div className={styles.gridLines} aria-hidden="true"><span /><span /><span /></div>
         <div className={styles.activeColumn} aria-hidden="true" />
-        <div className={styles.columns} role="group" aria-label="날짜별 가입자 선택"
+        <div className={styles.columns} role="group" aria-label="날짜별 가입자 선택" aria-keyshortcuts="ArrowLeft ArrowRight"
           onPointerLeave={event => { if (event.pointerType !== "touch") dismissTooltip(); }}
           onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) dismissTooltip(); }}>
           {points.map((point, index) => {
