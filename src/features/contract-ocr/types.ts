@@ -45,7 +45,7 @@ export type ContractDocumentFile = {
 };
 export type ContractDocumentFilesResponse = { files: ContractDocumentFile[] };
 
-// OCR 제안과 과거에 보관한 초안은 일부 값이 없을 수 있다.
+// 과거에 보관한 검수 초안은 일부 값이 없을 수 있다.
 export type ContractTenantValues = {
   contractType: ContractType;
   parkingEnabled: boolean;
@@ -97,18 +97,6 @@ export type ContractDocumentDecisionResponse = {
 };
 
 export type ContractStorageRetryResponse = { attempted: number };
-
-export type ContractOcrAnalysisStatus = "QUEUED" | "PROCESSING" | "SUCCEEDED" | "FAILED" | "TIMED_OUT";
-export type ContractOcrAnalysis = {
-  analysisId: string;
-  documentId: string;
-  status: ContractOcrAnalysisStatus;
-  deadlineAt: string;
-  values?: ContractDraftValues | null;
-  warnings: { field: string; code: string; message: string }[];
-  failureType?: string | null;
-  requestedAt: string;
-};
 
 export type ContractDocumentListFilters = { sort?: string;
   uploadId?: string;

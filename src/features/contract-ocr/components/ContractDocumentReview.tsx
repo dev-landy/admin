@@ -6,8 +6,7 @@ import { Alert, App, Button, Card, Flex, Form, Input, Modal, Popconfirm, Select,
 import { ArrowLeftOutlined, LockOutlined } from "@ant-design/icons";
 
 import {
-  isContractOcrAnalysisRunning, useContractDocument, useContractDocumentDraft, useContractDocumentFiles,
-  useLatestContractOcrAnalysis, useRegisterContractDocument, useRejectContractDocument, useRequestContractOcrAnalysis,
+  useContractDocument, useContractDocumentDraft, useContractDocumentFiles, useRegisterContractDocument, useRejectContractDocument,
 } from "../hooks";
 import type { ContractDocument, ContractDocumentRejectionReason, ContractDraftValues, RegisterContractDocumentRequest } from "../types";
 import { fetchTenant } from "@/features/tenants/api";
@@ -50,9 +49,6 @@ const REJECTION_MESSAGE_DEFAULTS: Record<ContractDocumentRejectionReason, string
   EXPIRED: "계약 기간이 만료된 계약서예요. 현재 유효한 계약서를 다시 등록해 주세요.",
   DUPLICATE: "",
 };
-const ANALYSIS_LABELS = {
-  QUEUED: "분석 대기", PROCESSING: "분석 중", SUCCEEDED: "분석 완료", FAILED: "분석 실패", TIMED_OUT: "분석 시간 초과",
-};
 const EMPTY_FORM: TenantInfoFormValues = {
   contractType: "ROOM", parkingEnabled: false, basement: false, billingTiming: "PREPAID", rentChargeFrequency: "MONTHLY",
 };
@@ -85,14 +81,10 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   const [rejectionError, setRejectionError] = useState<string>();
   const actionInProgress = useRef(false);
   const [savedTenantState, setSavedTenantState] = useState<"idle" | "checking" | "failed">("idle");
-  const [analysisRequestUncertain, setAnalysisRequestUncertain] = useState(false);
-  const [analysisRechecking, setAnalysisRechecking] = useState(false);
   const isPendingReview = document.status === "PENDING_REVIEW";
   const draftQuery = useContractDocumentDraft(document.documentId, isPendingReview);
-  const analysisQuery = useLatestContractOcrAnalysis(document.documentId, isPendingReview);
   const registerMutation = useRegisterContractDocument();
   const rejectMutation = useRejectContractDocument();
-  const requestAnalysisMutation = useRequestContractOcrAnalysis();
   const updateTenantMutation = useUpdateTenant(document.tenantId ?? 0);
   const { submit: submitWithOverlapConfirmation, isSubmitting } = useContractOverlapConfirmation(`${document.documentId}-${document.tenantId ?? "none"}`);
   const watchedValues = Form.useWatch([], form);
@@ -112,10 +104,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   }, [form, initialSnapshot]);
   const buildingDirty = isPendingReview && (propertyDraftDirty || Object.keys(toContractPropertyRequest(propertySelection, document.propertyId)).length > 0);
   const clearUnsavedChanges = useUnsavedChanges(buildingDirty, hasUnsavedTenantInput);
-  const analysis = analysisQuery.data;
-  const analysisRunning = isContractOcrAnalysisRunning(analysis);
-  const isBusy = isSubmitting || registerMutation.isPending || rejectMutation.isPending || requestAnalysisMutation.isPending || updateTenantMutation.isPending || savedTenantState === "checking" || analysisRechecking;
-  const analysisRequestDisabled = isBusy || analysisRunning || analysisQuery.isFetching || analysisQuery.isPending || analysisQuery.isError || analysisRequestUncertain;
+  const isBusy = isSubmitting || registerMutation.isPending || rejectMutation.isPending || updateTenantMutation.isPending || savedTenantState === "checking";
   const missingTenantFields = [
     watchedValues?.contractType !== "PARKING" && !watchedValues?.room?.trim() ? watchedValues?.contractType === "OTHERS" ? "공간 이름" : "호실" : undefined,
     !watchedValues?.name?.trim() ? "세입자 이름" : undefined,
@@ -160,17 +149,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
     try { await syncSavedTenant(); } finally { actionInProgress.current = false; }
   }
 
-  async function verifyAnalysisStatus() {
-    setAnalysisRechecking(true);
-    try {
-      const result = await analysisQuery.refetch();
-      setAnalysisRequestUncertain(result.isError);
-    } finally {
-      setAnalysisRechecking(false);
-    }
-  }
-
-  // refetch 결과는 initialValues로 자동 재적용하지 않는다. 초안과 OCR는 관리자 확인 후에만 폼을 바꾼다.
+  // refetch 결과는 initialValues로 자동 재적용하지 않는다. 초안은 관리자 확인 후에만 폼을 바꾼다.
   function applyValues(values: ContractDraftValues) {
     if (actionInProgress.current) return;
     const formValues = fromTenantValues({
@@ -260,21 +239,6 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
     setRejectionNotificationOverridden(true);
   }
 
-  async function handleRequestAnalysis() {
-    if (actionInProgress.current || analysisRequestDisabled) return;
-    actionInProgress.current = true;
-    try {
-      await requestAnalysisMutation.mutateAsync(document.documentId);
-      notification.success({ title: "OCR 분석을 요청했습니다.", description: "완료된 제안 값은 확인 후 직접 적용할 수 있습니다." });
-    } catch (error) {
-      notification.error({ title: "OCR 요청 결과를 확인하지 못했습니다.", description: errorMessage(error, "서버 접수 여부를 다시 확인합니다.") });
-      setAnalysisRequestUncertain(true);
-      await verifyAnalysisStatus();
-    } finally {
-      actionInProgress.current = false;
-    }
-  }
-
   return (
     <Space orientation="vertical" size={16} style={{ width: "100%" }}>
       <Card title={isPendingReview ? "임차인 정보" : "등록된 임차인 수정"}>
@@ -305,39 +269,6 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
           </Form>
         </Space>
       </Card>
-      {isPendingReview && (
-        <Card title="OCR 분석 (선택)" size="small">
-          <Space orientation="vertical" style={{ width: "100%" }}>
-            <Text type="secondary">원본을 직접 확인해 등록할 수 있습니다. OCR은 입력을 돕는 제안이며 자동으로 등록하지 않습니다.</Text>
-            {analysisQuery.isPending ? <Spin size="small" /> : analysisQuery.isError ? (
-              <Alert type="error" showIcon title={errorMessage(analysisQuery.error, "OCR 상태를 불러오지 못했습니다.")}
-                action={!analysisRequestUncertain && <Button size="small" loading={analysisRechecking} onClick={verifyAnalysisStatus}>상태 다시 조회</Button>} />
-            ) : analysis ? (
-              <>
-                <Tag color={analysisRunning ? "blue" : analysis.status === "SUCCEEDED" ? "green" : "orange"}>{ANALYSIS_LABELS[analysis.status]}</Tag>
-                {(analysis.status === "FAILED" || analysis.status === "TIMED_OUT") && <Text>원본을 직접 검수하거나 OCR 분석을 다시 요청할 수 있습니다.</Text>}
-                {analysis.warnings.map((warning, index) => <Alert key={`${warning.field}-${warning.code}-${index}`} type="warning" title={warning.message} showIcon />)}
-                {analysis.status === "SUCCEEDED" && analysis.values && (
-                  <Popconfirm title="OCR 제안 값을 적용할까요?" description="현재 입력값을 제안 값으로 바꿉니다. 적용 후 원본과 대조해 주세요."
-                    okText="적용" cancelText="취소" disabled={isBusy} onConfirm={() => applyValues(analysis.values!)}>
-                    <Button disabled={isBusy}>OCR 제안 값 적용</Button>
-                  </Popconfirm>
-                )}
-              </>
-            ) : <Text>아직 요청한 OCR 분석이 없습니다.</Text>}
-            {analysisRequestUncertain && <Alert type="warning" showIcon title="OCR 접수 여부를 확인해야 새 분석을 요청할 수 있습니다."
-              action={<Button size="small" loading={analysisRechecking} onClick={verifyAnalysisStatus}>상태 다시 조회</Button>} />}
-            <Popconfirm title={analysis ? "OCR 분석을 다시 요청할까요?" : "OCR 분석을 요청할까요?"}
-              description={analysis ? "새 분석은 추가 비용이 발생할 수 있습니다. 현재 입력값은 유지됩니다." : "분석 비용이 발생할 수 있습니다. 현재 입력값은 유지됩니다."}
-              okText="분석 요청" cancelText="취소" onConfirm={handleRequestAnalysis}
-              disabled={analysisRequestDisabled}>
-              <Button loading={requestAnalysisMutation.isPending} disabled={analysisRequestDisabled}>
-                {analysis ? "OCR 다시 분석" : "OCR 분석 요청"}
-              </Button>
-            </Popconfirm>
-          </Space>
-        </Card>
-      )}
       {isPendingReview && (draftQuery.data || draftQuery.isError) && <Card title="이전 검수 입력" size="small">
         <Space orientation="vertical" style={{ width: "100%" }}>
           <Text type="secondary">이전에 보관한 검수 입력값이 있으면 다시 불러올 수 있습니다.</Text>

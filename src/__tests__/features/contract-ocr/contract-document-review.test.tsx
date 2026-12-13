@@ -8,19 +8,19 @@ import { AxiosError, AxiosHeaders } from "axios";
 import { ContractDocumentReview } from "@/features/contract-ocr/components/ContractDocumentReview";
 import { contractDocumentKeys } from "@/features/contract-ocr/hooks";
 import {
-  fetchContractDocument, fetchContractDocumentDraft, fetchContractDocumentFiles, fetchLatestContractOcrAnalysis, fetchContractDocuments,
-  registerContractDocument, rejectContractDocument, requestContractOcrAnalysis,
+  fetchContractDocument, fetchContractDocumentDraft, fetchContractDocumentFiles, fetchContractDocuments,
+  registerContractDocument, rejectContractDocument,
 } from "@/features/contract-ocr/api";
 import { fetchTenant, updateTenant } from "@/features/tenants/api";
 import { tenantKeys } from "@/features/tenants/hooks";
 import { fetchUserProperties, updateProperty } from "@/features/properties/api";
 import { propertyKeys } from "@/features/properties/hooks";
-import { ANALYSIS, DOCUMENT, TENANT, VALUES } from "@/test-utils/contractDocumentFixtures";
+import { DOCUMENT, TENANT, VALUES } from "@/test-utils/contractDocumentFixtures";
 import { NavigationGuardProvider } from "@/components/NavigationGuard";
 
 jest.mock("@/features/contract-ocr/api", () => ({
   fetchContractDocument: jest.fn(), fetchContractDocumentDraft: jest.fn(), fetchContractDocumentFiles: jest.fn(),
-  fetchLatestContractOcrAnalysis: jest.fn(), registerContractDocument: jest.fn(), rejectContractDocument: jest.fn(), requestContractOcrAnalysis: jest.fn(),
+  registerContractDocument: jest.fn(), rejectContractDocument: jest.fn(),
   fetchContractDocuments: jest.fn(),
 }));
 jest.mock("@/features/tenants/api", () => ({ fetchTenant: jest.fn(), updateTenant: jest.fn() }));
@@ -28,10 +28,8 @@ jest.mock("@/features/properties/api", () => ({ fetchUserProperties: jest.fn(), 
 const mockDocument = jest.mocked(fetchContractDocument);
 const mockDraft = jest.mocked(fetchContractDocumentDraft);
 const mockFiles = jest.mocked(fetchContractDocumentFiles);
-const mockLatest = jest.mocked(fetchLatestContractOcrAnalysis);
 const mockRegister = jest.mocked(registerContractDocument);
 const mockReject = jest.mocked(rejectContractDocument);
-const mockRequest = jest.mocked(requestContractOcrAnalysis);
 const mockTenant = jest.mocked(fetchTenant);
 const mockUpdateTenant = jest.mocked(updateTenant);
 const mockProperties = jest.mocked(fetchUserProperties);
@@ -90,23 +88,20 @@ beforeEach(() => {
   mockDocument.mockResolvedValue(DOCUMENT);
   mockDraft.mockResolvedValue(null);
   mockFiles.mockResolvedValue({ files: [{ fileId: "file-1", fileIndex: 0, contentType: "image/jpeg", url: "https://example.test/contract.jpg", expiresAt: "2026-09-30T10:00:00Z" }] });
-  mockLatest.mockResolvedValue(null);
   mockTenant.mockResolvedValue(TENANT);
   mockProperties.mockResolvedValue({ properties: PROPERTIES });
   mockRegister.mockResolvedValue({ documentId: DOCUMENT.documentId, status: "REGISTERED", tenantId: 9, uploadStatus: "REGISTERED" });
   mockReject.mockResolvedValue({ documentId: DOCUMENT.documentId, status: "REJECTED", uploadStatus: "REJECTED" });
-  mockRequest.mockResolvedValue(ANALYSIS);
 });
 afterEach(() => { client?.clear(); jest.restoreAllMocks(); });
 
-test("분석이나 보관 초안이 없어도 수동 검수 화면을 열고 원본 파일을 표시한다", async () => {
+test("보관 초안이 없어도 수동 검수 화면을 열고 원본 파일을 표시한다", async () => {
   renderReview();
-  expect(await screen.findByText("아직 요청한 OCR 분석이 없습니다.")).toBeInTheDocument();
-  expect(screen.getByLabelText("세입자 이름")).toBeEnabled();
+  expect(await screen.findByLabelText("세입자 이름")).toBeEnabled();
+  await waitFor(() => expect(mockDraft).toHaveBeenCalledWith(DOCUMENT.documentId));
   expect(screen.getByRole("button", { name: "계약 등록" })).toBeDisabled();
   expect(screen.queryByText("이전 검수 입력")).not.toBeInTheDocument();
   expect(await openOriginal()).toHaveAttribute("src", "https://example.test/contract.jpg");
-  expect(mockRequest).not.toHaveBeenCalled();
 });
 
 test("일시납 초안을 불러오면 총액과 필수 종료일을 보존해 새 계약으로 등록한다", async () => {
@@ -397,7 +392,7 @@ test.each(["same", "new"])("원본 이미지 실패 후 %s URL을 다시 발급�
   expect(screen.queryByText("계약서 1페이지를 표시할 수 없습니다.")).not.toBeInTheDocument();
 });
 
-test("해당 임대인의 건물을 선택해 등록하고 목록 재조회와 OCR 도착에도 선택·임차인 입력을 유지한다", async () => {
+test("해당 임대인의 건물을 선택해 등록하고 건물 목록과 초안 재조회에도 선택·임차인 입력을 유지한다", async () => {
   mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
   renderReview();
   await applyDraft();
@@ -406,7 +401,7 @@ test("해당 임대인의 건물을 선택해 등록하고 목록 재조회와 O
   fireEvent.change(screen.getByLabelText("세입자 이름"), { target: { value: "수정 중인 이름" } });
   await act(async () => {
     client.setQueryData(propertyKeys.user(DOCUMENT.userId), { properties: [...PROPERTIES].reverse() });
-    client.setQueryData(contractDocumentKeys.analysis(DOCUMENT.documentId), { ...ANALYSIS, status: "SUCCEEDED", values: { ...VALUES, name: "OCR 이름" } });
+    client.setQueryData(contractDocumentKeys.draft(DOCUMENT.documentId), { documentId: DOCUMENT.documentId, values: { ...VALUES, name: "새 초안 이름" } });
   });
   expect(screen.getByLabelText("세입자 이름")).toHaveValue("수정 중인 이름");
   fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
@@ -620,20 +615,18 @@ test.each([false, true])("floating 액션바는 wide=%s에서도 필수 입력�
   }
 });
 
-test("초안 재조회와 OCR 도착은 수정 중인 값을 보존하고 확인 버튼으로만 제안을 적용한다", async () => {
+test("초안 재조회는 수정 중인 값을 보존하고 확인 버튼으로만 초안을 적용한다", async () => {
   mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
   renderReview();
   await applyDraft();
   fireEvent.change(screen.getByLabelText("세입자 이름"), { target: { value: "직접 수정한 이름" } });
   await act(async () => {
     client.setQueryData(contractDocumentKeys.draft(DOCUMENT.documentId), { documentId: DOCUMENT.documentId, values: { ...VALUES, name: "새 초안" } });
-    client.setQueryData(contractDocumentKeys.analysis(DOCUMENT.documentId), { ...ANALYSIS, status: "SUCCEEDED", values: { ...VALUES, name: "OCR 제안" }, warnings: [{ field: "name", code: "LOW_CONFIDENCE", message: "이름을 확인해 주세요." }] });
   });
-  expect(await screen.findByText("이름을 확인해 주세요.")).toBeInTheDocument();
   expect(screen.getByLabelText("세입자 이름")).toHaveValue("직접 수정한 이름");
-  fireEvent.click(screen.getByRole("button", { name: "OCR 제안 값 적용" }));
-  fireEvent.click(await screen.findByRole("button", { name: "적용" }));
-  await waitFor(() => expect(screen.getByLabelText("세입자 이름")).toHaveValue("OCR 제안"));
+  fireEvent.click(screen.getByRole("button", { name: "이전 검수 입력 불러오기" }));
+  fireEvent.click(await screen.findByRole("button", { name: "불러오기" }));
+  await waitFor(() => expect(screen.getByLabelText("세입자 이름")).toHaveValue("새 초안"));
 });
 
 test("초안 로딩 실패는 경고하고 수동 입력을 막지 않는다", async () => {
@@ -798,7 +791,7 @@ test("재렌더는 직접 선택을 유지하고 사유를 변경하면 새 사�
   const message = within(dialog).getByLabelText("푸시 메시지");
   fireEvent.change(message, { target: { value: "직접 작성한 알림 문구" } });
   await act(async () => {
-    client.setQueryData(contractDocumentKeys.analysis(DOCUMENT.documentId), { ...ANALYSIS, status: "SUCCEEDED", values: VALUES });
+    client.setQueryData(contractDocumentKeys.draft(DOCUMENT.documentId), { documentId: DOCUMENT.documentId, values: VALUES });
   });
   expect(notificationSwitch).toHaveAttribute("aria-checked", "true");
   expect(within(dialog).getByText("직접 변경")).toBeInTheDocument();
@@ -946,33 +939,8 @@ test("반려 요청 중에는 취소와 다른 결정 및 중복 요청을 막�
   expect(screen.getByRole("button", { name: "반려" })).toBeDisabled();
   expect(screen.getByLabelText("등록할 건물")).toBeDisabled();
   expect(screen.getByRole("button", { name: "정보 수정" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "OCR 분석 요청" })).toBeDisabled();
   await act(async () => { finishRejection({ documentId: DOCUMENT.documentId, status: "REJECTED", uploadStatus: "COMPLETED" }); });
   await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
-});
-
-test.each(["FAILED", "TIMED_OUT", "SUCCEEDED"] as const)("%s OCR 재요청은 비용을 확인하고 접수 후 추가 요청을 차단한다", async (status) => {
-  mockLatest.mockResolvedValue({ ...ANALYSIS, status, values: status === "SUCCEEDED" ? VALUES : null });
-  renderReview();
-  fireEvent.click(await screen.findByRole("button", { name: "OCR 다시 분석" }));
-  expect(await screen.findByText("새 분석은 추가 비용이 발생할 수 있습니다. 현재 입력값은 유지됩니다.")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "분석 요청" }));
-  await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(screen.getByRole("button", { name: "OCR 다시 분석" })).toBeDisabled());
-  expect(screen.getByText("분석 대기")).toBeInTheDocument();
-  expect(mockRegister).not.toHaveBeenCalled();
-});
-
-test("OCR 요청 409는 서버 오류 내용을 표시하고 입력값을 보존한다", async () => {
-  mockRequest.mockRejectedValue(conflict("이미 진행 중인 분석이 있습니다."));
-  renderReview();
-  await screen.findByText("아직 요청한 OCR 분석이 없습니다.");
-  fireEvent.change(screen.getByLabelText("세입자 이름"), { target: { value: "유지할 이름" } });
-  fireEvent.click(screen.getByRole("button", { name: "OCR 분석 요청" }));
-  fireEvent.click(await screen.findByRole("button", { name: "분석 요청" }));
-  expect(await screen.findByText("이미 진행 중인 분석이 있습니다.")).toBeInTheDocument();
-  expect(screen.getByLabelText("세입자 이름")).toHaveValue("유지할 이름");
-  expect(onBack).not.toHaveBeenCalled();
 });
 
 test("등록된 임차인 수정도 원본 버튼에 액션 높이를 예약하고 입력 중 고정을 해제한다", async () => {
@@ -995,7 +963,6 @@ test("등록된 임차인 refetch는 편집값을 덮지 않고 수정 요청에
   renderReview();
   await waitFor(() => expect(screen.getByLabelText("세입자 이름")).toHaveValue("홍길동"));
   expect(screen.getByLabelText("납부 방식")).toBeDisabled();
-  expect(screen.queryByRole("button", { name: /OCR.*분석/ })).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("세입자 이름"), { target: { value: "유지할 편집값" } });
   await act(async () => { client.setQueryData(tenantKeys.detail(TENANT.tenantId), { ...TENANT, name: "서버 새 이름" }); });
   expect(screen.getByLabelText("세입자 이름")).toHaveValue("유지할 편집값");
@@ -1009,14 +976,14 @@ test("등록된 임차인 refetch는 편집값을 덮지 않고 수정 요청에
   expect(mockUpdateTenant.mock.calls[0][1]).toMatchObject({ name: "유지할 편집값", paymentDay: 25 });
   expect(mockUpdateTenant.mock.calls[0][1]).not.toHaveProperty("billingTiming");
   expect(mockUpdateTenant.mock.calls[0][1]).not.toHaveProperty("rentChargeFrequency");
-  expect(mockLatest).not.toHaveBeenCalled();
+  expect(mockDraft).not.toHaveBeenCalled();
   await screen.findByText("임차인 정보가 수정되었습니다.");
   fireEvent.click(screen.getByRole("button", { name: "목록으로" }));
   expect(window.confirm).toHaveBeenCalledTimes(1);
   expect(onBack).toHaveBeenCalledTimes(1);
 });
 
-test("반려 문서는 읽기 전용이며 OCR 요청과 등록을 제공하지 않는다", async () => {
+test("반려 문서는 읽기 전용이며 등록과 초안 조회를 제공하지 않는다", async () => {
   mockDocument.mockResolvedValue({ ...DOCUMENT, status: "REJECTED" });
   renderReview();
   expect(await screen.findByText("반려된 계약서입니다.")).toBeInTheDocument();
@@ -1024,8 +991,7 @@ test("반려 문서는 읽기 전용이며 OCR 요청과 등록을 제공하지 
   expect(await openOriginal()).toHaveAttribute("src", "https://example.test/contract.jpg");
   expect(mockFiles).toHaveBeenCalledWith(DOCUMENT.documentId);
   expect(screen.queryByRole("button", { name: "계약 등록" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /OCR.*분석/ })).not.toBeInTheDocument();
-  expect(mockLatest).not.toHaveBeenCalled();
+  expect(mockDraft).not.toHaveBeenCalled();
 });
 
 test("등록 완료 응답에서 임차인 ID가 생략되어도 빈 ID로 조회하지 않는다", async () => {
@@ -1085,38 +1051,6 @@ test("저장 후 조회 실패는 저장 실패와 구분하고 PATCH 재요청 
   await waitFor(() => expect(screen.queryByText("저장 완료 · 저장된 정보 조회 실패")).not.toBeInTheDocument());
   expect(screen.getByLabelText("세입자 이름")).toHaveValue("저장된 이름");
   expect(mockUpdateTenant).toHaveBeenCalledTimes(1);
-});
-
-test("OCR 응답 유실 후 latest 조회로 접수된 분석을 복구하고 중복 POST를 보내지 않는다", async () => {
-  mockLatest.mockResolvedValueOnce(null).mockResolvedValue(ANALYSIS);
-  mockRequest.mockRejectedValue(new Error("response lost"));
-  renderReview();
-  await screen.findByText("아직 요청한 OCR 분석이 없습니다.");
-  fireEvent.click(screen.getByRole("button", { name: "OCR 분석 요청" }));
-  fireEvent.click(await screen.findByRole("button", { name: "분석 요청" }));
-  expect(await screen.findByText("분석 대기")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "OCR 다시 분석" })).toBeDisabled();
-  expect(mockRequest).toHaveBeenCalledTimes(1);
-  expect(mockLatest).toHaveBeenCalledTimes(2);
-});
-
-test("OCR 접수 재확인도 실패하면 상태 확인 전까지 새 요청을 차단한다", async () => {
-  mockLatest.mockResolvedValueOnce(null).mockRejectedValue(new Error("lookup failed"));
-  mockRequest.mockRejectedValue(new Error("response lost"));
-  renderReview();
-  await screen.findByText("아직 요청한 OCR 분석이 없습니다.");
-  fireEvent.click(screen.getByRole("button", { name: "OCR 분석 요청" }));
-  fireEvent.click(await screen.findByRole("button", { name: "분석 요청" }));
-  expect(await screen.findByText("OCR 접수 여부를 확인해야 새 분석을 요청할 수 있습니다.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "OCR 분석 요청" })).toBeDisabled();
-  mockLatest.mockResolvedValue(null);
-  // 네트워크 재연결로 조회 오류가 사라져도 불확실 상태를 직접 확인할 경로는 남아야 한다.
-  await act(async () => { await client.refetchQueries({ queryKey: contractDocumentKeys.analysis(DOCUMENT.documentId) }); });
-  expect(screen.getByRole("button", { name: "상태 다시 조회" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "OCR 분석 요청" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "상태 다시 조회" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "OCR 분석 요청" })).toBeEnabled());
-  expect(mockRequest).toHaveBeenCalledTimes(1);
 });
 
 function overlapError(status = 409, type = "/problems/tenant-room-number-duplicated") {

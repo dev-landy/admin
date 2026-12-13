@@ -1,9 +1,8 @@
 import { apiClient } from "@/lib/api/client";
 import {
-  fetchContractDocuments, fetchContractDocumentDraft,
-  fetchLatestContractOcrAnalysis, registerContractDocument, rejectContractDocument, requestContractOcrAnalysis, retryContractStorage,
+  fetchContractDocuments, fetchContractDocumentDraft, registerContractDocument, rejectContractDocument, retryContractStorage,
 } from "@/features/contract-ocr/api";
-import { ANALYSIS, DOCUMENT, VALUES } from "@/test-utils/contractDocumentFixtures";
+import { DOCUMENT, VALUES } from "@/test-utils/contractDocumentFixtures";
 import { toContractRegistrationValues } from "@/features/contract-ocr/registrationValues";
 
 jest.mock("@/lib/api/client", () => ({ apiClient: { get: jest.fn(), post: jest.fn() } }));
@@ -49,21 +48,13 @@ test("반려는 결과 알림 여부를 명시해 전송한다", async () => {
   }
 });
 
-test("OCR 요청은 별도 analyses 경로의 202 응답을 반환한다", async () => {
-  mockPost.mockResolvedValue({ status: 202, data: ANALYSIS });
-  await expect(requestContractOcrAnalysis("document-1")).resolves.toEqual(ANALYSIS);
-  expect(mockPost).toHaveBeenCalledWith(`${base}/document-1/ocr-analyses`);
-});
-
-test.each([
-  ["draft", fetchContractDocumentDraft, { documentId: "document-1", values: VALUES }],
-  ["ocr-analyses/latest", fetchLatestContractOcrAnalysis, ANALYSIS],
-] as const)("%s는 200과 204를 구분하고 조회 오류를 삼키지 않는다", async (path, fetcher, data) => {
+test("draft는 200과 204를 구분하고 조회 오류를 삼키지 않는다", async () => {
+  const data = { documentId: "document-1", values: VALUES };
   mockGet.mockResolvedValueOnce({ status: 200, data }).mockResolvedValueOnce({ status: 204, data: "" }).mockRejectedValueOnce(new Error("forbidden"));
-  await expect(fetcher("document-1")).resolves.toEqual(data);
-  await expect(fetcher("document-1")).resolves.toBeNull();
-  await expect(fetcher("document-1")).rejects.toThrow("forbidden");
-  expect(mockGet).toHaveBeenCalledWith(`${base}/document-1/${path}`);
+  await expect(fetchContractDocumentDraft("document-1")).resolves.toEqual(data);
+  await expect(fetchContractDocumentDraft("document-1")).resolves.toBeNull();
+  await expect(fetchContractDocumentDraft("document-1")).rejects.toThrow("forbidden");
+  expect(mockGet).toHaveBeenCalledWith(`${base}/document-1/draft`);
 });
 
 test("미완료 파일 작업 회수는 본문 없이 요청하고 시도 건수를 반환한다", async () => {

@@ -2,10 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OPERATIONAL_QUERY_OPTIONS } from "@/lib/query/query-policy";
 import {
   fetchContractDocument, fetchContractDocuments, fetchContractDocumentDraft, fetchContractDocumentFiles,
-  fetchLatestContractOcrAnalysis, registerContractDocument, rejectContractDocument, requestContractOcrAnalysis, retryContractStorage,
+  registerContractDocument, rejectContractDocument, retryContractStorage,
 } from "./api";
 import type {
-  ContractDocumentListFilters, ContractDocumentListStatus, ContractOcrAnalysis, RegisterContractDocumentRequest, RejectContractDocumentRequest,
+  ContractDocumentListFilters, ContractDocumentListStatus, RegisterContractDocumentRequest, RejectContractDocumentRequest,
 } from "./types";
 
 export const contractDocumentKeys = {
@@ -14,7 +14,6 @@ export const contractDocumentKeys = {
   detail: (id: string) => ["contract-documents", id, "detail"] as const,
   files: (id: string) => ["contract-documents", id, "files"] as const,
   draft: (id: string) => ["contract-documents", id, "draft"] as const,
-  analysis: (id: string) => ["contract-documents", id, "analysis"] as const,
 };
 
 export function useContractDocument(documentId: string) {
@@ -37,30 +36,6 @@ export function useContractDocumentDraft(documentId: string, enabled: boolean) {
   return useQuery({
     queryKey: contractDocumentKeys.draft(documentId), queryFn: () => fetchContractDocumentDraft(documentId),
     enabled, refetchOnWindowFocus: false,
-  });
-}
-
-export function isContractOcrAnalysisRunning(analysis: ContractOcrAnalysis | null | undefined) {
-  return analysis?.status === "QUEUED" || analysis?.status === "PROCESSING";
-}
-
-export function useLatestContractOcrAnalysis(documentId: string, enabled: boolean) {
-  return useQuery({
-    queryKey: contractDocumentKeys.analysis(documentId), queryFn: () => fetchLatestContractOcrAnalysis(documentId), enabled,
-    refetchInterval: (query) => enabled && !query.state.error && isContractOcrAnalysisRunning(query.state.data) ? 3_000 : false,
-  });
-}
-
-export function useRequestContractOcrAnalysis() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: requestContractOcrAnalysis,
-    retry: false,
-    onMutate: (documentId) => queryClient.cancelQueries({ queryKey: contractDocumentKeys.analysis(documentId) }),
-    onSuccess: async (analysis, documentId) => {
-      await queryClient.cancelQueries({ queryKey: contractDocumentKeys.analysis(documentId) });
-      queryClient.setQueryData(contractDocumentKeys.analysis(documentId), analysis);
-    },
   });
 }
 

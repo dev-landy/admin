@@ -60,7 +60,7 @@
 
 Next 16.3.8은 `antd`·`@ant-design/icons`를 이미 기본 import 최적화한다. 같은 설정을 추가하거나 private 경로로 전체 import를 바꾸는 변경은 하지 않았다. React Query devtools의 static import만으로 운영 번들 문제라고 단정하지 않았다.
 
-서버 QueryClient는 요청별 객체, 브라우저는 singleton이다. 같은 query의 배경 재조회는 기존 정보를 유지한다. 계약서 document/files는 병렬 조회, OCR 분석은 진행 상태에서만 3초 polling, 원본 URL은 만료를 고려한 별도 캐시 정책이다. 공급자 승인 템플릿은 사용자가 열 때 조회한다.
+서버 QueryClient는 요청별 객체, 브라우저는 singleton이다. 같은 query의 배경 재조회는 기존 정보를 유지한다. 계약서 document/files는 병렬 조회, 원본 URL은 만료를 고려한 별도 캐시 정책이다. 공급자 승인 템플릿은 사용자가 열 때 조회한다.
 
 Mocket의 `done/interface-guidelines-audit.md`, `done/input-priority-ui-audit.md`, `ui-regression-guidelines.md`, `interactions.md`, `navigation.md`, `done/reusable-ui-primitives.md`, `done/startup-dark-launch-cache.md`에서 상태·초안·선택·실행 구분, 요청 완료 소유권, 준비된 화면 전환, 실제 검증의 경계를 참고했다. native 44pt/48dp·스플래시 최소 1100ms·탭 모션을 웹 어드민의 의무로 옮기지 않았다.
 

@@ -1,17 +1,15 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { fetchLatestContractOcrAnalysis, registerContractDocument, rejectContractDocument, requestContractOcrAnalysis, retryContractStorage } from "@/features/contract-ocr/api";
-import { contractDocumentKeys, useLatestContractOcrAnalysis, useRegisterContractDocument, useRejectContractDocument, useRequestContractOcrAnalysis, useRetryContractStorage } from "@/features/contract-ocr/hooks";
-import { ANALYSIS, VALUES } from "@/test-utils/contractDocumentFixtures";
+import { registerContractDocument, rejectContractDocument, retryContractStorage } from "@/features/contract-ocr/api";
+import { contractDocumentKeys, useRegisterContractDocument, useRejectContractDocument, useRetryContractStorage } from "@/features/contract-ocr/hooks";
+import { VALUES } from "@/test-utils/contractDocumentFixtures";
 
 jest.mock("@/features/contract-ocr/api", () => ({
-  fetchLatestContractOcrAnalysis: jest.fn(), registerContractDocument: jest.fn(), rejectContractDocument: jest.fn(), requestContractOcrAnalysis: jest.fn(), retryContractStorage: jest.fn(),
+  registerContractDocument: jest.fn(), rejectContractDocument: jest.fn(), retryContractStorage: jest.fn(),
 }));
-const mockLatest = jest.mocked(fetchLatestContractOcrAnalysis);
 const mockRegister = jest.mocked(registerContractDocument);
 const mockReject = jest.mocked(rejectContractDocument);
-const mockRequest = jest.mocked(requestContractOcrAnalysis);
 const mockStorageRetry = jest.mocked(retryContractStorage);
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -19,7 +17,6 @@ function setup() {
   return { client, wrapper };
 }
 beforeEach(() => jest.resetAllMocks());
-afterEach(() => jest.useRealTimers());
 
 test("등록 후 계약서와 임차인·유저·건물·납부 캐시를 모두 무효화한다", async () => {
   const { client, wrapper } = setup();
@@ -43,41 +40,6 @@ test.each([true, false])("반려는 notifyUser=%s를 전송하고 계약서 캐�
   await act(() => result.current.mutateAsync({ documentId: "document-1", reason: "DUPLICATE", notifyUser }));
   expect(mockReject).toHaveBeenCalledWith("document-1", { reason: "DUPLICATE", notifyUser });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: contractDocumentKeys.all });
-  client.clear();
-});
-
-test("OCR 접수 응답을 캐시에 즉시 반영한다", async () => {
-  const { client, wrapper } = setup();
-  mockRequest.mockResolvedValue(ANALYSIS);
-  const { result } = renderHook(() => useRequestContractOcrAnalysis(), { wrapper });
-  await act(() => result.current.mutateAsync("document-1"));
-  expect(client.getQueryData(contractDocumentKeys.analysis("document-1"))).toEqual(ANALYSIS);
-  client.clear();
-});
-
-test.each([null, "SUCCEEDED", "FAILED", "TIMED_OUT"] as const)("분석 상태 %s는 반복 조회하지 않는다", async (status) => {
-  jest.useFakeTimers();
-  const { client, wrapper } = setup();
-  mockLatest.mockResolvedValue(status ? { ...ANALYSIS, status } : null);
-  const { result } = renderHook(() => useLatestContractOcrAnalysis("document-1", true), { wrapper });
-  await waitFor(() => expect(result.current.isSuccess).toBe(true));
-  await act(() => jest.advanceTimersByTimeAsync(12_000));
-  expect(mockLatest).toHaveBeenCalledTimes(1);
-  client.clear();
-});
-
-test("대기/진행 중만 반복 조회하고 완료 응답을 받으면 멈춘다", async () => {
-  jest.useFakeTimers();
-  const { client, wrapper } = setup();
-  mockLatest.mockResolvedValueOnce(ANALYSIS).mockResolvedValueOnce({ ...ANALYSIS, status: "PROCESSING" }).mockResolvedValue({ ...ANALYSIS, status: "SUCCEEDED", values: VALUES });
-  const { result } = renderHook(() => useLatestContractOcrAnalysis("document-1", true), { wrapper });
-  await waitFor(() => expect(result.current.data?.status).toBe("QUEUED"));
-  await act(() => jest.advanceTimersByTimeAsync(3_100));
-  expect(result.current.data?.status).toBe("PROCESSING");
-  await act(() => jest.advanceTimersByTimeAsync(3_100));
-  expect(result.current.data?.status).toBe("SUCCEEDED");
-  await act(() => jest.advanceTimersByTimeAsync(12_000));
-  expect(mockLatest).toHaveBeenCalledTimes(3);
   client.clear();
 });
 

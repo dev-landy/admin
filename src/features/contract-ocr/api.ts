@@ -2,7 +2,7 @@ import { apiClient } from "@/lib/api/client";
 import type {
   ContractDocumentListFilters, ContractDocument, ContractDocumentDecisionResponse, ContractDocumentDraftResponse,
   ContractDocumentFilesResponse, ContractDocumentListResponse, ContractDocumentListStatus,
-  ContractOcrAnalysis, ContractStorageRetryResponse, RegisterContractDocumentRequest, RejectContractDocumentRequest,
+  ContractStorageRetryResponse, RegisterContractDocumentRequest, RejectContractDocumentRequest,
 } from "./types";
 
 const DOCUMENTS_PATH = "/v1/admin/contract-documents";
@@ -38,16 +38,6 @@ export async function registerContractDocument(documentId: string, values: Regis
 export async function rejectContractDocument(documentId: string, request: RejectContractDocumentRequest) {
   const { data } = await apiClient.post<ContractDocumentDecisionResponse>(`${DOCUMENTS_PATH}/${documentId}/rejection`, request);
   return data;
-}
-
-export async function requestContractOcrAnalysis(documentId: string) {
-  const { data } = await apiClient.post<ContractOcrAnalysis>(`${DOCUMENTS_PATH}/${documentId}/ocr-analyses`);
-  return data;
-}
-
-export async function fetchLatestContractOcrAnalysis(documentId: string) {
-  const response = await apiClient.get<ContractOcrAnalysis>(`${DOCUMENTS_PATH}/${documentId}/ocr-analyses/latest`);
-  return response.status === 204 ? null : response.data;
 }
 
 export async function retryContractStorage() {

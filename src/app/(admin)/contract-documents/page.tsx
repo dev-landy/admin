@@ -199,7 +199,7 @@ function ContractOcrPageContent() {
       <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         <Text type="secondary">
           {listStatus === "PENDING"
-            ? "원본을 확인해 직접 등록하거나 반려할 수 있습니다. OCR은 검수 화면에서 필요한 경우에만 요청합니다."
+            ? "원본을 확인해 직접 등록하거나 반려할 수 있습니다."
             : "등록 또는 반려 결정이 완료된 계약서 목록입니다(최신순). 반려한 계약서도 열람할 수 있습니다. 이전에 삭제된 원본은 표시되지 않을 수 있습니다."}
         </Text>
         <FilterSection><Form form={filterForm} name="contract-list-filters" onValuesChange={(changes) => { if ("userId" in changes) filterForm.setFieldsValue({ propertyId: undefined, tenantId: undefined }); else if ("propertyId" in changes) filterForm.setFieldValue("tenantId", undefined); }} layout="vertical" className="admin-filter-bar"
