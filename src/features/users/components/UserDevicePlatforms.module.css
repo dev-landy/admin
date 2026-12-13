@@ -10,5 +10,19 @@
 .badges { gap: 4px; min-width: 0; }
 /* 기기 OS·알림 줄의 칩 시작 위치를 맞춘다. */
 .label { min-width: 4.4em; color: var(--admin-text-muted); font-size: 12px; white-space: nowrap; }
-.badge { font-size: 12px; font-weight: 500; line-height: 20px; }
-.empty { color: var(--admin-text-muted); font-size: 12px; line-height: 22px; }
+/* 칩 폭을 가장 긴 값(Android·미확인)에 맞춰 고정한다. 값이 짧아도 구분선이 행마다 같은 위치에 오고 양옆 여백이 같다. */
+.badge { min-width: 62px; font-size: 12px; font-weight: 500; line-height: 20px; }
+/* 카드·표 셀의 시작 정렬 규칙보다 우선해 칩 안 글자를 가운데에 둔다. */
+.badges > .badge, .badges > .empty { text-align: center; }
+.empty { display: inline-block; min-width: 62px; color: var(--admin-text-muted); font-size: 12px; line-height: 22px; }
+
+/* 한 줄 배치. 칸이 좁아 두 묶음이 한 줄에 들어가지 않으면 구분선 없이 위아래로 쌓는다. */
+.statusLine { container-type: inline-size; min-width: 0; }
+.statusRow { display: flex; align-items: center; gap: var(--admin-divider-gap); }
+.statusRow > .platforms + .platforms { padding-inline-start: var(--admin-divider-gap); border-inline-start: 1px solid var(--admin-border-strong); }
+.statusRow .label { min-width: 0; }
+@container (max-width: 250px) {
+  .statusRow { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .statusRow > .platforms + .platforms { padding-inline-start: 0; border-inline-start: 0; }
+  .statusRow .label { min-width: 4.4em; }
+}

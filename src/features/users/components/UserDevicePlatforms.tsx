@@ -77,3 +77,8 @@ export function UserPushStatus({ pushEnabled, withdrawn = false, showLabel = fal
     : { label: "미확인", tone: "unknown" as const };
   return <LabeledChip label="알림" showLabel={showLabel}><StatusChip {...chip} /></LabeledChip>;
 }
+
+/** 기기 OS와 알림을 구분선을 사이에 두고 한 줄에 나란히 둔다. 칸이 좁으면 구분선 없이 위아래로 쌓는다. */
+export function UserDeviceStatusLine({ children }: { children: React.ReactNode }) {
+  return <div className={styles.statusLine}><div className={styles.statusRow}>{children}</div></div>;
+}

@@ -16,7 +16,7 @@ import { formatKoreanDate } from "@/lib/format/date";
 import { useDeleteUser } from "../hooks";
 import type { UserSummary, UserRole, OAuthProvider, UserStatus } from "../types";
 import { OAUTH_PROVIDER_LABELS } from "../oauthProvider";
-import { UserDevicePlatforms, UserPushStatus } from "./UserDevicePlatforms";
+import { UserDeviceStatusLine, UserDevicePlatforms, UserPushStatus } from "./UserDevicePlatforms";
 import { UserAccountStatus } from "./UserAccountStatus";
 
 type Props = {
@@ -60,10 +60,10 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
     {
       title: "사용자", key: "identity", width: 290,
       render: (_, user) => <EntityCell primary={user.email} secondary={user.phone || "전화번호 없음"} meta={`유저 #${user.userId}`}>
-        <div className="admin-cell-stack">
+        <UserDeviceStatusLine>
           <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} withdrawn={user.deletedAt != null} showLabel />
           <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} showLabel />
-        </div>
+        </UserDeviceStatusLine>
       </EntityCell>,
     },
     {
