@@ -1,10 +1,11 @@
 "use client";
 
+import type { CSSProperties, ReactNode } from "react";
 import { Tag } from "antd";
 import { AppleFilled } from "@ant-design/icons";
 import type { OAuthProvider, UserDevicePlatform } from "../types";
 import { OAUTH_PROVIDER_LABELS } from "../oauthProvider";
-import styles from "./UserDevicePlatforms.module.css";
+import styles from "./UserStatusChips.module.css";
 
 type ChipTone = "android" | "ios" | "both" | "on" | "neutral" | "unknown";
 
@@ -26,16 +27,16 @@ const PLATFORM_CHIPS: Record<UserDevicePlatform, { label: string; tone: ChipTone
 function StatusChip({ label, tone }: { label: string; tone: ChipTone }) {
   // 미확인은 상태가 아니라 정보가 없다는 뜻이라 점선 테두리에 배경 없이 둔다.
   const unknown = tone === "unknown";
-  return <Tag variant="outlined" className={styles.badge}
+  return <Tag variant="outlined" className={styles.chip}
     style={{ marginInlineEnd: 0, color: TONE_COLOR[tone], borderColor: "currentColor", borderStyle: unknown ? "dashed" : "solid",
       backgroundColor: unknown ? "transparent" : "color-mix(in srgb, currentColor 10%, var(--admin-surface))" }}
   >{label}</Tag>;
 }
 
-function LabeledChip({ label, showLabel, children }: { label: string; showLabel: boolean; children: React.ReactNode }) {
-  return <span className={styles.platforms}>
+function LabeledChip({ label, showLabel, children }: { label: string; showLabel: boolean; children: ReactNode }) {
+  return <span className={styles.group}>
     {showLabel && <span className={styles.label}>{label}:</span>}
-    <span className={styles.badges}>{children}</span>
+    <span className={styles.chips}>{children}</span>
   </span>;
 }
 
@@ -55,10 +56,10 @@ function GoogleMark() {
 }
 
 /**
- * 가입 경로는 각 서비스의 로그인 버튼 색을 따른 채운 칩이다. 테두리 칩인 기기 OS·알림·가입 상태와 모양부터 달라 겹치지 않는다.
+ * 가입 경로는 각 서비스의 로그인 버튼 색으로 채운 칩이다. 기기 OS·알림의 테두리 칩, 가입 상태의 연한 색 칩과 색부터 달라 겹치지 않는다.
  * 카카오는 노란 바탕, 애플은 테마의 글자색을 뒤집은 흑백, 구글은 중립 바탕에 네 색 로고다.
  */
-const PROVIDER_CHIPS: Record<OAuthProvider, { mark: React.ReactNode; style: React.CSSProperties }> = {
+const PROVIDER_CHIPS: Record<OAuthProvider, { mark: ReactNode; style: CSSProperties }> = {
   KAKAO: { mark: <KakaoMark />, style: { color: "rgba(0, 0, 0, 0.85)", backgroundColor: "#fee500", borderColor: "#fee500" } },
   APPLE: { mark: <AppleFilled />, style: { color: "var(--admin-surface)", backgroundColor: "var(--admin-text)", borderColor: "var(--admin-text)" } },
   GOOGLE: { mark: <GoogleMark />, style: { color: "var(--admin-text)", backgroundColor: "var(--admin-surface)", borderColor: "var(--admin-border-strong)" } },
@@ -69,15 +70,18 @@ export function UserSignupProvider({ provider, showLabel = false }: { provider: 
   const label = OAUTH_PROVIDER_LABELS[provider] ?? provider;
   return <LabeledChip label="가입 경로" showLabel={showLabel}>
     {chip
-      ? <Tag variant="filled" className={`${styles.badge} ${styles.provider}`} style={{ marginInlineEnd: 0, ...chip.style }}>
-        <span className={styles.providerMark}>{chip.mark}</span>{label}
+      ? <Tag variant="filled" className={`${styles.chip} ${styles.provider}`} style={{ marginInlineEnd: 0, ...chip.style }}>
+        <span className={styles.providerMark} aria-hidden>{chip.mark}</span>{label}
       </Tag>
       : <span>{label}</span>}
   </LabeledChip>;
 }
 
-/** 앱이 보고한 기기 정보를 쓰고, 보고 전 사용자는 등록된 FCM 토큰의 OS로 보완한다. 가입 경로로는 추정하지 않는다. */
-export function resolveDevicePlatform(devicePlatform?: string | null, fcmPlatforms?: readonly (string | null)[] | null): UserDevicePlatform | null {
+/**
+ * 앱이 보고한 기기 정보를 쓰고, 보고 전 사용자는 삭제되지 않은 FCM 토큰의 OS로 보완한다. 가입 경로로는 추정하지 않는다.
+ * 토큰 보완은 최근 90일 기준 없이 남은 토큰을 모두 본다.
+ */
+function resolveDevicePlatform(devicePlatform?: string | null, fcmPlatforms?: readonly (string | null)[] | null): UserDevicePlatform | null {
   if (devicePlatform === "ANDROID" || devicePlatform === "IOS" || devicePlatform === "BOTH") return devicePlatform;
   const values = Array.isArray(fcmPlatforms) ? fcmPlatforms : [];
   const android = values.includes("ANDROID");
@@ -85,7 +89,7 @@ export function resolveDevicePlatform(devicePlatform?: string | null, fcmPlatfor
   return android && ios ? "BOTH" : android ? "ANDROID" : ios ? "IOS" : null;
 }
 
-/** 탈퇴 계정도 탈퇴 시점까지 보고된 기기로 마지막 OS를 보여준다. */
+/** 탈퇴 계정도 탈퇴 시점까지 보고된 기기로 마지막 OS를 보여주고, 보고 기록이 없으면 미확인으로 둔다. */
 export function UserDevicePlatforms({ devicePlatform, fcmPlatforms, showLabel = false }: {
   devicePlatform?: string | null;
   fcmPlatforms?: readonly (string | null)[] | null;
@@ -106,7 +110,7 @@ export function UserPushStatus({ pushEnabled, withdrawn = false, showLabel = fal
   showLabel?: boolean;
 }) {
   if (withdrawn) return <LabeledChip label="알림" showLabel={showLabel}>
-    <Tag variant="filled" color="error" className={styles.badge} style={{ marginInlineEnd: 0 }}>탈퇴</Tag>
+    <Tag variant="filled" color="error" className={styles.chip} style={{ marginInlineEnd: 0 }}>탈퇴</Tag>
   </LabeledChip>;
   const chip = pushEnabled === true ? { label: "On", tone: "on" as const }
     : pushEnabled === false ? { label: "Off", tone: "neutral" as const }
@@ -115,6 +119,6 @@ export function UserPushStatus({ pushEnabled, withdrawn = false, showLabel = fal
 }
 
 /** 가입 경로·기기 OS·알림을 구분선을 사이에 두고 한 줄에 나란히 둔다. 칸이 좁으면 구분선 없이 위아래로 쌓는다. */
-export function UserDeviceStatusLine({ children }: { children: React.ReactNode }) {
+export function UserStatusLine({ children }: { children: ReactNode }) {
   return <div className={styles.statusLine}><div className={styles.statusRow}>{children}</div></div>;
 }

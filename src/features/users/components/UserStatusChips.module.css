@@ -1,0 +1,28 @@
+.group, .chips {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.group { gap: 6px; }
+.chips { gap: 4px; min-width: 0; }
+.label { color: var(--admin-text-muted); font-size: 12px; white-space: nowrap; }
+/* 칩 폭을 가장 긴 값(Android·미확인)에 맞춰 고정한다. 값이 짧아도 구분선이 행마다 같은 위치에 오고 양옆 여백이 같다. */
+.chip { min-width: 62px; font-size: 12px; font-weight: 500; line-height: 20px; }
+/* 가입 경로 칩은 로고가 들어가 가장 긴 값(카카오)에 맞춘 별도 폭으로 고정한다. */
+.chip.provider { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 72px; }
+.providerMark { display: inline-flex; font-size: 12px; line-height: 0; }
+/* 카드·표 셀의 시작 정렬 규칙보다 우선해 칩 안 글자를 가운데에 둔다. */
+.chips > .chip { text-align: center; }
+
+/* 한 줄 배치. 칸이 좁아 세 묶음이 한 줄에 들어가지 않으면 구분선 없이 위아래로 쌓고, 칩 시작 위치를 라벨 폭으로 맞춘다. */
+.statusLine { container-type: inline-size; min-width: 0; }
+.statusRow { display: flex; align-items: center; gap: var(--admin-divider-gap); }
+.statusRow > .group + .group { padding-inline-start: var(--admin-divider-gap); border-inline-start: 1px solid var(--admin-border-strong); }
+@container (max-width: 380px) {
+  .statusRow { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .statusRow > .group + .group { padding-inline-start: 0; border-inline-start: 0; }
+  .statusRow .label { min-width: 4.4em; }
+}

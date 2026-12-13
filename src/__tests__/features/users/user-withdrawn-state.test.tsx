@@ -79,3 +79,26 @@ test.each(["wide", "compact", "mobile"] as const)("%s 목록은 탈퇴와 가입
   await waitFor(() => expect(screen.getByRole("menuitem", { name: "사용자 삭제" })).toBeVisible());
   expect(mockDelete).not.toHaveBeenCalled();
 });
+
+test.each(["wide", "compact", "mobile"] as const)("%s 탈퇴한 관리자 계정은 관리자 칩 대신 탈퇴 칩으로 보여준다", (mode) => {
+  viewport.mockReturnValue(mode);
+  const retiredAdmin: UserSummary = { ...withdrawn, userId: 15, email: "retired.admin@example.test", role: "ADMIN" };
+  render(<UserTable data={[retiredAdmin]} loading={false} page={1} pageSize={20} total={1}
+    filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} />, { wrapper });
+  const record = mode === "mobile"
+    ? screen.getByRole("article", { name: "유저 #15 retired.admin@example.test" })
+    : screen.getByRole("row", { name: /retired\.admin@example\.test/ });
+  expect(within(record).queryByText("관리자", { exact: true })).not.toBeInTheDocument();
+  expect(within(record).getAllByText("탈퇴", { exact: true })).toHaveLength(2);
+  expect(record).toHaveClass("admin-withdrawn");
+});
+
+test("기기 보고 기록 없이 탈퇴한 계정의 기기 OS는 미확인으로 둔다", () => {
+  viewport.mockReturnValue("wide");
+  const unreported: UserSummary = { ...withdrawn, userId: 16, email: "unreported@example.test", devicePlatform: undefined, fcmPlatforms: [] };
+  render(<UserTable data={[unreported]} loading={false} page={1} pageSize={20} total={1}
+    filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} />, { wrapper });
+  const row = screen.getByRole("row", { name: /unreported@example\.test/ });
+  expect(within(row).getByText("미확인", { exact: true })).toBeVisible();
+  expect(within(row).getAllByText("탈퇴", { exact: true })).toHaveLength(2);
+});

@@ -17,10 +17,11 @@ export type UserSummary = {
   deletedAt?: string | null;
   /** 현재 등록된 FCM 기기의 OS 집계. 앱이 기기를 보고하기 전 사용자의 OS 보완에만 쓴다. */
   fcmPlatforms?: FcmToken["platform"][] | null;
-  /** 앱이 보고한 기기 OS. 최근 90일 안에 두 OS를 모두 쓰면 BOTH이고, 보고 전이면 null이다. */
+  /** 앱이 보고한 기기 OS. 최근 90일 안에 두 OS를 모두 쓰면 BOTH이고, 보고 전이면 생략된다. 탈퇴 계정은 탈퇴 시각 기준 마지막 OS다. */
   devicePlatform?: UserDevicePlatform | null;
-  /** 최근 기기 중 하나라도 OS 알림을 허용했는지. 보고 전이면 null이다. */
+  /** 최근 90일 기기 중 하나라도 OS 알림을 허용했는지(그 기간 보고가 없으면 마지막 보고 기준). 보고 전 사용자와 탈퇴 계정은 생략된다. */
   pushEnabled?: boolean | null;
+  /** 가장 최근 기기 보고 시각. 탈퇴 계정은 생략된다. */
   deviceLastSeenAt?: string | null;
 };
 

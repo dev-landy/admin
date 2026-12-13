@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
 
 import { useAdminViewport } from "@/components/useAdminViewport";
-import { UserDevicePlatforms, UserPushStatus, UserSignupProvider } from "@/features/users/components/UserDevicePlatforms";
+import { UserDevicePlatforms, UserPushStatus, UserSignupProvider } from "@/features/users/components/UserStatusChips";
 import { UserTable } from "@/features/users/components/UserTable";
 import type { UserSummary } from "@/features/users/types";
 
@@ -61,6 +61,9 @@ test.each([
   const chip = screen.getByText(expected, { exact: true });
   expect(chip).toBeVisible();
   expect(chip.querySelector("svg")).not.toBeNull();
+  // 로고는 장식이라 읽기 이름에 섞이지 않고 서비스 이름만 읽힌다.
+  expect(chip).toHaveTextContent(new RegExp(`^${expected}$`));
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
 });
 
 test.each(["mobile", "compact", "wide"] as const)("%s 유저 조회에서 OS와 가입일을 펼침 없이 항상 읽고 로그인 제공자에서 OS를 추론하지 않는다", (viewport) => {

@@ -15,7 +15,7 @@ import { listDetailPath, relatedListPath } from "@/lib/navigation/listReturn";
 import { formatKoreanDate } from "@/lib/format/date";
 import { useDeleteUser } from "../hooks";
 import type { UserSummary, UserRole, OAuthProvider, UserStatus } from "../types";
-import { UserDeviceStatusLine, UserDevicePlatforms, UserPushStatus, UserSignupProvider } from "./UserDevicePlatforms";
+import { UserStatusLine, UserDevicePlatforms, UserPushStatus, UserSignupProvider } from "./UserStatusChips";
 import { UserAccountStatus, UserAdminBadge } from "./UserAccountStatus";
 import { UserAccountDates } from "./UserAccountDates";
 
@@ -33,8 +33,10 @@ function UserCardSignupDate({ user }: { user: UserSummary }) {
   </>;
 }
 
-// 관리자는 운영자 한 명뿐이고 나머지는 모두 사용자라, 역할은 관리자 행에서만 칩으로 드러낸다.
-const isAdmin = (user: UserSummary) => user.role === "ADMIN";
+// 관리자는 운영자 한 명뿐이고 나머지는 모두 사용자라, 역할은 사용 중인 관리자 계정의 상태 칩으로만 드러낸다. 탈퇴는 역할보다 앞선다.
+function UserStatusChip({ user }: { user: UserSummary }) {
+  return user.role === "ADMIN" && user.deletedAt == null ? <UserAdminBadge /> : <UserAccountStatus user={user} />;
+}
 
 type Props = {
   sortControl?: ListSortControl;
@@ -77,18 +79,18 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
     {
       title: "사용자", key: "identity", width: 290,
       render: (_, user) => <EntityCell primary={user.email} secondary={user.phone || "전화번호 없음"} meta={`유저 #${user.userId}`}>
-        <UserDeviceStatusLine>
+        <UserStatusLine>
           <UserSignupProvider provider={user.provider} showLabel />
           <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} showLabel />
           <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} showLabel />
-        </UserDeviceStatusLine>
+        </UserStatusLine>
       </EntityCell>,
     },
     {
       title: "상태", key: "account", width: 120,
-      render: (_, user) => isAdmin(user) ? <UserAdminBadge /> : <UserAccountStatus user={user} />,
+      render: (_, user) => <UserStatusChip user={user} />,
     },
-    { title: "이력", key: "dates", width: 180, render: (_, user) => <UserAccountDates user={user} /> },
+    { title: "이력", key: "dates", width: 200, render: (_, user) => <UserAccountDates user={user} /> },
     {
       title: "작업", key: "action", width: 124, fixed: "right",
       render: (_, user) => renderActions(user),
@@ -102,21 +104,20 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
     { title: "가입 경로", dataIndex: "provider", width: 120, render: (value: OAuthProvider) => <UserSignupProvider provider={value} /> },
     { title: "기기 OS", key: "devicePlatform", width: 120, render: (_, user) => <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} /> },
     { title: "알림", key: "pushEnabled", width: 100, render: (_, user) => <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} /> },
-    { ...columns[1], key: "status" },
-    columns[2], columns[3],
+    columns[1], columns[2], columns[3],
   ];
 
   return <PagedTable sortControl={sortControl} columns={wideColumns} compactColumns={compactColumns}
     columnSizing={{
       identity: { min: 300, preferred: 580, grow: 2 },
       account: { min: 120, preferred: 140 },
-      dates: { min: 180, preferred: 220, grow: 1 },
+      dates: { min: 200, preferred: 220, grow: 1 },
     }}
     onRow={(user) => ({ className: user.deletedAt != null ? "admin-withdrawn" : undefined })}
     renderCard={(user) => <RecordCard ariaLabel={`유저 #${user.userId} ${user.email}`} title={user.email}
       className={user.deletedAt != null ? "admin-withdrawn" : undefined}
       subtitle={user.phone || "전화번호 미등록"} meta={`유저 #${user.userId}`}
-      extra={isAdmin(user) ? <UserAdminBadge /> : <UserAccountStatus user={user} />}
+      extra={<UserStatusChip user={user} />}
       fields={[
         { label: "가입 경로", value: <UserSignupProvider provider={user.provider} /> },
         { label: "가입일", value: <UserCardSignupDate user={user} /> },
