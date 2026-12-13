@@ -14,7 +14,7 @@ test("등록 기기 비활성화 후 사용자 목록 OS를 갱신하고 관련 
     createdAt: "2026-10-05T09:00:00", fcmPlatforms: active ? ["ANDROID"] : [],
   }], page: 0, size: 20, totalElements: 1 }));
   jest.mocked(fetchUserFcmTokens).mockImplementation(async () => ({ fcmTokens: active ? [{
-    fcmTokenId: 88, userId: 12, value: "masked-token...", platform: "ANDROID", silentWakeupSubscribed: false,
+    fcmTokenId: 88, userId: 12, value: "masked-token...", platform: "ANDROID",
     createdAt: "2026-10-05T09:00:00", updatedAt: "2026-10-05T09:00:00",
   }] : [], page: 0, size: 20, totalElements: active ? 1 : 0 }));
   jest.mocked(deactivateFcmToken).mockImplementation(async () => { active = false; });

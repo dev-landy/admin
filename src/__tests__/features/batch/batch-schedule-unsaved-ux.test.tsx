@@ -130,7 +130,7 @@ test("스케줄을 바꾸면 이전 폐기 확인과 저장 callback이 새 편�
   close(editor, "취소");
   const confirmation = await screen.findByRole("dialog", { name: "수정 중인 내용을 버릴까요?" });
   const discard = within(confirmation).getByRole("button", { name: "변경 내용 버리기" });
-  const next: BatchSchedule = { ...schedule, key: "SILENT_WAKEUP", cronExpression: "0 15 10 * * *" };
+  const next: BatchSchedule = { ...schedule, key: "REFRESH_TOKEN_HISTORY_CLEANUP", cronExpression: "0 15 10 * * *" };
   rerender(tree(next));
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "수정 중인 내용을 버릴까요?" })).not.toBeInTheDocument());
   act(() => { fireEvent.click(discard); previousSuccess(); });

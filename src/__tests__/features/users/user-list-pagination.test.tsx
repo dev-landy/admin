@@ -45,7 +45,7 @@ test("임차인 2페이지를 요청하고 응답의 0-based 페이지와 전체
 
 test("FCM 토큰 목록도 서버 페이지를 넘기며 20건 뒤의 토큰에 접근할 수 있다", async () => {
   mockTokens.mockImplementation(async (_id, params) => ({
-    fcmTokens: [{ fcmTokenId: params?.page ?? 1, userId: 12, value: `토큰 ${params?.page}`, platform: "IOS", silentWakeupSubscribed: false,
+    fcmTokens: [{ fcmTokenId: params?.page ?? 1, userId: 12, value: `토큰 ${params?.page}`, platform: "IOS",
       createdAt: "2026-01-01", updatedAt: "2026-01-01" }],
     page: (params?.page ?? 1) - 1, size: params?.size ?? 20, totalElements: 25,
   }));
@@ -75,7 +75,7 @@ test("FCM 토큰 21건의 마지막 토큰을 비활성화하면 빈 2페이지�
     return {
       fcmTokens: Array.from({ length: count }, (_, index) => {
         const id = (page - 1) * size + index + 1;
-        return { fcmTokenId: id, userId: 12, value: `토큰 ${id}`, platform: "IOS", silentWakeupSubscribed: false,
+        return { fcmTokenId: id, userId: 12, value: `토큰 ${id}`, platform: "IOS",
           createdAt: "2026-01-01", updatedAt: "2026-01-01" };
       }),
       page: page - 1, size, totalElements: total,
@@ -150,18 +150,18 @@ test("사용자 임차인 검색은 URL의 서버 조건을 복원하고 다른 
   expect(next.get("fcmPage")).toBe("2"); expect(next.get("returnTo")).toBe("/users?page=4");
 });
 
-test("FCM 필터는 false 구독값과 플랫폼을 서버에 전달하고 초기화해도 사용자 하위 다른 목록 상태를 유지한다", async () => {
+test("FCM 필터는 플랫폼과 토큰 ID를 서버에 전달하고 초기화해도 사용자 하위 다른 목록 상태를 유지한다", async () => {
   mockTokens.mockResolvedValue({ fcmTokens: [], page: 0, size: 20, totalElements: 0 });
   const changed = jest.fn();
   function ControlledTab() {
-    const [query, setQuery] = useState("tab=fcm&fcmPlatform=ANDROID&fcmSilentWakeupSubscribed=false&fcmFcmTokenId=99&tenantPage=3");
+    const [query, setQuery] = useState("tab=fcm&fcmPlatform=ANDROID&fcmFcmTokenId=99&tenantPage=3");
     return <UserFcmTab userId={12} navigation={{ query, returnPath: `/users/12?${query}`, update: (changes) => {
       const next = new URLSearchParams(query); for (const [key, value] of Object.entries(changes)) { if (value === undefined) next.delete(key); else next.set(key, value); }
       changed(next); setQuery(next.toString());
     } }} />;
   }
   render(<ControlledTab />, { wrapper });
-  await waitFor(() => expect(mockTokens).toHaveBeenLastCalledWith(12, { page: 1, size: 20, platform: "ANDROID", silentWakeupSubscribed: false, fcmTokenId: 99 }));
+  await waitFor(() => expect(mockTokens).toHaveBeenLastCalledWith(12, { page: 1, size: 20, platform: "ANDROID", fcmTokenId: 99 }));
   fireEvent.click(screen.getAllByRole("button", { name: "필터 초기화" })[0]);
   await waitFor(() => expect(mockTokens).toHaveBeenLastCalledWith(12, { page: 1, size: 20 }));
   const next = changed.mock.calls.at(-1)![0] as URLSearchParams;
@@ -173,7 +173,7 @@ test("모바일 기기 카드는 마스킹 토큰의 추가 정보와 확인 후
   mockViewport.mockReturnValue("mobile");
   let active = true;
   mockTokens.mockImplementation(async (_id, params) => ({
-    fcmTokens: active ? [{ fcmTokenId: 88, userId: 12, value: "abcdefghij...", platform: "ANDROID", silentWakeupSubscribed: false, createdAt: "2026-01-01", updatedAt: "2026-01-02" }] : [],
+    fcmTokens: active ? [{ fcmTokenId: 88, userId: 12, value: "abcdefghij...", platform: "ANDROID", createdAt: "2026-01-01", updatedAt: "2026-01-02" }] : [],
     page: 0, size: params?.size ?? 20, totalElements: active ? 1 : 0,
   }));
   mockDeactivate.mockImplementation(async () => { active = false; });

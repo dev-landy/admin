@@ -30,8 +30,7 @@ jest.mock("@/features/users/hooks", () => ({
   useUserFcmTokens: (...args: unknown[]) => { mockUserFcm(...args); return { data: { fcmTokens: [{ fcmTokenId: 9, value: "cache-only-token", platform: "ANDROID" }], page: 0, size: 20, totalElements: 1 }, isLoading: false }; },
   useUpdateUserRole: () => ({ mutateAsync: mockMutate, isPending: false }), useUpdateUserNotifySettings: () => ({ mutate: mockMutate, isPending: false }),
   useUpdateUserAlimtalkEnabled: () => ({ mutate: mockMutate, isPending: false }), useDeleteUser: () => ({ mutateAsync: mockMutate, isPending: false }),
-  useDeactivateFcmToken: () => ({ mutateAsync: mockMutate, isPending: false }), useUpdateFcmTokenSilentWakeupSubscription: () => ({ mutate: mockMutate, isPending: false }),
-  useSendFcmTokenSilentMessage: () => ({ mutateAsync: mockMutate, isPending: false }),
+  useDeactivateFcmToken: () => ({ mutateAsync: mockMutate, isPending: false }),
 }));
 jest.mock("@/features/properties/hooks", () => ({ useUserProperties: () => ({ data: { properties: [property] }, isLoading: false }), useDeleteProperty: () => ({ mutateAsync: mockMutate, isPending: false }) }));
 jest.mock("@/features/tenants/components/TenantSearchFields", () => ({ TenantSearchFields: jest.fn(() => null) }));
@@ -124,7 +123,7 @@ test("탈퇴 FCM 탭은 캐시의 토큰도 노출하지 않고 발송 컴포넌
   render(shell(<UserFcmTab userId={150} readOnly />));
   expect(screen.getByText(/탈퇴 시 기기 토큰은 삭제됩니다/)).toBeVisible();
   expect(screen.queryByText("cache-only-token")).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /테스트 발송|비활성화|Silent/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /테스트 발송|비활성화/ })).not.toBeInTheDocument();
   expect(FcmTestSendModal).not.toHaveBeenCalled();
   expect(mockMutate).not.toHaveBeenCalled();
 });

@@ -3,7 +3,7 @@
 import { cloneElement, isValidElement, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Pagination, Select, Space, Tag, Typography } from "antd";
+import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Pagination, Select, Space, Typography } from "antd";
 
 import { UserLookupSelect } from "@/components/EntityLookupSelect";
 import { EntityCell } from "@/components/EntityCell";
@@ -148,7 +148,6 @@ export function FcmTokenSendCard() {
         </Form>
         {target && <div className={styles.target} aria-label="선택한 발송 대상"><EntityCell primary={`${target.platform === "ANDROID" ? "Android" : "iOS"} · 토큰 #${target.fcmTokenId}`}
           secondary={`유저 #${target.userId}`} meta={`등록 ${formatDateTime(target.createdAt)} · 최근 수정 ${formatDateTime(target.updatedAt)}`}>
-          <Tag>{target.silentWakeupSubscribed ? "백그라운드 푸시 구독" : "백그라운드 푸시 미구독"}</Tag>
           <div className={styles.token}>기기 토큰 {target.value}</div>
         </EntityCell></div>}
       </section>

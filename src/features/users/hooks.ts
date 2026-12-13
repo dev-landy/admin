@@ -9,9 +9,7 @@ import {
   updateUserAlimtalkEnabled,
   deleteUser,
   deactivateFcmToken,
-  updateFcmTokenSilentWakeupSubscription,
   issueImpersonationTokens,
-  sendFcmTokenSilentMessage,
 } from "./api";
 import type { UsersListParams, UserRole, UserTenantsParams, UserFcmTokensParams } from "./types";
 
@@ -99,19 +97,6 @@ export function useDeactivateFcmToken(userId: number) {
   });
 }
 
-export function useUpdateFcmTokenSilentWakeupSubscription(userId: number) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ fcmTokenId, subscribed }: { fcmTokenId: number; subscribed: boolean }) =>
-      updateFcmTokenSilentWakeupSubscription(fcmTokenId, subscribed),
-    onSuccess: () => qc.invalidateQueries({ queryKey: userKeys.fcmTokens(userId) }),
-  });
-}
-
 export function useIssueImpersonationTokens(userId: number) {
   return useMutation({ mutationFn: () => issueImpersonationTokens(userId) });
-}
-
-export function useSendFcmTokenSilentMessage() {
-  return useMutation({ mutationFn: (fcmTokenId: number) => sendFcmTokenSilentMessage(fcmTokenId) });
 }

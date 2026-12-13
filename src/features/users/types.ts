@@ -67,7 +67,6 @@ export type FcmToken = {
   userId: number;
   value: string;
   platform: "ANDROID" | "IOS";
-  silentWakeupSubscribed: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -81,7 +80,7 @@ export type UsersListResponse = {
 
 export type UserListPageParams = { page?: number; size?: number; sort?: string };
 export type UserTenantsParams = UserListPageParams & TenantSearchParams;
-export type UserFcmTokensParams = UserListPageParams & { platform?: FcmToken["platform"]; silentWakeupSubscribed?: boolean; fcmTokenId?: number };
+export type UserFcmTokensParams = UserListPageParams & { platform?: FcmToken["platform"]; fcmTokenId?: number };
 export type UserTenantsResponse = { tenants: AdminUserTenant[]; page: number; size: number; totalElements: number };
 export type UserFcmTokensResponse = { fcmTokens: FcmToken[]; page: number; size: number; totalElements: number };
 
@@ -89,8 +88,6 @@ export type ImpersonationTokensResponse = {
   accessToken: string;
   refreshToken: string;
 };
-
-export type FcmMessageResponse = { messageId: string };
 
 export type UsersListParams = {
   page?: number;

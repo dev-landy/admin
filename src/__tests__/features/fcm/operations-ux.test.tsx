@@ -5,15 +5,8 @@ import { App, ConfigProvider } from "antd";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import FcmPage from "@/app/(admin)/fcm/page";
 
-import { FcmTopicSubscriptionCard } from "@/features/fcm/components/FcmTopicSubscriptionCard";
-import { FcmSilentPushCard } from "@/features/fcm/components/FcmSilentPushCard";
-
 const mockSend = jest.fn();
-const mockSubscribe = jest.fn();
-const mockUnsubscribe = jest.fn();
-const mockSilentPush = jest.fn();
 let mockTokenPending = false;
-let mockSubscribePending = false;
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 let mockSearch = "";
@@ -28,10 +21,6 @@ function renderFcmPage() {
 
 jest.mock("@/features/fcm/hooks", () => ({
   useSendToToken: () => ({ mutate: mockSend, mutateAsync: mockSend, isPending: mockTokenPending }),
-  useSubscribeTopic: () => ({ mutate: mockSubscribe, isPending: mockSubscribePending }),
-  useUnsubscribeTopic: () => ({ mutate: mockUnsubscribe, isPending: false }),
-  useSendSilentPushToTopic: () => ({ mutate: mockSilentPush, isPending: false }),
-  useSendSilentWakeup: () => ({ mutate: jest.fn(), isPending: false }),
 }));
 
 beforeEach(() => {
@@ -40,26 +29,15 @@ beforeEach(() => {
   mockTokenPending = false;
   mockSearch = "";
   mockSend.mockReset();
-  mockFetchTokens.mockReset().mockImplementation(async (id: number, params: { fcmTokenId?: number }) => ({ fcmTokens: params.fcmTokenId !== undefined && params.fcmTokenId !== 12 ? [] : [{ fcmTokenId: 12, userId: id, platform: "ANDROID", value: "masked***token", silentWakeupSubscribed: false, createdAt: "2026-10-01T09:00:00", updatedAt: "2026-10-04T09:00:00" }], page: 0, size: 20, totalElements: params.fcmTokenId !== undefined && params.fcmTokenId !== 12 ? 0 : 1 }));
-  mockSubscribePending = false;
+  mockFetchTokens.mockReset().mockImplementation(async (id: number, params: { fcmTokenId?: number }) => ({ fcmTokens: params.fcmTokenId !== undefined && params.fcmTokenId !== 12 ? [] : [{ fcmTokenId: 12, userId: id, platform: "ANDROID", value: "masked***token", createdAt: "2026-10-01T09:00:00", updatedAt: "2026-10-04T09:00:00" }], page: 0, size: 20, totalElements: params.fcmTokenId !== undefined && params.fcmTokenId !== 12 ? 0 : 1 }));
 });
 
-test("FCM 작업 탭은 해당 작업만 노출하고 이동 후 작성하던 테스트 내용을 보존한다", async () => {
+test("유저를 고르기 전에는 등록 기기를 조회하거나 발송하지 않는다", () => {
   renderFcmPage();
   expect(screen.getByRole("combobox", { name: "유저" })).toBeEnabled();
   expect(screen.getByRole("combobox", { name: "등록 기기" })).toBeDisabled();
   expect(mockFetchTokens).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "작성 중 테스트" } });
-  expect(screen.queryByRole("button", { name: "구독" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("tab", { name: "토픽 구독" }));
-  expect(screen.getByRole("button", { name: "구독" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "발송" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("tab", { name: "백그라운드 푸시" }));
-  expect(screen.getByRole("button", { name: "silent push 발송" })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("tab", { name: "기기 테스트" }));
-  await waitFor(() => expect(screen.getByLabelText("제목")).toHaveValue("작성 중 테스트"));
-  expect(screen.queryByText("토픽 발송")).not.toBeInTheDocument();
-  expect(mockSend).not.toHaveBeenCalled(); expect(mockSubscribe).not.toHaveBeenCalled(); expect(mockSilentPush).not.toHaveBeenCalled();
+  expect(mockSend).not.toHaveBeenCalled();
 });
 
 async function chooseUser() {
@@ -163,7 +141,7 @@ test("URL의 단일 토큰 조회 범위를 표시하고 전체 기기로 바로
 test("등록 기기 다음 페이지를 조회하고 URL을 갱신해도 선택 범위와 메시지 초안을 유지한다", async () => {
   mockSearch = "userId=77";
   mockFetchTokens.mockImplementation(async (id: number, params: { page: number }) => ({
-    fcmTokens: [{ fcmTokenId: params.page === 2 ? 32 : 12, userId: id, platform: "IOS", value: "masked***token", silentWakeupSubscribed: false, createdAt: "2026-10-01", updatedAt: "2026-10-04" }],
+    fcmTokens: [{ fcmTokenId: params.page === 2 ? 32 : 12, userId: id, platform: "IOS", value: "masked***token", createdAt: "2026-10-01", updatedAt: "2026-10-04" }],
     page: params.page - 1, size: 20, totalElements: 21,
   }));
   mockReplace.mockImplementation((url: string) => { mockSearch = new URL(url, "https://admin.test").search; });
@@ -181,47 +159,4 @@ test("등록 기기 다음 페이지를 조회하고 URL을 갱신해도 선택 
   expect(screen.getByLabelText("제목")).toHaveValue("두 번째 기기 초안");
   expect(new URL(mockReplace.mock.calls.at(-1)[0], "https://admin.test").searchParams.get("fcmTokenId")).toBe("32");
   expect(mockSend).not.toHaveBeenCalled();
-});
-
-test("구독 중에는 반대 작업을 실행할 수 없고 비어 있는 값은 필드 오류로 남는다", async () => {
-  const view = render(<App><FcmTopicSubscriptionCard /></App>);
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "구독" })); });
-  expect(await screen.findByText("토픽을 입력하세요.")).toBeInTheDocument();
-  expect(mockSubscribe).not.toHaveBeenCalled();
-
-  await act(async () => {
-    fireEvent.change(screen.getByLabelText("토픽"), { target: { value: " alerts " } });
-    fireEvent.change(screen.getByLabelText("토큰 목록 (줄 단위)"), { target: { value: " token-a \n\n token-b " } });
-    fireEvent.click(screen.getByRole("button", { name: "구독" }));
-  });
-  await waitFor(() => expect(mockSubscribe).toHaveBeenCalledWith(
-    { topic: "alerts", tokens: ["token-a", "token-b"] },
-    expect.any(Object),
-  ));
-  mockSubscribePending = true;
-  view.rerender(<App><FcmTopicSubscriptionCard /></App>);
-  expect(screen.getByRole("button", { name: "구독 해제" })).toBeDisabled();
-  expect(screen.getByLabelText("토픽")).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "구독 해제" }));
-  expect(mockUnsubscribe).not.toHaveBeenCalled();
-});
-
-test("Silent Push 항목 삭제는 이름을 가진 버튼이며 중복 key를 발송하지 않는다", async () => {
-  render(<App><FcmSilentPushCard /></App>);
-  await act(async () => { fireEvent.change(screen.getByLabelText("토픽"), { target: { value: "test-topic" } }); });
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: /data 항목 추가$/ })); });
-  const removeButton = screen.getByRole("button", { name: "data 항목 2 삭제" });
-  expect(removeButton).toBeEnabled();
-  await act(async () => { fireEvent.click(removeButton); });
-  expect(screen.queryByLabelText("data 항목 2 key")).not.toBeInTheDocument();
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: /data 항목 추가$/ })); });
-  for (const index of [1, 2]) {
-    await act(async () => { fireEvent.change(screen.getByLabelText(`data 항목 ${index} key`), { target: { value: index === 1 ? "same" : " same " } }); });
-    await act(async () => { fireEvent.change(screen.getByLabelText(`data 항목 ${index} value`), { target: { value: `value${index}` } }); });
-  }
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "silent push 발송" })); });
-  const confirmButton = await screen.findByRole("button", { name: "발송" });
-  await act(async () => { fireEvent.click(confirmButton); });
-  expect(await screen.findByText("data key는 중복 없이 입력하세요.")).toBeInTheDocument();
-  expect(mockSilentPush).not.toHaveBeenCalled();
 });
