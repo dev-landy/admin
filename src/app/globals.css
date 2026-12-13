@@ -210,6 +210,29 @@ html:root .ant-tag.ant-tag-orange:not(.ant-tag-disabled) { color: var(--admin-or
 /* Record hierarchy and controls share the same three viewport ranges. */
 .admin-record-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .admin-record-card { min-width: 0; padding: 16px; border: 1px solid var(--admin-border); border-radius: 12px; background: var(--admin-surface); overflow-wrap: anywhere; }
+/*
+ * 탈퇴처럼 지금은 없는 계정: 미확인 칩의 점선을 행·카드 둘레로 넓히고, 왼쪽 변은 탈퇴 칩과 같은 빨간 띠로 둔다.
+ * 띠가 프레임의 왼쪽 변이라 점선과 겹치지 않는다. 표는 행 외곽선을 쓰면 오른쪽 고정 작업 칸의 배경이 선을 덮으므로
+ * 칸마다 배경 이미지로 그리고, 칸 배경색(hover 포함)은 그대로 둔 채 이미지 속성만 고정한다.
+ */
+.admin-withdrawn { --admin-withdrawn-dash: var(--admin-text-muted); --admin-withdrawn-bar: var(--admin-danger-text); --admin-withdrawn-inset: 5px; }
+.admin-record-card.admin-withdrawn { border: 1px dashed var(--admin-withdrawn-dash); border-left: 3px solid var(--admin-withdrawn-bar); padding-left: 14px; }
+.ant-table-tbody > tr.admin-withdrawn > td {
+  background-image: repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px), repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px) !important;
+  background-size: 100% 1px, 100% 1px !important;
+  background-position: 0 var(--admin-withdrawn-inset), 0 calc(100% - var(--admin-withdrawn-inset)) !important;
+  background-repeat: no-repeat !important;
+}
+.ant-table-tbody > tr.admin-withdrawn > td:first-child {
+  background-image: linear-gradient(var(--admin-withdrawn-bar), var(--admin-withdrawn-bar)), repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px), repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px) !important;
+  background-size: 3px calc(100% - 2 * var(--admin-withdrawn-inset) + 1px), calc(100% - var(--admin-withdrawn-inset) - 3px) 1px, calc(100% - var(--admin-withdrawn-inset) - 3px) 1px !important;
+  background-position: var(--admin-withdrawn-inset) var(--admin-withdrawn-inset), right 0 top var(--admin-withdrawn-inset), right 0 bottom var(--admin-withdrawn-inset) !important;
+}
+.ant-table-tbody > tr.admin-withdrawn > td:last-child {
+  background-image: repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px), repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px), repeating-linear-gradient(180deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px) !important;
+  background-size: calc(100% - var(--admin-withdrawn-inset)) 1px, calc(100% - var(--admin-withdrawn-inset)) 1px, 1px calc(100% - 2 * var(--admin-withdrawn-inset)) !important;
+  background-position: 0 var(--admin-withdrawn-inset), 0 calc(100% - var(--admin-withdrawn-inset)), calc(100% - var(--admin-withdrawn-inset)) var(--admin-withdrawn-inset) !important;
+}
 .admin-record-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .admin-record-identity { min-width: 0; flex: 1; }
 .admin-record-title { font-size: 16px; font-weight: 600; line-height: 1.55; }

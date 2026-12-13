@@ -112,7 +112,9 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
       account: { min: 120, preferred: 140 },
       dates: { min: 180, preferred: 220, grow: 1 },
     }}
+    onRow={(user) => ({ className: user.deletedAt != null ? "admin-withdrawn" : undefined })}
     renderCard={(user) => <RecordCard ariaLabel={`유저 #${user.userId} ${user.email}`} title={user.email}
+      className={user.deletedAt != null ? "admin-withdrawn" : undefined}
       subtitle={user.phone || "전화번호 미등록"} meta={`유저 #${user.userId}`}
       extra={isAdmin(user) ? <UserAdminBadge /> : <UserAccountStatus user={user} />}
       fields={[

@@ -38,6 +38,10 @@ test.each(["wide", "compact", "mobile"] as const)("%s 목록은 탈퇴와 가입
     ? screen.getByRole("article", { name: `유저 #${user.userId} ${user.email}` })
     : screen.getByRole("row", { name: new RegExp(user.email.replaceAll(".", "\\.")) });
   const retired = record(withdrawn);
+  // 탈퇴 계정만 점선 프레임과 빨간 왼쪽 띠로 둘러 목록에서 바로 구분한다.
+  expect(retired).toHaveClass("admin-withdrawn");
+  expect(record(active)).not.toHaveClass("admin-withdrawn");
+  expect(record(legacy)).not.toHaveClass("admin-withdrawn");
   expect(within(retired).queryByText("온보딩 완료")).not.toBeInTheDocument();
   expect(within(retired).getByText("2026년 10월 5일")).toBeVisible();
   if (mode !== "mobile") expect(within(retired).getByText("탈퇴일:")).toBeVisible();

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
-export function RecordCard({ title, subtitle, meta, fields, actions, extra, details, ariaLabel }: {
+export function RecordCard({ title, subtitle, meta, fields, actions, extra, details, ariaLabel, className }: {
   title: ReactNode;
   subtitle?: ReactNode;
   meta?: ReactNode;
@@ -11,9 +11,10 @@ export function RecordCard({ title, subtitle, meta, fields, actions, extra, deta
   extra?: ReactNode;
   details?: ReactNode;
   ariaLabel?: string;
+  className?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
-  return <article className="admin-record-card" aria-label={ariaLabel}>
+  return <article className={["admin-record-card", className].filter(Boolean).join(" ")} aria-label={ariaLabel}>
     <header className="admin-record-header">
       <div className="admin-record-identity"><div className="admin-record-title">{title}</div>{subtitle && <div className="admin-record-subtitle">{subtitle}</div>}{meta && <div className="admin-record-meta">{meta}</div>}</div>
       {extra && <div className="admin-record-extra">{extra}</div>}
