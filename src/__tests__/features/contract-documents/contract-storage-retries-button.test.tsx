@@ -62,8 +62,8 @@ test("실행 전에 전체 처리 범위와 부분 처리를 확인하고 취소
   expect(dialog).toHaveTextContent("전체 계약서");
   expect(dialog).toHaveTextContent("보관·삭제");
   expect(dialog).toHaveTextContent("파일 작업");
-  expect(dialog).toHaveTextContent("임차인 등록");
   expect(dialog).toHaveTextContent("결과 알림");
+  expect(dialog).toHaveTextContent("임차인 등록은 다시 하지 않으며");
   expect(dialog).toHaveTextContent("일부 작업이 실패해도 다른 작업은 처리될 수 있습니다.");
   expect(within(dialog).getByRole("button", { name: "재처리" })).toBeEnabled();
   expect(mockRetry).not.toHaveBeenCalled();
