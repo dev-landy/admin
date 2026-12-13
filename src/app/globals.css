@@ -214,24 +214,43 @@ html:root .ant-tag.ant-tag-orange:not(.ant-tag-disabled) { color: var(--admin-or
  * 탈퇴처럼 지금은 없는 계정: 미확인 칩의 점선을 행·카드 둘레로 넓히고, 왼쪽 변은 탈퇴 칩과 같은 빨간 띠로 둔다.
  * 띠가 프레임의 왼쪽 변이라 점선과 겹치지 않는다. 표는 행 외곽선을 쓰면 오른쪽 고정 작업 칸의 배경이 선을 덮으므로
  * 칸마다 배경 이미지로 그리고, 칸 배경색(hover 포함)은 그대로 둔 채 이미지 속성만 고정한다.
+ * 탈퇴 행이 이어지면 한 프레임으로 묶는다. 맞닿는 위·아래 점선을 지우고 띠를 끊김 없이 잇고,
+ * 행 사이 구분선은 프레임보다 옅은 점선으로, 프레임에 닿지 않게 안쪽으로 들여 그린다.
  */
-.admin-withdrawn { --admin-withdrawn-dash: var(--admin-text-muted); --admin-withdrawn-bar: var(--admin-danger-text); --admin-withdrawn-inset: 5px; }
+.admin-withdrawn {
+  --admin-withdrawn-dash: var(--admin-text-muted); --admin-withdrawn-bar: var(--admin-danger-text);
+  --admin-withdrawn-inset: 5px; --admin-withdrawn-gap: 12px;
+  --admin-withdrawn-top: var(--admin-withdrawn-inset); --admin-withdrawn-bottom: var(--admin-withdrawn-inset);
+  --admin-withdrawn-top-line: 1px; --admin-withdrawn-bottom-line: 1px; --admin-withdrawn-divider: 0px;
+  --admin-withdrawn-dash-x: repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px);
+  --admin-withdrawn-dash-y: repeating-linear-gradient(180deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px);
+  --admin-withdrawn-divider-color: var(--admin-border-strong);
+  --admin-withdrawn-line: repeating-linear-gradient(90deg, var(--admin-withdrawn-divider-color) 0 4px, transparent 4px 8px);
+}
 .admin-record-card.admin-withdrawn { border: 1px dashed var(--admin-withdrawn-dash); border-left: 3px solid var(--admin-withdrawn-bar); padding-left: 14px; }
+.ant-table-tbody > tr.admin-withdrawn + tr.admin-withdrawn { --admin-withdrawn-top: 0px; --admin-withdrawn-top-line: 0px; }
+.ant-table-tbody > tr.admin-withdrawn:has(+ tr.admin-withdrawn) { --admin-withdrawn-bottom: 0px; --admin-withdrawn-bottom-line: 0px; --admin-withdrawn-divider: 1px; }
+.ant-table-wrapper .ant-table-tbody > tr.admin-withdrawn:has(+ tr.admin-withdrawn) > td { border-bottom-color: transparent; }
 .ant-table-tbody > tr.admin-withdrawn > td {
-  background-image: repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px), repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px) !important;
-  background-size: 100% 1px, 100% 1px !important;
-  background-position: 0 var(--admin-withdrawn-inset), 0 calc(100% - var(--admin-withdrawn-inset)) !important;
+  background-image: var(--admin-withdrawn-dash-x), var(--admin-withdrawn-dash-x), var(--admin-withdrawn-line) !important;
+  background-size: 100% var(--admin-withdrawn-top-line), 100% var(--admin-withdrawn-bottom-line), 100% var(--admin-withdrawn-divider) !important;
+  background-position: 0 var(--admin-withdrawn-inset), 0 calc(100% - var(--admin-withdrawn-inset)), 0 100% !important;
   background-repeat: no-repeat !important;
 }
 .ant-table-tbody > tr.admin-withdrawn > td:first-child {
-  background-image: linear-gradient(var(--admin-withdrawn-bar), var(--admin-withdrawn-bar)), repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px), repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px) !important;
-  background-size: 3px calc(100% - 2 * var(--admin-withdrawn-inset) + 1px), calc(100% - var(--admin-withdrawn-inset) - 3px) 1px, calc(100% - var(--admin-withdrawn-inset) - 3px) 1px !important;
-  background-position: var(--admin-withdrawn-inset) var(--admin-withdrawn-inset), right 0 top var(--admin-withdrawn-inset), right 0 bottom var(--admin-withdrawn-inset) !important;
+  position: relative;
+  background-size: calc(100% - var(--admin-withdrawn-inset) - 3px) var(--admin-withdrawn-top-line), calc(100% - var(--admin-withdrawn-inset) - 3px) var(--admin-withdrawn-bottom-line), calc(100% - var(--admin-withdrawn-inset) - 3px - var(--admin-withdrawn-gap)) var(--admin-withdrawn-divider) !important;
+  background-position: right 0 top var(--admin-withdrawn-inset), right 0 bottom var(--admin-withdrawn-inset), right 0 bottom 0 !important;
+}
+/* 띠는 칸 테두리 위에 그려야 이어진 행 사이 구분선에 끊기지 않는다. */
+.ant-table-tbody > tr.admin-withdrawn > td:first-child::before {
+  content: ""; position: absolute; z-index: 1; left: var(--admin-withdrawn-inset); width: 3px;
+  top: var(--admin-withdrawn-top); bottom: calc(var(--admin-withdrawn-bottom) - 1px); background: var(--admin-withdrawn-bar);
 }
 .ant-table-tbody > tr.admin-withdrawn > td:last-child {
-  background-image: repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px), repeating-linear-gradient(90deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px), repeating-linear-gradient(180deg, var(--admin-withdrawn-dash) 0 4px, transparent 4px 8px) !important;
-  background-size: calc(100% - var(--admin-withdrawn-inset)) 1px, calc(100% - var(--admin-withdrawn-inset)) 1px, 1px calc(100% - 2 * var(--admin-withdrawn-inset)) !important;
-  background-position: 0 var(--admin-withdrawn-inset), 0 calc(100% - var(--admin-withdrawn-inset)), calc(100% - var(--admin-withdrawn-inset)) var(--admin-withdrawn-inset) !important;
+  background-image: var(--admin-withdrawn-dash-x), var(--admin-withdrawn-dash-x), var(--admin-withdrawn-line), var(--admin-withdrawn-dash-y) !important;
+  background-size: calc(100% - var(--admin-withdrawn-inset)) var(--admin-withdrawn-top-line), calc(100% - var(--admin-withdrawn-inset)) var(--admin-withdrawn-bottom-line), calc(100% - var(--admin-withdrawn-inset) - 1px - var(--admin-withdrawn-gap)) var(--admin-withdrawn-divider), 1px calc(100% - var(--admin-withdrawn-top) - var(--admin-withdrawn-bottom)) !important;
+  background-position: 0 var(--admin-withdrawn-inset), 0 calc(100% - var(--admin-withdrawn-inset)), 0 100%, calc(100% - var(--admin-withdrawn-inset)) var(--admin-withdrawn-top) !important;
 }
 .admin-record-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .admin-record-identity { min-width: 0; flex: 1; }
