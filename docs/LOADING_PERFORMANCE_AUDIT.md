@@ -20,8 +20,8 @@
 | `/properties` | 516.8 | 104 | 104 |
 | `/tenants` | 498.2 | 64 | 100 |
 | `/tenants/9` | 457.8 | 76 | 392 |
-| `/contract-documents` | 448.2 | 92 | 92 |
-| `/contract-documents/document-1` | 475.8 | 84 | 160 |
+| `/contract-ocr` | 448.2 | 92 | 92 |
+| `/contract-ocr/document-1` | 475.8 | 84 | 160 |
 | `/payments` | 496.8 | 64 | 104 |
 | `/payments/duplicates` | 444.2 | 144 | 156 |
 | `/notifications` | 492.4 | 96 | 96 |

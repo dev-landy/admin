@@ -90,13 +90,13 @@ ClientLinkButton 최종 좁은 회귀: 1 suite / 8 cases PASS(1.92초), 로그 w
 
 | 파일(상기 features 기준) | 판단 | 사례 수 | 근거 및 보존 경계 |
 | --- | --- | --- | --- |
-| contract-documents/api.test.ts | change | 15 → 8 | 단순 GET 응답 미러와 세 건물 payload의 투명 passthrough 중복 제거. 반려 enum 반복은 한 요청 경계 사례로 축소. 0-based 목록 변환, flat 등록 payload, notify true/false, draft/latest 204 및 오류 전파, storage 회수 경계 유지. 네 반려 사유의 실제 전송은 review의 단일 흐름에서 모두 검증. |
+| contract-documents/api.test.ts | change | 15 → 8 | 단순 GET 응답 미러와 세 건물 payload의 투명 passthrough 중복 제거. 반려 enum 반복은 한 요청 경계 사례로 축소. 0-based 목록 변환, flat 등록 payload, notify true/false, draft 204 및 오류 전파, storage 회수 경계 유지. 네 반려 사유의 실제 전송은 review의 단일 흐름에서 모두 검증. |
 | contract-documents/contract-document-actions.test.tsx | change | 5 → 3 | 별도 desktop 정적 사례는 mobile→desktop→mobile 전환 사례와 중복. 일반 children/AntD disabled/HTML form passthrough는 실제 계약서 등록·반려 UI에 중복되어 삭제. 모바일 가상키보드 이동·화면 전환·visualViewport 부재 동작은 유지. |
 | contract-documents/contract-document-completion-ux.test.tsx | keep | 3 → 3 | 다음 조회 중복 요청, 이전 화면 callback 무효화, 성공한 처리를 실패로 오해하지 않는 재조회 복구는 각각 독립적인 운영 위험. 작은 완료 컴포넌트에서 유지. |
 | contract-documents/contract-document-review.test.tsx | change | 64 → 54 | DOM 순서/부모/lastElementChild 단언 삭제. desktop 원본 표시는 source-panel 전환 사례로 보존. 원본 키보드 접근/확대 금지와 초안 보호·실패 이탈 보호·완료 후 경고 해제는 기존 실제 흐름에 합침. 네 반려 사유는 한 검수 화면에서 3회의 실패 복구 뒤 최종 성공하며 각 payload/default를 모두 검증. 등록/반려/권한/건물 초안/캐시/409/중복요청·응답 유실의 고유 시나리오는 유지. |
 | contract-documents/contract-document-source-panel.test.tsx | change | 6 → 4 | 화면 아래/위/숨겨진 액션바의 세 boundary를 하나의 열린 원본에서 순차 검증하여 동일 Card 렌더 감소. 실제 키보드 viewport 이동·액션바 크기 변경·공간 0·desktop 전환/측정 해제는 유지. 일반 스냅샷 대신 가려짐을 막는 사용자 기능 경계이므로 파일 유지. |
 | contract-documents/contract-storage-retries-button.test.tsx | change | 6 → 5 | 양수 attempted 표시는 중복 요청을 막는 기존 성공 흐름의 attempted=2 단언으로 통합. attempted=0이 전체 완료가 아니라는 고유 의미는 별도 유지. 범위 확인·취소·pending·부분 실패·Problem Detail·자동 재시도 금지 유지. |
-| contract-documents/hooks.test.tsx | keep | 11 → 11 | 다른 도메인 캐시 무효화·접수 캐시 즉시 반영·대기/진행 polling 중지·전역 회수의 자동 재시도 금지는 제품 상태 정책이며 TanStack 자체 동작 검사와 구분. 가벼운 hook 테스트라 유지. |
+| contract-documents/hooks.test.tsx | change | 11 → 1 | 등록 후 계약서·임차인·유저·건물·납부 캐시를 함께 무효화하는 제품 상태 정책만 남기며 TanStack 자체 동작 검사와 구분. 가벼운 hook 테스트라 유지. |
 | contract-documents/navigation.test.ts | keep | 9 → 9 | 외부 URL 거부와 페이지 감소·다른 관리자 처리·불일치 큐/오류는 UI 한 성공 흐름으로 대체할 수 없는 보안/동시성 경계. 순수 함수·mock fetch로 저렴하게 유지. |
 | tenants/billing-cycle.test.ts | keep | 2 → 2 | 월세/연세 표시와 legacy 누락 응답의 MONTHLY fallback은 현재 client/API 호환 정책. 순수 함수 2건은 싸며 서로 다른 branch를 검증. |
 | tenants/billing-timing.test.ts | keep | 2 → 2 | 선불/후불 표시와 legacy 누락 응답 PREPAID fallback을 구분. 순수 함수 2건 유지. |
@@ -113,7 +113,7 @@ ClientLinkButton 최종 좁은 회귀: 1 suite / 8 cases PASS(1.92초), 로그 w
 ### coverage 보존 지도
 
 - 등록/반려: 평탄한 등록 payload·건물 선택/수정/추가 배타성·소유 목록·등록 잠금·반려 네 사유/알림 기본값 및 양방향 override·사유 초기화·pending 중복 요청 차단을 실제 UI/API 경계에서 유지한다.
-- 실패/응답 유실: 초안·선택·건물 재조회 복구, 저장 성공 후 조회 실패와 PATCH 실패 구분, 계약서 접수 확인·queue 실패·partial storage 시도·자동 재시도 금지·409 overlap 승인 범위 유지.
+- 실패/응답 유실: 초안·선택·건물 재조회 복구, 저장 성공 후 조회 실패와 PATCH 실패 구분, 계약서 접수 확인·partial storage 시도·자동 재시도 금지·409 overlap 승인 범위 유지.
 - 초안/세션: form 입력, 미확정 날짜, 적용 전 건물 입력, query refetch, 완료 후 이탈 경고 해제, 임차인 교체/unmount 뒤 callback 무효화를 유지한다.
 - 금액/청구/권한: 1원 정밀도·만원/원 표시 전환·server 값 적용·음수 거부·null/undefined/0·YEARLY PREPAID 및 시작일 불변·청구 조건 PATCH 제외·차량번호 삭제 의미 유지.
 - 날짜: Enter/blur 8자리 지원, 잘못된 5종 날짜 양쪽 필드, 부분 입력, 윤일, 6개 기간 경계 기대값, 필수 clear, end<start, 실제 Picker ref/ARIA, disabled/null 및 store-watch race 유지. public Form.setFieldsValue로 matrix 초기값만 바꾸며 AntD/DatePicker/mock dirty를 대체하지 않았다.
@@ -167,7 +167,7 @@ coverage %를 측정하지 않았으므로 전체 line/branch coverage 수치가
 | batch/duration.test.ts | keep | 2→2 | null/NaN/음수와 ms→초→분→시간의 사용자 표시 계약. 상세 UI의 일부 예시만으로 대체되지 않는 경계를 저비용 순수 함수로 검증. |
 | fcm/api.test.ts | keep | 1→1 | 등록 토큰 ID는 URL 경로로, 제목/본문은 요청 본문으로 분리하는 실제 발송 대상 계약. |
 | fcm/custom-notification-send.test.tsx | delete | 2→0 | 가짜 Modal 기반 토큰 발송 사례는 실제 users/modal-ux의 토큰 ID+본문 요청에 흡수. 카드 문자열 대역 기반 페이지 부재 검사는 실제 FcmPage를 operations-ux에서 렌더해 보존. |
-| fcm/operations-ux.test.tsx | change | 3→4 | 실제 FCM 페이지 경계로 노출·일반 토픽 알림 부재 검증을 이동. 구독 토픽/줄 단위 토큰의 공백 정규화 요청을 추가해 기존 빈 값/반대 작업 잠금 검증을 강화. Silent Push 중복 key·삭제 접근성과 등록 토큰 제출 보존. |
+| fcm/operations-ux.test.tsx | change | 3→6 | 실제 FCM 페이지 경계에서 유저 선택 전 조회·발송 차단, 같은 화면의 등록 기기 선택, 확인 후 단일 발송·요청 중 취소 잠금·실패 재시도, URL 토큰 ID의 등록 여부 확인, 단일 토큰 범위와 전체 기기 전환·페이지 이동 시 초안 보존을 검증. |
 | notifications/api.test.ts | keep | 7→7 | outboxes 응답 이름/필터, requeue의 빈 응답, dispatch processed/sent 구분, 불완전·음수 통계에서도 재전송하지 않는 부작용 계약. |
 | notifications/notification-table.test.tsx | keep | 6→6 | 올바른 알림 상세·본문/발송일이 없는 실제 백엔드 응답 호환, 지원된 알림 타입 필터 3개와 대상 userId 전달. |
 | notifications/outbox-table.test.tsx | keep | 3→3 | FAILED/SKIPPED만 requeue, requeue와 실제 발송의 구분, errorCode 공백 제거/정확 일치 필터. |
