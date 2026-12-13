@@ -58,7 +58,7 @@ export function UserDevicePlatforms({ devicePlatform, fcmPlatforms, showLabel = 
 }
 
 /**
- * 최근 기기 중 하나라도 OS 알림을 허용했으면 on이다. 앱이 아직 보고하지 않은 사용자는 미확인으로 둔다.
+ * 최근 기기 중 하나라도 OS 알림을 허용했으면 On이다. 앱이 아직 보고하지 않은 사용자는 미확인으로 둔다.
  * 탈퇴 계정은 알림을 받을 수 없으므로 권한 대신 상태 칸과 같은 탈퇴 칩을 보여준다.
  */
 export function UserPushStatus({ pushEnabled, withdrawn = false, showLabel = false }: {
@@ -69,8 +69,8 @@ export function UserPushStatus({ pushEnabled, withdrawn = false, showLabel = fal
   if (withdrawn) return <LabeledChip label="알림" showLabel={showLabel}>
     <Tag variant="filled" color="error" className={styles.badge} style={{ marginInlineEnd: 0 }}>탈퇴</Tag>
   </LabeledChip>;
-  const chip = pushEnabled === true ? { label: "on", tone: "on" as const }
-    : pushEnabled === false ? { label: "off", tone: "neutral" as const }
+  const chip = pushEnabled === true ? { label: "On", tone: "on" as const }
+    : pushEnabled === false ? { label: "Off", tone: "neutral" as const }
     : { label: "미확인", tone: "unknown" as const };
   return <LabeledChip label="알림" showLabel={showLabel}><StatusChip {...chip} /></LabeledChip>;
 }

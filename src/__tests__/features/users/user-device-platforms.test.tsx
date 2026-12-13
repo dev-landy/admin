@@ -41,8 +41,8 @@ test.each([
 });
 
 test.each([
-  [true, "on"],
-  [false, "off"],
+  [true, "On"],
+  [false, "Off"],
   [null, "미확인"],
   [undefined, "미확인"],
 ] as const)("알림 허용 %p는 %p 칩으로 표시한다", (pushEnabled, expected) => {
@@ -59,7 +59,7 @@ test.each(["mobile", "compact", "wide"] as const)("%s 유저 조회에서 OS와 
   render(<UserTable data={[registeredUser, noDeviceUser, legacyUser]} loading={false} page={1} pageSize={20} total={3}
     filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} />, { wrapper });
 
-  for (const [entry, osLabels] of [[registeredUser, ["Both", "on"]], [noDeviceUser, ["미확인"]], [legacyUser, ["미확인"]]] as const) {
+  for (const [entry, osLabels] of [[registeredUser, ["Both", "On"]], [noDeviceUser, ["미확인"]], [legacyUser, ["미확인"]]] as const) {
     const record = viewport === "mobile"
       ? screen.getByRole("article", { name: `유저 #${entry.userId} ${entry.email}` })
       : screen.getByRole("row", { name: new RegExp(entry.email.replaceAll(".", "\\.")) });
