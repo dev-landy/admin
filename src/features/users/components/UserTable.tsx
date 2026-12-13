@@ -26,6 +26,19 @@ function UserAccountDates({ user }: { user: UserSummary }) {
   </div>;
 }
 
+/**
+ * 카드는 칸을 두 열 격자에 순서대로 채우므로 탈퇴일을 별도 칸으로 두면 기기 OS·알림 줄 아래로 밀려 가입일과 멀어진다.
+ * 탈퇴일은 가입일 칸 안에 같은 라벨 모양으로 이어 붙인다.
+ */
+function UserCardSignupDate({ user }: { user: UserSummary }) {
+  return <>
+    {formatKoreanDate(user.createdAt)}
+    {user.deletedAt != null && <div className="admin-record-subfield">
+      <div className="admin-record-subfield-label">탈퇴일</div>
+      {formatKoreanDate(user.deletedAt)}
+    </div>}
+  </>;
+}
 
 // 관리자는 운영자 한 명뿐이고 나머지는 모두 사용자라, 역할은 관리자 행에서만 칩으로 드러낸다.
 const isAdmin = (user: UserSummary) => user.role === "ADMIN";
@@ -111,10 +124,9 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
       extra={isAdmin(user) ? <UserAdminBadge /> : <UserAccountStatus user={user} />}
       fields={[
         { label: "가입 경로", value: <UserSignupProvider provider={user.provider} /> },
-        { label: "가입일", value: formatKoreanDate(user.createdAt) },
+        { label: "가입일", value: <UserCardSignupDate user={user} /> },
         { label: "기기 OS", value: <UserDevicePlatforms devicePlatform={user.devicePlatform} fcmPlatforms={user.fcmPlatforms} /> },
         { label: "알림", value: <UserPushStatus pushEnabled={user.pushEnabled} withdrawn={user.deletedAt != null} /> },
-        ...(user.deletedAt != null ? [{ label: "탈퇴일", value: formatKoreanDate(user.deletedAt) }] : []),
       ]}
       actions={renderActions(user)} />}
     dataSource={data} loading={loading} rowKey={(user) => String(user.userId)}

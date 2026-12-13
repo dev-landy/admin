@@ -227,6 +227,9 @@ html:root .ant-tag.ant-tag-orange:not(.ant-tag-disabled) { color: var(--admin-or
 .admin-record-fields > div:nth-child(even) { padding-inline-start: var(--admin-record-inset); border-inline-start: 1px solid var(--admin-border-strong); }
 .admin-record-fields dt { font-size: 12px; color: var(--admin-text-muted); margin-bottom: 4px; }
 .admin-record-fields dd { margin: 0; font-size: 14px; line-height: 1.55; color: var(--admin-text); }
+/* 한 칸 안에 이어 붙인 보조 값. 칸 사이 간격과 라벨 모양을 그대로 따라 별도 칸처럼 읽힌다. */
+.admin-record-subfield { margin-top: 12px; }
+.admin-record-subfield-label { margin-bottom: 4px; font-size: 12px; color: var(--admin-text-muted); }
 .admin-record-fields .admin-entity-cell, .admin-record-fields .admin-cell-stack { text-align: start; }
 .admin-record-details { border-top: 1px solid var(--admin-border); margin-top: 16px; padding-top: 10px; }
 .admin-record-details summary { cursor: pointer; min-height: 40px; padding: 8px 0; font-size: 13px; color: var(--admin-link); }

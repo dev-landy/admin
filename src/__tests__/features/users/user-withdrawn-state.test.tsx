@@ -40,7 +40,8 @@ test.each(["wide", "compact", "mobile"] as const)("%s 목록은 탈퇴와 가입
   const retired = record(withdrawn);
   expect(within(retired).queryByText("온보딩 완료")).not.toBeInTheDocument();
   expect(within(retired).getByText(mode === "mobile" ? "2026년 10월 5일" : "탈퇴일 2026년 10월 5일")).toBeVisible();
-  if (mode === "mobile") expect(within(retired).getByText("탈퇴일", { exact: true })).toBeVisible();
+  // 카드는 칸을 두 열에 순서대로 채우므로 탈퇴일은 가입일 칸 안에 이어 붙여 가입일 바로 아래에 둔다.
+  if (mode === "mobile") expect(within(within(retired).getByText("가입일", { exact: true }).parentElement!).getByText("탈퇴일", { exact: true })).toBeVisible();
   expect(within(retired).getAllByRole("button")).toHaveLength(1);
   expect(within(retired).getByRole("button", { name: "상세" })).toBeVisible();
   expect(within(retired).queryByRole("link")).not.toBeInTheDocument();
