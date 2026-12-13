@@ -4,7 +4,7 @@ import { Tag } from "antd";
 import type { UserDevicePlatform } from "../types";
 import styles from "./UserDevicePlatforms.module.css";
 
-type ChipTone = "android" | "ios" | "both" | "on" | "neutral";
+type ChipTone = "android" | "ios" | "both" | "on" | "neutral" | "unknown";
 
 const TONE_COLOR: Record<ChipTone, string> = {
   android: "var(--admin-link)",
@@ -12,6 +12,7 @@ const TONE_COLOR: Record<ChipTone, string> = {
   both: "var(--admin-teal-text)",
   on: "var(--admin-success-text)",
   neutral: "var(--admin-text-secondary)",
+  unknown: "var(--admin-text-muted)",
 };
 
 const PLATFORM_CHIPS: Record<UserDevicePlatform, { label: string; tone: ChipTone }> = {
@@ -21,8 +22,11 @@ const PLATFORM_CHIPS: Record<UserDevicePlatform, { label: string; tone: ChipTone
 };
 
 function StatusChip({ label, tone }: { label: string; tone: ChipTone }) {
+  // 미확인은 상태가 아니라 정보가 없다는 뜻이라 점선 테두리에 배경 없이 둔다.
+  const unknown = tone === "unknown";
   return <Tag variant="outlined" className={styles.badge}
-    style={{ marginInlineEnd: 0, color: TONE_COLOR[tone], borderColor: "currentColor", backgroundColor: "color-mix(in srgb, currentColor 10%, var(--admin-surface))" }}
+    style={{ marginInlineEnd: 0, color: TONE_COLOR[tone], borderColor: "currentColor", borderStyle: unknown ? "dashed" : "solid",
+      backgroundColor: unknown ? "transparent" : "color-mix(in srgb, currentColor 10%, var(--admin-surface))" }}
   >{label}</Tag>;
 }
 
@@ -57,7 +61,7 @@ export function UserDevicePlatforms({ devicePlatform, fcmPlatforms, withdrawn = 
 }) {
   if (withdrawn) return <WithdrawnValue label="기기 OS" showLabel={showLabel} />;
   const platform = resolveDevicePlatform(devicePlatform, fcmPlatforms);
-  const chip = platform ? PLATFORM_CHIPS[platform] : { label: "미확인", tone: "neutral" as const };
+  const chip = platform ? PLATFORM_CHIPS[platform] : { label: "미확인", tone: "unknown" as const };
   return <LabeledChip label="기기 OS" showLabel={showLabel}><StatusChip {...chip} /></LabeledChip>;
 }
 
@@ -70,6 +74,6 @@ export function UserPushStatus({ pushEnabled, withdrawn = false, showLabel = fal
   if (withdrawn) return <WithdrawnValue label="알림" showLabel={showLabel} />;
   const chip = pushEnabled === true ? { label: "on", tone: "on" as const }
     : pushEnabled === false ? { label: "off", tone: "neutral" as const }
-    : { label: "미확인", tone: "neutral" as const };
+    : { label: "미확인", tone: "unknown" as const };
   return <LabeledChip label="알림" showLabel={showLabel}><StatusChip {...chip} /></LabeledChip>;
 }
