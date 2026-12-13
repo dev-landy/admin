@@ -15,9 +15,16 @@ export type UserSummary = {
   createdAt: string;
   /** 탈퇴 여부는 가입 단계와 별개이며, 구버전 API에서는 누락될 수 있다. */
   deletedAt?: string | null;
-  /** 현재 등록된 FCM 기기의 OS 집계. 구버전 API의 필드 누락은 미확인으로 표시한다. */
+  /** 현재 등록된 FCM 기기의 OS 집계. 앱이 기기를 보고하기 전 사용자의 OS 보완에만 쓴다. */
   fcmPlatforms?: FcmToken["platform"][] | null;
+  /** 앱이 보고한 기기 OS. 최근 90일 안에 두 OS를 모두 쓰면 BOTH이고, 보고 전이면 null이다. */
+  devicePlatform?: UserDevicePlatform | null;
+  /** 최근 기기 중 하나라도 OS 알림을 허용했는지. 보고 전이면 null이다. */
+  pushEnabled?: boolean | null;
+  deviceLastSeenAt?: string | null;
 };
+
+export type UserDevicePlatform = "ANDROID" | "IOS" | "BOTH";
 
 export type UserDetail = {
   deletedAt?: string | null;

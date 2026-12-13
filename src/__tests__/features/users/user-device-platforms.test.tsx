@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
 
 import { useAdminViewport } from "@/components/useAdminViewport";
-import { UserDevicePlatforms } from "@/features/users/components/UserDevicePlatforms";
+import { UserDevicePlatforms, UserPushStatus } from "@/features/users/components/UserDevicePlatforms";
 import { UserTable } from "@/features/users/components/UserTable";
 import type { UserSummary } from "@/features/users/types";
 
@@ -22,49 +22,64 @@ function wrapper({ children }: { children: React.ReactNode }) {
 }
 
 test.each([
-  [undefined, ["미확인"]],
-  [null, ["미확인"]],
-  [[], ["미확인"]],
-  [["ANDROID", "ANDROID"], ["Android"]],
-  [["IOS"], ["iOS"]],
-  [["IOS", "ANDROID", "IOS"], ["Android", "iOS"]],
-  [["WEB", null], ["미확인"]],
-  [["IOS", "UNKNOWN", null], ["iOS", "미확인"]],
-] as const)("FCM 플랫폼 %p은 각 OS를 별도 라벨로 중복 없이 표시하고 불명확한 값은 미확인으로 보존한다", (platforms, expected) => {
-  render(<UserDevicePlatforms platforms={platforms} />);
-  for (const label of ["Android", "iOS", "미확인"] as const) {
-    const matches = screen.queryAllByText(label, { exact: true });
-    expect(matches).toHaveLength(expected.some((expectedLabel) => expectedLabel === label) ? 1 : 0);
-    for (const match of matches) expect(match).toBeVisible();
+  [undefined, undefined, "미확인"],
+  [null, null, "미확인"],
+  [null, [], "미확인"],
+  [null, ["ANDROID", "ANDROID"], "Android"],
+  [null, ["IOS", "UNKNOWN", null], "iOS"],
+  [null, ["IOS", "ANDROID", "IOS"], "Both"],
+  ["ANDROID", ["IOS"], "Android"],
+  ["IOS", [], "iOS"],
+  ["BOTH", null, "Both"],
+  ["WEB", ["WEB", null], "미확인"],
+] as const)("보고된 기기 %p와 FCM %p는 하나의 OS 칩 %p로 표시한다", (devicePlatform, fcmPlatforms, expected) => {
+  render(<UserDevicePlatforms devicePlatform={devicePlatform} fcmPlatforms={fcmPlatforms} />);
+  for (const label of ["Android", "iOS", "Both", "미확인"] as const) {
+    expect(screen.queryAllByText(label, { exact: true })).toHaveLength(label === expected ? 1 : 0);
   }
-  const labels = expected.map((label) => screen.getByText(label, { exact: true }));
-  for (let index = 1; index < labels.length; index += 1) {
-    expect(labels[index - 1].compareDocumentPosition(labels[index]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
+  expect(screen.getByText(expected, { exact: true })).toBeVisible();
+});
+
+test.each([
+  [true, "on"],
+  [false, "off"],
+  [null, "미확인"],
+  [undefined, "미확인"],
+] as const)("알림 허용 %p는 %p 칩으로 표시한다", (pushEnabled, expected) => {
+  render(<UserPushStatus pushEnabled={pushEnabled} showLabel />);
+  expect(screen.getByText("알림:")).toBeVisible();
+  expect(screen.getByText(expected, { exact: true })).toBeVisible();
 });
 
 test.each(["mobile", "compact", "wide"] as const)("%s 유저 조회에서 OS와 가입일을 펼침 없이 항상 읽고 로그인 제공자에서 OS를 추론하지 않는다", (viewport) => {
   mockViewport.mockReturnValue(viewport);
-  const registeredUser: UserSummary = { ...user, fcmPlatforms: ["IOS", "ANDROID", "ANDROID"] };
+  const registeredUser: UserSummary = { ...user, fcmPlatforms: ["IOS", "ANDROID", "ANDROID"], pushEnabled: true };
   const noDeviceUser: UserSummary = { ...user, userId: 13, email: "apple@example.com", provider: "APPLE", fcmPlatforms: [] };
   const legacyUser: UserSummary = { ...user, userId: 14, email: "legacy@example.com", provider: "GOOGLE" };
   render(<UserTable data={[registeredUser, noDeviceUser, legacyUser]} loading={false} page={1} pageSize={20} total={3}
     filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} />, { wrapper });
 
-  for (const [entry, osLabels] of [[registeredUser, ["Android", "iOS"]], [noDeviceUser, ["미확인"]], [legacyUser, ["미확인"]]] as const) {
+  for (const [entry, osLabels] of [[registeredUser, ["Both", "on"]], [noDeviceUser, ["미확인"]], [legacyUser, ["미확인"]]] as const) {
     const record = viewport === "mobile"
       ? screen.getByRole("article", { name: `유저 #${entry.userId} ${entry.email}` })
       : screen.getByRole("row", { name: new RegExp(entry.email.replaceAll(".", "\\.")) });
     for (const label of osLabels) {
       const matches = within(record).getAllByText(label, { exact: true });
-      expect(matches).toHaveLength(1);
+      // 보고 전 사용자는 OS와 알림이 모두 미확인이다.
+      expect(matches).toHaveLength(label === "미확인" ? 2 : 1);
       expect(matches[0]).toBeVisible();
     }
-    if (viewport === "compact") expect(within(record).getByText("기기 OS:")).toBeVisible();
+    if (viewport === "compact") {
+      expect(within(record).getByText("기기 OS:")).toBeVisible();
+      expect(within(record).getByText("알림:")).toBeVisible();
+    }
     if (viewport === "mobile") expect(within(record).getByText("기기 OS")).toBeVisible();
     expect(within(record).getByText(viewport === "compact" ? "가입일 2026년 10월 5일" : "2026년 10월 5일")).toBeVisible();
     expect(within(record).queryByRole("button", { name: /펼치기|Expand/ })).not.toBeInTheDocument();
     expect(within(record).queryByText("추가 정보")).not.toBeInTheDocument();
   }
-  if (viewport === "wide") expect(screen.getByRole("columnheader", { name: "기기 OS" })).toBeVisible();
+  if (viewport === "wide") {
+    expect(screen.getByRole("columnheader", { name: "기기 OS" })).toBeVisible();
+    expect(screen.getByRole("columnheader", { name: "알림" })).toBeVisible();
+  }
 });

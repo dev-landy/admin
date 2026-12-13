@@ -1,28 +1,61 @@
 "use client";
 
 import { Tag } from "antd";
+import type { UserDevicePlatform } from "../types";
 import styles from "./UserDevicePlatforms.module.css";
 
-/** OS는 FCM 등록 정보만 사용하며 가입 경로에서 추정하지 않는다. */
-export function UserDevicePlatforms({ platforms, showLabel = false }: {
-  platforms?: readonly (string | null)[] | null;
+type ChipTone = "android" | "ios" | "both" | "on" | "neutral";
+
+const TONE_COLOR: Record<ChipTone, string> = {
+  android: "var(--admin-link)",
+  ios: "var(--admin-purple-text)",
+  both: "var(--admin-teal-text)",
+  on: "var(--admin-success-text)",
+  neutral: "var(--admin-text-secondary)",
+};
+
+const PLATFORM_CHIPS: Record<UserDevicePlatform, { label: string; tone: ChipTone }> = {
+  ANDROID: { label: "Android", tone: "android" },
+  IOS: { label: "iOS", tone: "ios" },
+  BOTH: { label: "Both", tone: "both" },
+};
+
+function StatusChip({ label, tone }: { label: string; tone: ChipTone }) {
+  return <Tag variant="outlined" className={styles.badge}
+    style={{ marginInlineEnd: 0, color: TONE_COLOR[tone], borderColor: "currentColor", backgroundColor: "color-mix(in srgb, currentColor 10%, var(--admin-surface))" }}
+  >{label}</Tag>;
+}
+
+function LabeledChip({ label, showLabel, children }: { label: string; showLabel: boolean; children: React.ReactNode }) {
+  return <span className={styles.platforms}>
+    {showLabel && <span className={styles.label}>{label}:</span>}
+    <span className={styles.badges}>{children}</span>
+  </span>;
+}
+
+/** 앱이 보고한 기기 정보를 쓰고, 보고 전 사용자는 등록된 FCM 토큰의 OS로 보완한다. 가입 경로로는 추정하지 않는다. */
+export function resolveDevicePlatform(devicePlatform?: string | null, fcmPlatforms?: readonly (string | null)[] | null): UserDevicePlatform | null {
+  if (devicePlatform === "ANDROID" || devicePlatform === "IOS" || devicePlatform === "BOTH") return devicePlatform;
+  const values = Array.isArray(fcmPlatforms) ? fcmPlatforms : [];
+  const android = values.includes("ANDROID");
+  const ios = values.includes("IOS");
+  return android && ios ? "BOTH" : android ? "ANDROID" : ios ? "IOS" : null;
+}
+
+export function UserDevicePlatforms({ devicePlatform, fcmPlatforms, showLabel = false }: {
+  devicePlatform?: string | null;
+  fcmPlatforms?: readonly (string | null)[] | null;
   showLabel?: boolean;
 }) {
-  const values = Array.isArray(platforms) ? platforms : [];
-  const labels = [
-    ...(values.includes("ANDROID") ? ["Android"] : []),
-    ...(values.includes("IOS") ? ["iOS"] : []),
-    ...(values.length === 0 || values.some((value) => value !== "ANDROID" && value !== "IOS") ? ["미확인"] : []),
-  ];
+  const platform = resolveDevicePlatform(devicePlatform, fcmPlatforms);
+  const chip = platform ? PLATFORM_CHIPS[platform] : { label: "미확인", tone: "neutral" as const };
+  return <LabeledChip label="기기 OS" showLabel={showLabel}><StatusChip {...chip} /></LabeledChip>;
+}
 
-  return <span className={styles.platforms}>
-    {showLabel && <span className={styles.label}>기기 OS:</span>}
-    <span className={styles.badges}>
-      {labels.map((label) => <Tag key={label} variant="outlined"
-        color={label === "Android" ? "blue" : label === "iOS" ? "purple" : undefined}
-        className={styles.badge}
-        style={{ marginInlineEnd: 0, borderColor: "currentColor", backgroundColor: "color-mix(in srgb, currentColor 10%, var(--admin-surface))", ...(label === "미확인" ? { color: "var(--admin-text-secondary)" } : {}) }}
-      >{label}</Tag>)}
-    </span>
-  </span>;
+/** 최근 기기 중 하나라도 OS 알림을 허용했으면 on이다. 앱이 아직 보고하지 않은 사용자는 미확인으로 둔다. */
+export function UserPushStatus({ pushEnabled, showLabel = false }: { pushEnabled?: boolean | null; showLabel?: boolean }) {
+  const chip = pushEnabled === true ? { label: "on", tone: "on" as const }
+    : pushEnabled === false ? { label: "off", tone: "neutral" as const }
+    : { label: "미확인", tone: "neutral" as const };
+  return <LabeledChip label="알림" showLabel={showLabel}><StatusChip {...chip} /></LabeledChip>;
 }

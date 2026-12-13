@@ -28,7 +28,7 @@ beforeEach(() => { jest.clearAllMocks(); mockViewport.mockReturnValue("wide"); m
 test("사용자 식별정보는 한 행에서 읽고 주요 상세 동작과 별도 삭제 확인을 제공한다", async () => {
   render(<UserTable data={[user]} loading={false} page={1} pageSize={20} total={1} filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} returnPath="/users?keyword=landy&page=3" />, { wrapper });
   const row = screen.getByRole("row", { name: /landy@example.com.*12.*010-1234-5678.*카카오/ });
-  expect(screen.getAllByRole("columnheader")).toHaveLength(8);
+  expect(screen.getAllByRole("columnheader")).toHaveLength(9);
   expect(within(row).getByText(user.email)).toBeVisible();
   expect(within(row).getByText(user.phone!)).toBeVisible();
   expect(within(row).getByRole("button", { name: "상세" })).toBeVisible();
