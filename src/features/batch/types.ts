@@ -26,9 +26,7 @@ export type BatchScheduleKey =
   | "SILENT_WAKEUP"
   | "REFRESH_TOKEN_HISTORY_CLEANUP"
   | "DUE_ALIMTALK"
-  | "DUE_ALIMTALK_RETRY"
-  | "MAINTENANCE_REQUEST_EXPIRY"
-  | "MAINTENANCE_PHOTO_CLEANUP";
+  | "DUE_ALIMTALK_RETRY";
 
 export type BatchExecutionSummary = {
   executionId: number;

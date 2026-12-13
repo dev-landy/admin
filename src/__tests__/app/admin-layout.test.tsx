@@ -132,9 +132,15 @@ test("드로어에서 로그아웃을 누르면 로그아웃되고 드로어가 
   });
 });
 
-test('수리 견적 관리 메뉴로 이동한다', async () => {
-  mockViewport = 'wide';
+test("메뉴 그룹은 서비스·알림·시스템 관리 화면을 순서대로 묶는다", async () => {
+  mockViewport = "wide";
   await renderLayout();
-  fireEvent.click(screen.getByRole('menuitem', {name: /수리 견적/}));
-  expect(mockPush).toHaveBeenCalledWith('/maintenance');
+  // 그룹은 메뉴 목록을 위치로 나누므로 항목을 빼거나 더하면 경계가 함께 맞아야 한다.
+  const items = (group: string) => Array.from(
+    screen.getByText(group).closest("li")!.querySelectorAll('[role="menuitem"]'),
+    (item) => item.textContent,
+  );
+  expect(items("서비스 관리")).toEqual(["유저 관리", "건물 관리", "임차인 관리", "계약서 관리", "납부 목록", "납부 중복"]);
+  expect(items("알림 관리")).toEqual(["인앱 알림", "알림 Outbox", "FCM 테스트", "알림톡"]);
+  expect(items("시스템 관리")).toEqual(["릴리즈 정책", "배치 설정", "배치 실행 이력"]);
 });
