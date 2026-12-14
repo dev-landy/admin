@@ -96,8 +96,11 @@ export function SendNotificationModal({ open, onClose }: Props) {
   const { notification } = App.useApp();
   const { mutate: send, isPending } = useSendCustomNotification();
   const [form] = Form.useForm<FormValues>();
-  // 응답을 받지 못한 발송의 서버 설명이다. 알림이 저장됐을 수 있으므로 다시 보내기 전까지 창 안에 안내를 남긴다.
-  const [uncertainDetail, setUncertainDetail] = useState<string | null>(null);
+  // 응답을 받지 못한 발송의 서버 설명을 유저별로 남긴다. 그 유저에게 알림이 저장됐을 수 있으므로 창을 닫았다 열어도
+  // 같은 유저에게 다시 보내 성공하기 전까지 창 안에 안내한다.
+  const [uncertainByUser, setUncertainByUser] = useState<ReadonlyMap<number, string>>(() => new Map());
+  const targetUserId = parseIntegerText(Form.useWatch("userId", form), 1, Number.MAX_SAFE_INTEGER);
+  const uncertainDetail = targetUserId === undefined ? undefined : uncertainByUser.get(targetUserId);
 
   function handleOk() {
     if (isPending) return;
@@ -108,7 +111,11 @@ export function SendNotificationModal({ open, onClose }: Props) {
         onSuccess: (res: SendCustomNotificationResponse) => {
           const { level, ...args } = toFeedback(res);
           notification[level](args);
-          setUncertainDetail(null);
+          setUncertainByUser((previous) => {
+            const next = new Map(previous);
+            next.delete(userId);
+            return next;
+          });
           form.resetFields();
           onClose();
         },
@@ -116,7 +123,7 @@ export function SendNotificationModal({ open, onClose }: Props) {
           const p = parseProblemDetail(err);
           // 4xx는 저장 전에 거절된 요청이다. 서버 오류나 응답 유실이면 알림과 outbox가 이미 저장됐을 수 있다.
           if (isOutcomeUnknown(err)) {
-            setUncertainDetail(p?.detail ?? "응답을 받지 못했습니다.");
+            setUncertainByUser((previous) => new Map(previous).set(userId, p?.detail ?? "응답을 받지 못했습니다."));
             return;
           }
           notification.error({ title: "발송 실패", description: p?.detail ?? "요청을 처리하지 못했습니다." });
@@ -127,7 +134,6 @@ export function SendNotificationModal({ open, onClose }: Props) {
 
   function handleCancel() {
     if (isPending) return;
-    setUncertainDetail(null);
     form.resetFields();
     onClose();
   }
@@ -139,7 +145,7 @@ export function SendNotificationModal({ open, onClose }: Props) {
       open={open}
       onOk={handleOk}
       onCancel={handleCancel}
-      okText={uncertainDetail === null ? "발송" : "다시 발송"}
+      okText={uncertainDetail === undefined ? "발송" : "다시 발송"}
       cancelText="취소"
       confirmLoading={isPending}
       okButtonProps={{ disabled: isPending }}
@@ -149,7 +155,7 @@ export function SendNotificationModal({ open, onClose }: Props) {
       keyboard={!isPending}
     >
       <Typography.Paragraph type="secondary">입력한 유저에게 인앱 알림을 저장하고 활성 기기로 푸시를 발송합니다.</Typography.Paragraph>
-      {uncertainDetail !== null && <Alert type="warning" showIcon title="발송 결과를 확인하지 못했습니다."
+      {uncertainDetail !== undefined && <Alert type="warning" showIcon title="발송 결과를 확인하지 못했습니다."
         description={<><div>{uncertainDetail}</div><div>{MAYBE_SAVED_GUIDANCE}</div></>} />}
       <Form name="send-custom-notification" form={form} layout="vertical" disabled={isPending} style={{ marginTop: 16 }}>
         {/* 입력한 원문을 그대로 검증한다. 숫자 입력 컴포넌트는 12,6을 126으로, 12.6을 13으로 바꿔 다른 유저에게 발송되게 한다. */}

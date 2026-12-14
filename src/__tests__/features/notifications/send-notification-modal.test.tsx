@@ -222,3 +222,29 @@ test.each([
   }
   expect(onClose).not.toHaveBeenCalled();
 });
+
+test("응답을 잃은 발송 안내는 그 유저 ID에만 보이고 다른 유저로 바꾸거나 창을 닫았다 열어도 유지한다", async () => {
+  mockSend.mockImplementation((_request: SendCustomNotificationRequest, options: SendOptions) => options.onError(new Error("network")));
+  renderModal();
+  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "점검 안내" } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "오후 2시 점검" } });
+  fireEvent.click(screen.getByRole("button", { name: "발송" }));
+  const dialog = screen.getByRole("dialog");
+  expect(await within(dialog).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+
+  // 다른 유저에게는 저장됐을 수 있는 알림이 없으므로 일반 발송으로 보인다.
+  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "13" } });
+  await waitFor(() => expect(within(dialog).queryByText("발송 결과를 확인하지 못했습니다.")).not.toBeInTheDocument());
+  expect(within(dialog).getByRole("button", { name: "발송" })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "0012" } });
+  expect(await within(dialog).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "다시 발송" })).toBeInTheDocument();
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText("유저 ID")).toHaveValue("");
+  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
+  expect(await within(dialog).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  expect(within(dialog).getByText(MAYBE_SAVED)).toBeInTheDocument();
+});
