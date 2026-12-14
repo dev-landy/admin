@@ -70,14 +70,32 @@ test("발송된 건이 있으면 전송·실패·건너뜀 건수를 그대로 �
   await waitFor(() => expect(onClose).toHaveBeenCalled());
 });
 
-test("모두 0건이고 선점된 건도 없으면 발송 대상이 없었다고 알린다", async () => {
-  await send(RESULT);
+test.each([
+  ["보류 건수를 보내지 않는 이전 서버", RESULT],
+  ["보류 0건", { ...RESULT, deferred: 0 }],
+])("%s에서 모두 0건이고 선점된 건도 없으면 발송 대상이 없었다고 알린다", async (_, result) => {
+  await send(result);
 
   expect(await screen.findByText("발송 대상이 없습니다")).toBeInTheDocument();
   expect(
     screen.getByText("활성 FCM 토큰이 없어 발송할 대상이 없습니다. 전송된 푸시가 없습니다."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/다른 발송 경로/)).not.toBeInTheDocument();
+  expect(screen.queryByText("푸시 발송을 보류했습니다")).not.toBeInTheDocument();
+});
+
+test("복구 모드로 푸시를 보류했으면 대상 없음 대신 보류 건수와 재발송 중복을 알린다", async () => {
+  await send({ ...RESULT, deferred: 2 });
+
+  expect(await screen.findByText("푸시 발송을 보류했습니다")).toBeInTheDocument();
+  expect(screen.getByText("알림 ID 101")).toBeInTheDocument();
+  expect(
+    screen.getByText("복구 모드라 푸시 2건을 보내지 않고 대기열에 남겼습니다. 복구 모드를 해제한 뒤 첫 발송 때 보냅니다."),
+  ).toBeInTheDocument();
+  expect(screen.getByText("같은 알림을 다시 발송하면 인앱 알림과 푸시가 중복됩니다.")).toBeInTheDocument();
+  // 전송·실패·건너뜀이 모두 0이지만 대상이 없었던 것이 아니다.
+  expect(screen.queryByText("발송 대상이 없습니다")).not.toBeInTheDocument();
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
 });
 
 test("다른 발송 경로가 먼저 가져간 건이 있으면 재발송하지 말라고 알린다", async () => {

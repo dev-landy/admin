@@ -109,6 +109,9 @@ export type SendCustomNotificationResponse = {
   // 알림이 커밋된 뒤 이 요청이 outbox를 선점하기 전에 다른 발송 경로가 먼저 가져간 건수.
   // 누락이 아니라 이미 발송 중이라는 뜻이라, 발송 결과를 읽을 때 0건과 구분해야 한다.
   alreadyClaimed: number;
+  // 서버가 복구 모드라 푸시를 보내지 않고 발송 대기열에 남긴 건수. 복구 모드 해제 뒤 첫 발송이 보낸다.
+  // 이 필드를 보내지 않는 이전 서버의 응답은 0건으로 읽는다.
+  deferred?: number;
 };
 
 export type DispatchNotificationsResponse = {

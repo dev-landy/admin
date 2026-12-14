@@ -16,7 +16,7 @@ type SendFeedback = {
   level: "success" | "warning";
   title: string;
   description: React.ReactNode;
-  // 다른 경로가 선점한 경우는 읽기 전에 사라지면 안 된다. 0이면 자동으로 닫히지 않는다.
+  // 다른 경로가 선점했거나 복구 모드로 보류한 경우는 읽기 전에 사라지면 안 된다. 0이면 자동으로 닫히지 않는다.
   duration?: number;
 };
 
@@ -40,6 +40,24 @@ function toFeedback(result: SendCustomNotificationResponse): SendFeedback {
           </div>
           <div>같은 알림을 다시 발송하면 인앱 알림과 푸시가 중복됩니다.</div>
           <div>이번 요청이 처리한 건: {formatCounts(result)}</div>
+        </>
+      ),
+      duration: 0,
+    };
+  }
+
+  // 복구 모드의 서버는 알림과 발송 대기열만 저장하고 푸시를 보내지 않아 전송·실패·건너뜀이 모두 0이다.
+  // 대상 없음으로 읽고 재발송하면 복구 모드 해제 뒤 인앱 알림과 푸시가 중복되므로 보류한 건수를 따로 알린다.
+  const deferred = result.deferred ?? 0;
+  if (deferred > 0) {
+    return {
+      level: "warning",
+      title: "푸시 발송을 보류했습니다",
+      description: (
+        <>
+          <div>알림 ID {result.notificationId}</div>
+          <div>복구 모드라 푸시 {deferred}건을 보내지 않고 대기열에 남겼습니다. 복구 모드를 해제한 뒤 첫 발송 때 보냅니다.</div>
+          <div>같은 알림을 다시 발송하면 인앱 알림과 푸시가 중복됩니다.</div>
         </>
       ),
       duration: 0,
