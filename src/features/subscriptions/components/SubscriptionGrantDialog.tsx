@@ -18,7 +18,7 @@ export function SubscriptionGrantDialog({ userId, email, open, disabled, submit,
   const permanent = Form.useWatch("permanent", form);
   const [operation, setOperation] = useState<GrantOperation | null>(null);
   const operationRef = useRef<GrantOperation | null>(null);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ title: string; lines: string[] }>();
   const [pending, setPending] = useState(false);
   const lock = useRef(false);
   const active = useRef(!disabled);
@@ -61,12 +61,15 @@ export function SubscriptionGrantDialog({ userId, email, open, disabled, submit,
       const problem = parseProblemDetail(failure);
       // 입력 거절(400)과 종료 시각 거절(422)은 지급을 만들지 않으므로 내용을 고쳐 새 키로 다시 보내게 한다.
       // 종료 시각이 요청 도중 지나간 경우도 422다. 결과를 알 수 없는 네트워크·서버 오류는 최초 키와 내용을 유지한다.
-      if (isAxiosError(failure) && (failure.response?.status === 400
-        || (failure.response?.status === 422 && problem?.type.endsWith("subscription-grant-invalid")))) {
+      const rejected = isAxiosError(failure) && (failure.response?.status === 400
+        || (failure.response?.status === 422 && problem?.type.endsWith("subscription-grant-invalid")));
+      if (rejected) {
         operationRef.current = null;
         setOperation(null);
       }
-      setError(problem?.detail ?? "지급 결과를 확인하지 못했습니다. 같은 요청으로 다시 확인해 주세요.");
+      setError(rejected
+        ? { title: "Pro 혜택을 지급하지 못했습니다.", lines: [problem?.detail ?? "입력한 내용을 확인해 주세요."] }
+        : { title: "지급 결과를 확인하지 못했습니다.", lines: [problem?.detail ?? "응답을 받지 못했습니다.", "같은 요청으로 다시 확인해 주세요."] });
     } finally {
       lock.current = false;
       if (mounted.current) setPending(false);
@@ -78,7 +81,8 @@ export function SubscriptionGrantDialog({ userId, email, open, disabled, submit,
     confirmLoading={pending} okButtonProps={{ disabled, "aria-label": operation ? "같은 요청 다시 확인" : "Pro 지급" }}
     cancelButtonProps={{ disabled: pending }} closable={!pending} keyboard={!pending} mask={{ closable: false }}>
     <p>사용자 #{userId} · {email}</p>
-    {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 16 }} />}
+    {error && <Alert type="error" showIcon title={error.title}
+      description={error.lines.map((line) => <div key={line}>{line}</div>)} style={{ marginBottom: 16 }} />}
     {operation && <Alert type="info" showIcon title="최초 지급 요청의 내용으로 재확인합니다." style={{ marginBottom: 16 }} />}
     <Form name={`subscription-grant-${userId}`} form={form} layout="vertical" initialValues={{ permanent: false }} disabled={disabled || pending || Boolean(operation)}>
       <Form.Item name="permanent" label="이용 기간">

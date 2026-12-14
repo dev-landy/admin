@@ -38,7 +38,6 @@ export function AlimtalkTestSendModal({ open, onClose }: Props) {
   const { mutate: sendTest, isPending } = useSendTestAlimtalk();
 
   const sending = isPending || validating;
-  const queryProblem = parseProblemDetail(error);
 
   function handleClose() {
     if (sending || sendInProgress.current) return;
@@ -120,7 +119,7 @@ export function AlimtalkTestSendModal({ open, onClose }: Props) {
         />
         {isFetching && <Spin />}
         {error && (
-          <QueryErrorAlert error={error} title={queryProblem?.title ?? "승인 템플릿을 불러오지 못했습니다."} onRetry={refetch} isRetrying={isFetching} hasData={data !== undefined} />
+          <QueryErrorAlert error={error} title="승인 템플릿을 불러오지 못했습니다." onRetry={refetch} isRetrying={isFetching} hasData={data !== undefined} />
         )}
         {!isFetching && !error && !approved && <Alert type="warning" showIcon title="저장된 승인 정보가 필요합니다" />}
         {template?.content != null && <ApprovedAlimtalkDetails template={template} />}

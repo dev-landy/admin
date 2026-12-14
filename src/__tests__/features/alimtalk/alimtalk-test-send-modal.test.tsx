@@ -1,6 +1,7 @@
 import "@/test-utils/antd";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
+import { AxiosError, AxiosHeaders } from "axios";
 
 import { AlimtalkTestSendModal } from "@/features/alimtalk/components/AlimtalkTestSendModal";
 import { approvedAlimtalkTemplate } from "@/test-utils/alimtalk";
@@ -126,6 +127,17 @@ test("저장 승인 정보 조회 실패는 표시하고 재조회할 수 있다
   expect(screen.getByRole("button", { name: "발송" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "다시 조회" }));
   expect(mockRefetch).toHaveBeenCalledTimes(1);
+});
+
+test("저장 승인 정보 조회의 서버 오류는 HTTP 상태 문구 대신 한국어 제목 아래 서버 문구를 보여 준다", () => {
+  mockError = new AxiosError("server error", undefined, undefined, undefined, {
+    data: { type: "/problems/internal-error", title: "Internal Server Error", status: 500, detail: "서버 내부에 오류가 발생했습니다" },
+    status: 500, statusText: "Internal Server Error", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  });
+  renderSendModal();
+  expect(screen.getByText("승인 템플릿을 불러오지 못했습니다.")).toBeInTheDocument();
+  expect(screen.getByText("서버 내부에 오류가 발생했습니다")).toBeInTheDocument();
+  expect(screen.queryByText("Internal Server Error")).not.toBeInTheDocument();
 });
 
 test("같은 클릭 구간의 중복 제출은 유료 요청 하나만 만든다", async () => {

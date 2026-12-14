@@ -95,7 +95,9 @@ test("지급 응답이 유실돼도 닫기 후 재시도는 최초 payload와 �
   await act(async () => { fireEvent.change(screen.getByLabelText("지급 사유"), { target: { value: " 베타 지원 " } }); });
   const button = screen.getByRole("button", { name: "Pro 지급" });
   await act(async () => { fireEvent.click(button); fireEvent.click(button); });
-  await screen.findByText("지급 결과를 확인하지 못했습니다. 같은 요청으로 다시 확인해 주세요.");
+  await screen.findByText("지급 결과를 확인하지 못했습니다.");
+  expect(screen.getByText("응답을 받지 못했습니다.")).toBeInTheDocument();
+  expect(screen.getByText("같은 요청으로 다시 확인해 주세요.")).toBeInTheDocument();
   expect(submit).toHaveBeenCalledTimes(1);
   const first = submit.mock.calls[0][0];
   expect(first.requestKey).toBeTruthy();
@@ -124,14 +126,20 @@ test("기간제 지급은 미래 종료를 요구하고 한국 시간의 절대 
 });
 
 test("서버의 명확한 입력 거절은 내용을 수정할 수 있게 하며 새 요청으로 보낸다", async () => {
-  const submit = jest.fn().mockRejectedValueOnce({ isAxiosError: true, response: { status: 400, data: {
-    type: "invalid-grant", title: "입력 오류", status: 400, detail: "지급 내용을 확인해 주세요.",
-  } } }).mockResolvedValue(grant);
+  const rejection = new AxiosError("bad request", undefined, undefined, undefined, {
+    data: { type: "/problems/request-body-invalid", title: "Bad Request", status: 400, detail: "요청 본문이 올바르지 않습니다." },
+    status: 400, statusText: "Bad Request", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  });
+  const submit = jest.fn().mockRejectedValueOnce(rejection).mockResolvedValue(grant);
   render(<App><SubscriptionGrantDialog userId={7} email="test@example.com" open disabled={false} submit={submit} onClose={jest.fn()} /></App>);
   await act(async () => { fireEvent.click(screen.getByLabelText("영구")); });
   await act(async () => { fireEvent.change(screen.getByLabelText("지급 사유"), { target: { value: "첫 요청" } }); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Pro 지급" })); });
   await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  // 서버 문구는 제목이 아니라 설명에 둔다. HTTP 상태 문구는 보여 주지 않는다.
+  expect(await screen.findByText("Pro 혜택을 지급하지 못했습니다.")).toBeInTheDocument();
+  expect(screen.getByText("요청 본문이 올바르지 않습니다.")).toBeInTheDocument();
+  expect(screen.queryByText("Bad Request")).not.toBeInTheDocument();
   expect(screen.getByLabelText("지급 사유")).not.toBeDisabled();
   await act(async () => { fireEvent.change(screen.getByLabelText("지급 사유"), { target: { value: "수정한 요청" } }); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Pro 지급" })); });
@@ -147,16 +155,19 @@ test("요청 도중 종료 시각이 지나 422로 거절되면 시각을 고쳐
   });
   const submit = jest.fn().mockRejectedValueOnce(rejection).mockResolvedValue(grant);
   render(<App><SubscriptionGrantDialog userId={7} email="test@example.com" open disabled={false} submit={submit} onClose={jest.fn()} /></App>);
-  await act(async () => { fireEvent.click(screen.getByLabelText("영구")); });
-  await act(async () => { fireEvent.change(screen.getByLabelText("지급 사유"), { target: { value: "첫 요청" } }); });
+  await act(async () => { fireEvent.change(screen.getByLabelText("종료 시각 (한국 시간)"), { target: { value: "2099-01-01T09:00" } }); });
+  await act(async () => { fireEvent.change(screen.getByLabelText("지급 사유"), { target: { value: "기간 지원" } }); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Pro 지급" })); });
   await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-  expect(screen.getByLabelText("지급 사유")).not.toBeDisabled();
+  expect(submit.mock.calls[0][0].request.expiresAt).toBe("2099-01-01T00:00:00.000Z");
+  expect(await screen.findByText("Pro 혜택을 지급하지 못했습니다.")).toBeInTheDocument();
+  expect(screen.getByText("구독 혜택 부여 값이 올바르지 않습니다.")).toBeInTheDocument();
+  expect(screen.getByLabelText("종료 시각 (한국 시간)")).not.toBeDisabled();
   expect(screen.getByRole("button", { name: "Pro 지급" })).toBeInTheDocument();
-  await act(async () => { fireEvent.change(screen.getByLabelText("지급 사유"), { target: { value: "고친 요청" } }); });
+  await act(async () => { fireEvent.change(screen.getByLabelText("종료 시각 (한국 시간)"), { target: { value: "2099-01-02T09:00" } }); });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Pro 지급" })); });
   await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
-  expect(submit.mock.calls[1][0].request.reason).toBe("고친 요청");
+  expect(submit.mock.calls[1][0].request).toEqual({ permanent: false, expiresAt: "2099-01-02T00:00:00.000Z", reason: "기간 지원" });
   expect(submit.mock.calls[1][0].requestKey).not.toBe(submit.mock.calls[0][0].requestKey);
 });
 

@@ -43,15 +43,17 @@ export function AlimtalkResolutionModal({
         },
         onError: (error) => {
           const problem = parseProblemDetail(error);
+          const notPending = problem?.type.endsWith("alimtalk-not-pending") ?? false;
+          // 서버 문구는 종결할 수 있는 조건을 알려 준다. 이 발송이 왜 조건에 맞지 않는지는 다음 줄에 덧붙인다.
           notification.error({
             title: "알림톡 종결 실패",
-            description: problem?.type.endsWith("alimtalk-not-pending")
-              ? isUnknown
+            description: notPending
+              ? <><div>{problem?.detail}</div><div>{isUnknown
                 ? "사용량 예약이 남지 않았거나 이미 정산된 발송입니다. 갱신된 이력을 확인하세요."
-                : "상태가 변경되었거나 이미 종결된 요청입니다. 갱신된 이력을 확인하세요."
+                : "상태가 변경되었거나 이미 종결된 요청입니다. 갱신된 이력을 확인하세요."}</div></>
               : problem?.detail,
           });
-          if (problem?.type.endsWith("alimtalk-not-pending")) onClose();
+          if (notPending) onClose();
         },
       },
     );
