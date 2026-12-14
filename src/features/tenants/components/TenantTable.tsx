@@ -28,8 +28,6 @@ type Props = {
   pageSize: number;
   total: number;
   onPageChange: (p: number, s: number) => void;
-  filters: { userId?: number; notifyEnabled?: boolean; startDate?: string; endDate?: string };
-  onFilterChange: (key: string, value: boolean | number | string | undefined) => void;
 };
 
 export function TenantTable({ sortControl, returnPath = "/tenants", data, loading, page, pageSize, total, onPageChange }: Props) {

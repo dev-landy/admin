@@ -23,7 +23,7 @@ jest.mock("@/features/properties/components/PropertyTenantsModal", () => ({ Prop
 beforeEach(() => { mockViewport = "wide"; mockUserProperties = [property]; mockDelete.mockReset().mockResolvedValue(undefined); });
 
 function renderAll(data: PropertySummary[] = [property]) {
-  return render(<ConfigProvider theme={{ token: { motion: false } }}><App><PropertyTable data={data} loading={false} page={1} pageSize={20} total={data.length} filters={{}} onPageChange={jest.fn()} onFilterChange={jest.fn()} /></App></ConfigProvider>);
+  return render(<ConfigProvider theme={{ token: { motion: false } }}><App><PropertyTable data={data} loading={false} page={1} pageSize={20} total={data.length} onPageChange={jest.fn()} /></App></ConfigProvider>);
 }
 
 test("건물 이름·주소·임대인을 함께 식별하고 삭제는 더보기의 대상 확인을 거친다", async () => {
@@ -113,7 +113,7 @@ test("모바일 건물 카드는 주소·임대인과 정밀 시각을 읽고 �
   mockViewport = "mobile";
   const openTenants = jest.fn();
   const record = { ...property, address: "서울 강남구 역삼동 123 긴 건물 주소", createdAt: "2026-10-05T08:01:02.123456", updatedAt: "2026-10-05T09:02:03.654321" };
-  render(<App><PropertyTable data={[record]} loading={false} page={1} pageSize={20} total={1} filters={{}} onPageChange={jest.fn()} onFilterChange={jest.fn()} onTenantPropertyChange={openTenants} /></App>);
+  render(<App><PropertyTable data={[record]} loading={false} page={1} pageSize={20} total={1} onPageChange={jest.fn()} onTenantPropertyChange={openTenants} /></App>);
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   const card = screen.getByRole("article", { name: "건물 #3 건물" });
   expect(within(card).getByText(record.address)).toBeVisible();

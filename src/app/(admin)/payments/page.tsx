@@ -108,9 +108,8 @@ function PaymentsPageContent() {
         <QueryErrorAlert error={error} title="납부 목록을 불러오지 못했습니다." onRetry={refetch} isRetrying={isFetching} hasData={data !== undefined} />
         {(!error || data) && <PaymentTable sortControl={sort.control}
           data={data?.payments ?? []} loading={isLoading} page={page} pageSize={size}
-          total={data?.totalElements ?? 0} filters={{ source, userId, tenantId }}
+          total={data?.totalElements ?? 0}
           onPageChange={(nextPage, nextSize) => navigate({ page: String(nextSize !== size ? 1 : nextPage), size: String(nextSize) })}
-          onFilterChange={(key, value) => navigate({ page: "1", [key]: value === undefined ? undefined : String(value) })}
           returnPath={currentPath}
         />}
       </section>

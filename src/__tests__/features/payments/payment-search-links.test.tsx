@@ -31,7 +31,7 @@ test("모바일 납부 카드는 청구월·원 단위 금액·실제 납부일�
   mockViewport = "mobile";
   const returnPath = "/payments?paidFrom=2026-10-04&propertyId=8&page=3";
   const payment = { paymentId: 90, userId: 12, tenantId: 7, propertyId: 8, propertyName: "신관", tenantName: "홍길동", roomNumber: "A101", userEmail: "landlord@example.com", billingMonth: "2026-09-01", paidAt: "2026-10-05", amount: 512345, paymentSource: "MANUAL" as const, updatedAt: "2026-10-05T12:30:04.123456+09:00" };
-  render(<App><PaymentTable data={[payment]} loading={false} page={3} pageSize={20} total={60} filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} returnPath={returnPath} /></App>);
+  render(<App><PaymentTable data={[payment]} loading={false} page={3} pageSize={20} total={60} onPageChange={jest.fn()} returnPath={returnPath} /></App>);
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   const card = screen.getByRole("article", { name: "납부 #90 홍길동" });
   expect(within(card).getByText("2026년 9월")).toBeVisible();
@@ -50,7 +50,7 @@ test("모바일 납부 카드는 청구월·원 단위 금액·실제 납부일�
 test("중간 폭 납부 표는 핵심 세 열에서 비교하고 펼쳐 임대인과 정밀 이력을 읽는다", () => {
   mockViewport = "compact";
   const payment = { paymentId: 90, userId: 12, tenantId: 7, tenantName: "홍길동", userEmail: "landlord@example.com", billingMonth: "2026-10-01", paidAt: "2026-10-05", amount: 500000, paymentSource: "MANUAL" as const, updatedAt: "2026-10-05T10:11:12.123456" };
-  render(<PaymentTable data={[payment]} loading={false} page={1} pageSize={20} total={1} filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} />);
+  render(<PaymentTable data={[payment]} loading={false} page={1} pageSize={20} total={1} onPageChange={jest.fn()} />);
   expect(screen.getByRole("columnheader", { name: "납부 대상" })).toBeInTheDocument();
   expect(screen.getByRole("columnheader", { name: "청구월" })).toBeInTheDocument();
   expect(screen.getByRole("columnheader", { name: "금액·실제 납부일" })).toBeInTheDocument();
@@ -81,7 +81,7 @@ test("모바일 중복 카드의 모든 개별 납부와 같은 임차인의 다
 test("납부 목록의 관계 이름은 상세 이동에 사용하고 삭제된 관계는 ID와 납부 이력을 그대로 표시한다", () => {
   const payment = { paymentId: 90, userId: 12, tenantId: 7, billingMonth: "2026-10-01", paidAt: "2026-10-05", amount: 500000, paymentSource: "MANUAL" as const, updatedAt: "2026-10-05" };
   const returnPath = "/payments?paidFrom=2026-10-04&propertyId=8&page=3";
-  render(<PaymentTable data={[{ ...payment, propertyId: 8, propertyName: "신관", tenantName: "홍길동", roomNumber: "A101", userEmail: "landlord@example.com" }, { ...payment, paymentId: 91, userId: 13, tenantId: 9 }]} loading={false} page={3} pageSize={20} total={60} filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} returnPath={returnPath} />);
+  render(<PaymentTable data={[{ ...payment, propertyId: 8, propertyName: "신관", tenantName: "홍길동", roomNumber: "A101", userEmail: "landlord@example.com" }, { ...payment, paymentId: 91, userId: 13, tenantId: 9 }]} loading={false} page={3} pageSize={20} total={60} onPageChange={jest.fn()} returnPath={returnPath} />);
   const tenant = new URL(screen.getByRole("link", { name: "홍길동" }).getAttribute("href")!, "https://landy.internal");
   expect(tenant.pathname).toBe("/tenants/7"); expect(tenant.searchParams.get("returnTo")).toBe(returnPath);
   expect(screen.getByRole("link", { name: "임차인 #9" })).toHaveAttribute("href", expect.stringContaining("/tenants/9?"));

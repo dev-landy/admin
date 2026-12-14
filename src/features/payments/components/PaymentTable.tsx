@@ -14,7 +14,7 @@ import { ClientLinkButton } from "@/components/ClientLinkButton";
 import { formatDateTime, formatKoreanDate, formatTechnicalDateTime, formatYearMonth } from "@/lib/format/date";
 import { listDetailPath, relatedListPath } from "@/lib/navigation/listReturn";
 import { PAYMENT_SOURCE_PRESENTATION } from "../paymentSource";
-import type { Payment, PaymentSource } from "../types";
+import type { Payment } from "../types";
 
 type Props = {
   sortControl?: ListSortControl;
@@ -25,8 +25,6 @@ type Props = {
   pageSize: number;
   total: number;
   onPageChange: (page: number, size: number) => void;
-  filters: { source?: PaymentSource; userId?: number; tenantId?: number };
-  onFilterChange: (key: string, value: string | number | undefined) => void;
 };
 
 export function PaymentTable({ sortControl, data, loading, page, pageSize, total, onPageChange, returnPath = "/payments" }: Props) {

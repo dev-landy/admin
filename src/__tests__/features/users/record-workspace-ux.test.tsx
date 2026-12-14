@@ -26,7 +26,7 @@ function wrapper({ children }: { children: React.ReactNode }) {
 beforeEach(() => { jest.clearAllMocks(); mockViewport.mockReturnValue("wide"); mockDeleteUser.mockResolvedValue(undefined); mockDeleteTenant.mockResolvedValue(undefined); });
 
 test("사용자 식별정보는 한 행에서 읽고 주요 상세 동작과 별도 삭제 확인을 제공한다", async () => {
-  render(<UserTable data={[user]} loading={false} page={1} pageSize={20} total={1} filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} returnPath="/users?keyword=landy&page=3" />, { wrapper });
+  render(<UserTable data={[user]} loading={false} page={1} pageSize={20} total={1} onPageChange={jest.fn()} returnPath="/users?keyword=landy&page=3" />, { wrapper });
   const row = screen.getByRole("row", { name: /landy@example.com.*12.*010-1234-5678.*카카오/ });
   expect(screen.getAllByRole("columnheader")).toHaveLength(8);
   expect(screen.queryByRole("columnheader", { name: "역할" })).not.toBeInTheDocument();
@@ -47,7 +47,7 @@ test("사용자 식별정보는 한 행에서 읽고 주요 상세 동작과 별
 });
 
 test("임차인·공간·계약·청구를 묶어 읽고 실제 금액과 관계 조회 및 삭제 대상을 보존한다", async () => {
-  render(<TenantTable data={[tenant]} loading={false} page={1} pageSize={20} total={1} filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} returnPath="/tenants?keyword=A101&page=2" />, { wrapper });
+  render(<TenantTable data={[tenant]} loading={false} page={1} pageSize={20} total={1} onPageChange={jest.fn()} returnPath="/tenants?keyword=A101&page=2" />, { wrapper });
   const row = screen.getByRole("row", { name: /홍길동.*신관.*A101/ });
   expect(screen.getAllByRole("columnheader")).toHaveLength(9);
   expect(within(row).getByText(tenant.phone!)).toBeVisible();
@@ -72,7 +72,7 @@ test("임차인·공간·계약·청구를 묶어 읽고 실제 금액과 관계
 test("임차인 삭제 요청이 끝나기 전에는 확인창 취소·Escape와 중복 요청을 막는다", async () => {
   let finish!: () => void;
   mockDeleteTenant.mockReturnValueOnce(new Promise<void>((resolve) => { finish = resolve; }));
-  const props = { data: [tenant], loading: false, page: 1, pageSize: 20, total: 1, filters: {}, onFilterChange: jest.fn(), onPageChange: jest.fn() };
+  const props = { data: [tenant], loading: false, page: 1, pageSize: 20, total: 1, onPageChange: jest.fn() };
   const view = render(<TenantTable {...props} />, { wrapper });
   fireEvent.click(screen.getByRole("button", { name: "임차인 #30 더보기" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "임차인 삭제" }));
@@ -94,7 +94,7 @@ test("임차인 삭제 요청이 끝나기 전에는 확인창 취소·Escape와
 
 test("모바일은 표 없이 임차인 핵심 정보 카드와 추가 정보·관계 작업을 제공한다", async () => {
   mockViewport.mockReturnValue("mobile");
-  render(<TenantTable data={[tenant]} loading={false} page={2} pageSize={20} total={25} filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} returnPath="/tenants?keyword=A101&page=2" />, { wrapper });
+  render(<TenantTable data={[tenant]} loading={false} page={2} pageSize={20} total={25} onPageChange={jest.fn()} returnPath="/tenants?keyword=A101&page=2" />, { wrapper });
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   const card = screen.getByRole("article", { name: "임차인 #30 홍길동" });
   expect(within(card).getByText(tenant.phone!)).toBeVisible();
@@ -113,7 +113,7 @@ test("모바일은 표 없이 임차인 핵심 정보 카드와 추가 정보·�
 
 test("중간 화면에서는 핵심 열과 읽기 전용 펼침을 사용하고 넓은 화면에서는 금액별로 비교한다", async () => {
   mockViewport.mockReturnValue("compact");
-  const props = { data: [tenant], loading: false, page: 1, pageSize: 20, total: 1, filters: {}, onFilterChange: jest.fn(), onPageChange: jest.fn() };
+  const props = { data: [tenant], loading: false, page: 1, pageSize: 20, total: 1, onPageChange: jest.fn() };
   const view = render(<TenantTable {...props} />, { wrapper });
   expect(screen.getAllByRole("columnheader")).toHaveLength(3);
   const row = screen.getByRole("row", { name: /홍길동.*신관/ });
@@ -137,7 +137,7 @@ test("중간 화면에서는 핵심 열과 읽기 전용 펼침을 사용하고 
 
 test("모바일 사용자 카드에서 가입일을 펼치지 않고 확인하고 연락처·권한과 상세 복귀 경로를 유지한다", () => {
   mockViewport.mockReturnValue("mobile");
-  render(<UserTable data={[user]} loading={false} page={1} pageSize={20} total={1} filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} returnPath="/users?provider=KAKAO&page=4" />, { wrapper });
+  render(<UserTable data={[user]} loading={false} page={1} pageSize={20} total={1} onPageChange={jest.fn()} returnPath="/users?provider=KAKAO&page=4" />, { wrapper });
   const card = screen.getByRole("article", { name: "유저 #12 landy@example.com" });
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   expect(within(card).getByText(user.phone!)).toBeVisible();
@@ -156,7 +156,7 @@ test("모바일 사용자 카드에서 가입일을 펼치지 않고 확인하�
 test("중간·넓은 화면 모두 상태 칩과 가입·탈퇴일을 별도 열로 읽는다", () => {
   mockViewport.mockReturnValue("compact");
   const member: UserSummary = { ...user, userId: 13, email: "member@example.com", role: "USER" };
-  const props = { data: [user, member], loading: false, page: 1, pageSize: 20, total: 2, filters: {}, onFilterChange: jest.fn(), onPageChange: jest.fn() };
+  const props = { data: [user, member], loading: false, page: 1, pageSize: 20, total: 2, onPageChange: jest.fn() };
   const view = render(<UserTable {...props} />, { wrapper });
   const row = screen.getByRole("row", { name: /member@example\.com/ });
   expect(within(row).getByText("가입일:")).toBeVisible();

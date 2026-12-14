@@ -19,9 +19,6 @@ export function dateInZone(date: Date, timeZone: string): string {
 export function shiftDate(date: string, days: number): string {
   const value = new Date(`${date}T00:00:00Z`); value.setUTCDate(value.getUTCDate() + days); return value.toISOString().slice(0, 10);
 }
-export function shiftMonth(date: string, months: number): string {
-  const value = new Date(`${date.slice(0, 7)}-01T00:00:00Z`); value.setUTCMonth(value.getUTCMonth() + months); return value.toISOString().slice(0, 10);
-}
 export function numeric(value: unknown): number {
   if ((typeof value !== "number" && typeof value !== "string") || value === "" || !Number.isFinite(Number(value)) || Number(value) < 0) throw new AnalyticsError("invalid_response", "집계 응답의 수치가 올바르지 않습니다.");
   return Number(value);

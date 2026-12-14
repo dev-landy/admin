@@ -83,9 +83,8 @@ function PropertiesPageContent() {
         {(!error || data) && <PropertyTable
           sortControl={sort.control}
           data={data?.properties ?? []} loading={isLoading} page={page} pageSize={size}
-          total={data?.totalElements ?? 0} filters={{ userId, keyword, propertyId }}
+          total={data?.totalElements ?? 0}
           onPageChange={(nextPage, nextSize) => navigate({ page: String(nextSize !== size ? 1 : nextPage), size: String(nextSize) })}
-          onFilterChange={(key, value) => navigate({ page: "1", [key]: value === undefined ? undefined : String(value) })}
           returnPath={`/properties?${searchParams}`}
           tenantPropertyId={tenantPropertyId}
           onTenantPropertyChange={(id) => navigate({ propertyTenantsId: id ? String(id) : undefined, ...(id ? { propertyTenantPage: "1", propertyTenantKeyword: undefined, propertyTenantTenantId: undefined, propertyTenantContractType: undefined, propertyTenantContractStatus: undefined, propertyTenantNotifyEnabled: undefined } : {}) })}

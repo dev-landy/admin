@@ -14,7 +14,7 @@ import { parseProblemDetail } from "@/lib/api/problem";
 import { listDetailPath, relatedListPath } from "@/lib/navigation/listReturn";
 import { formatKoreanDate } from "@/lib/format/date";
 import { useDeleteUser } from "../hooks";
-import type { UserSummary, UserRole, OAuthProvider, UserStatus } from "../types";
+import type { OAuthProvider, UserSummary } from "../types";
 import { UserStatusLine, UserDevicePlatforms, UserPushStatus, UserSignupProvider } from "./UserStatusChips";
 import { UserAccountStatus, UserAdminBadge } from "./UserAccountStatus";
 import { UserAccountDates } from "./UserAccountDates";
@@ -47,8 +47,6 @@ type Props = {
   pageSize: number;
   total: number;
   onPageChange: (page: number, size: number) => void;
-  filters: { provider?: OAuthProvider; role?: UserRole; status?: UserStatus };
-  onFilterChange: (key: string, value: string | undefined) => void;
 };
 
 export function UserTable({ sortControl, returnPath = "/users", data, loading, page, pageSize, total, onPageChange }: Props) {

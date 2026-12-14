@@ -90,9 +90,8 @@ function TenantsPageContent() {
         {(!error || data) && <TenantTable
           sortControl={sort.control}
           data={data?.tenants ?? []} loading={isLoading} page={page} pageSize={size}
-          total={data?.totalElements ?? 0} filters={{ userId, notifyEnabled, startDate, endDate }}
+          total={data?.totalElements ?? 0}
           onPageChange={(nextPage, nextSize) => navigate({ page: String(nextSize !== size ? 1 : nextPage), size: String(nextSize) })}
-          onFilterChange={(key, value) => navigate({ page: "1", [key]: value === undefined ? undefined : String(value) })}
           returnPath={`/tenants?${searchParams.toString()}`}
         />}
       </section>

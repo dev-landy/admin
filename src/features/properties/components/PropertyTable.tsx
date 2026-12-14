@@ -27,13 +27,11 @@ type Props = {
   page: number;
   pageSize: number;
   total: number;
-  filters: { userId?: number; keyword?: string; propertyId?: number };
   returnPath?: string;
   tenantPropertyId?: number;
   onTenantPropertyChange?: (id: number | undefined) => void;
   navigation?: ListNavigation;
   onPageChange: (page: number, size: number) => void;
-  onFilterChange: (key: string, value: boolean | number | string | undefined) => void;
 };
 
 export function PropertyTable({ sortControl,

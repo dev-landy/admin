@@ -72,7 +72,7 @@ test.each(["mobile", "compact", "wide"] as const)("%s 유저 조회에서 OS와 
   const noDeviceUser: UserSummary = { ...user, userId: 13, email: "apple@example.com", provider: "APPLE", fcmPlatforms: [] };
   const legacyUser: UserSummary = { ...user, userId: 14, email: "legacy@example.com", provider: "GOOGLE" };
   render(<UserTable data={[registeredUser, noDeviceUser, legacyUser]} loading={false} page={1} pageSize={20} total={3}
-    filters={{}} onFilterChange={jest.fn()} onPageChange={jest.fn()} />, { wrapper });
+    onPageChange={jest.fn()} />, { wrapper });
 
   for (const [entry, osLabels] of [[registeredUser, ["Both", "On"]], [noDeviceUser, ["미확인"]], [legacyUser, ["미확인"]]] as const) {
     const record = viewport === "mobile"

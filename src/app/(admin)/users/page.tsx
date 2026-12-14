@@ -96,9 +96,8 @@ function UsersPageContent() {
         {(!error || data) && <UserTable
           sortControl={sort.control}
           data={data?.users ?? []} loading={isLoading} page={page} pageSize={size}
-          total={data?.totalElements ?? 0} filters={{ provider, role, status }}
+          total={data?.totalElements ?? 0}
           onPageChange={(nextPage, nextSize) => navigate({ page: String(nextSize !== size ? 1 : nextPage), size: String(nextSize) })}
-          onFilterChange={(key, value) => navigate({ page: "1", [key]: value === undefined ? undefined : String(value) })}
           returnPath={`/users?${searchParams.toString()}`}
         />}
       </section>
