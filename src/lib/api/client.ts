@@ -45,6 +45,8 @@ apiClient.interceptors.response.use(
     if (axios.isCancel(error)) return Promise.reject(error);
     const config = error.config as RetryableConfig | undefined;
 
+    // 401은 서버가 처리하지 않은 요청이다. 토큰을 갱신한 뒤 같은 요청을 한 번 다시 보내며, 관리자가 이미 보낸 명령이므로
+    // 갱신을 기다리는 동안 보낸 화면을 떠났어도 다시 보낸다.
     if (error.response?.status === 401 && config && !config._retry) {
       config._retry = true;
       const storedRefreshToken = tokenStore.getRefreshToken();
