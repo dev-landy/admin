@@ -173,6 +173,13 @@ function groupMoneyDigits(text: string): string {
   return text.replaceAll(",", "").replace(/^[+-]?\d+/, (integer) => integer.replace(/\B(?=(\d{3})+$)/g, ","));
 }
 
+// 쉼표만 천 단위 구분자로 지운다. 숫자 입력 컴포넌트의 기본 해석은 공백·한글·기호까지 지워, 줄바꿈이 공백으로 바뀐
+// 여러 줄 붙여넣기(12 34)나 단위를 붙인 금액(1,000원)을 다른 금액(1,234, 1,000만원)으로 읽는다. 금액으로 읽을 수 없는
+// 원문은 다른 잘못된 입력처럼 값으로 받지 않으며, 입력란을 벗어나면 마지막 금액으로 돌아간다.
+const parseMoneyInput: NonNullable<InputNumberProps<number>["parser"]> = (text) =>
+  // 입력 컴포넌트는 돌려받은 문자열을 숫자로 바꿔 쓰므로 타입만 맞춘다.
+  (text ?? "").trim().replaceAll(",", "") as unknown as number;
+
 const formatMoneyInput: NonNullable<InputNumberProps<number>["formatter"]> = (amount, { userTyping, input }) => {
   // 입력 중인 소수점과 끝자리 0을 보존하고 정수 부분에만 쉼표를 붙인다.
   return groupMoneyDigits(userTyping ? input : String(amount ?? ""));
@@ -457,6 +464,7 @@ function MoneyInputWithUnit({
         placeholder={inWon && placeholder ? groupMoneyDigits(String(Number(placeholder) * 10_000)) : placeholder}
         precision={inWon ? 0 : 4}
         formatter={formatMoneyInput}
+        parser={parseMoneyInput}
         onInputCapture={groupMoneyOnInput}
         style={{ flex: 1, minWidth: 0, ...style }}
       />

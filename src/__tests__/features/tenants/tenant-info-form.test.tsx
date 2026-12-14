@@ -1277,6 +1277,23 @@ describe("서버 입력 규칙", () => {
     expect(onFinish).not.toHaveBeenCalled();
   });
 
+  // 브라우저는 한 줄 입력란에 붙여 넣은 줄바꿈을 공백으로 바꾼다.
+  test.each([
+    ["월 임대료", "12 34", "50", "rentPrice", 500_000],
+    ["월 관리비", "1 5", "5", "maintenanceFee", 50_000],
+    ["보증금", "10,000,000원", "1,000", "depositAmount", 10_000_000],
+  ] as const)("%s에 붙여 넣은 %s처럼 금액으로 읽을 수 없는 원문은 숫자만 모아 다른 금액으로 저장하지 않는다", async (label, pasted, shown, key, saved) => {
+    const onFinish = jest.fn();
+    render(<TestForm onFinish={onFinish} />);
+    const input = screen.getByLabelText(label);
+    fireEvent.input(input, { inputType: "insertFromPaste", target: { value: pasted } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue(shown);
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+    expect(toTenantValues(onFinish.mock.calls[0][0])[key]).toBe(saved);
+  });
+
   test("저장할 수 없는 납부일은 입력 완료로 보지 않고 저장하지 않은 입력으로 남긴다", () => {
     const values = fromTenantValues({ ...VALUES_FOR_COMPLETION });
     expect(isTenantFormComplete(values)).toBe(true);
