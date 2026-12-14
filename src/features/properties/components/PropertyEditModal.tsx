@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useUnsavedChanges } from "@/components/NavigationGuard";
 import { Alert, App, Checkbox, Form, Input, Modal } from "antd";
 import type { ModalProps } from "antd";
+import { CanceledError } from "axios";
 
 import { parseProblemDetail } from "@/lib/api/problem";
 import { PropertyIdentity } from "./PropertyIdentity";
@@ -49,7 +50,8 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
   const [changedAfterOpen, setChangedAfterOpen] = useState(false);
   const closeConfirmation = useRef<{ destroy: () => void } | null>(null);
   useEffect(() => () => { closeConfirmation.current?.destroy(); }, [property?.propertyId]);
-  // 저장 직전 확인을 기다리는 동안 화면을 떠나면 수정을 보내지 않는다.
+  // 저장을 누른 뒤 수정을 보내기 전에 변경 내용을 버리거나 화면을 떠나면 그 수정은 보내지 않는다.
+  const saving = useRef<{ discarded: boolean } | null>(null);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -62,7 +64,12 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
     const values = form.getFieldsValue();
     return values.name?.trim() !== shown.name.trim() || Boolean(values.clearAddress) || !samePropertyAddress(values.address, shown.address);
   }, [form, property, shown]);
-  const clearUnsavedChanges = useUnsavedChanges(false, hasUnsavedInput);
+  // 변경 내용을 버리면 보내지 않은 수정을 멈추고 창을 닫는다. 창의 버리기 확인과 화면 이동 승인이 함께 쓴다.
+  const discard = useCallback(() => {
+    if (saving.current) saving.current.discarded = true;
+    onClose();
+  }, [onClose]);
+  const clearUnsavedChanges = useUnsavedChanges(false, hasUnsavedInput, discard);
 
   function handleClose() {
     if (isPending) return;
@@ -72,7 +79,7 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
       title: "수정 중인 내용을 버릴까요?",
       content: "저장하지 않은 건물 정보가 사라집니다.",
       okText: "변경 내용 버리기", cancelText: "계속 수정", okButtonProps: { danger: true },
-      onOk: () => { clearUnsavedChanges(); onClose(); },
+      onOk: () => { clearUnsavedChanges(); discard(); },
     });
   }
 
@@ -84,6 +91,8 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
 
   function handleSubmit(values: UpdatePropertyRequest) {
     if (!property || !shown || isPending) return;
+    const attempt = { discarded: false };
+    saving.current = attempt;
     setChangedAfterOpen(false);
     const name = values.name.trim();
     // 바꾸지 않은 주소는 보내지 않아 서버 값을 그대로 둔다. 비운 주소도 기존 주소를 유지한다.
@@ -91,7 +100,7 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
       ? { name, clearAddress: true }
       : { name, address: samePropertyAddress(values.address, shown.address) ? null : values.address?.trim() || null };
     update(
-      { propertyId: property.propertyId, userId: property.userId, shown, body, isCurrent: () => mounted.current },
+      { propertyId: property.propertyId, userId: property.userId, shown, body, isCurrent: () => mounted.current && !attempt.discarded },
       {
         onSuccess: () => {
           notification.success({ title: "건물 정보가 수정되었습니다." });
@@ -99,6 +108,8 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
           onClose();
         },
         onError: (error) => {
+          // 버려서 보내지 않은 수정은 알리지 않는다. 이미 보낸 수정은 응답을 잃었으면 반영됐을 수 있어 버린 뒤에도 실패를 알린다.
+          if (attempt.discarded && (error instanceof CanceledError || error instanceof PropertyEditCheckError)) return;
           if (error instanceof PropertyEditCheckError) {
             handleCheckFailure(error, shown);
             return;
@@ -106,6 +117,7 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
           const problem = parseProblemDetail(error);
           notification.error({ title: "수정 실패", description: problem?.detail });
         },
+        onSettled: () => { if (saving.current === attempt) saving.current = null; },
       },
     );
   }

@@ -5,8 +5,10 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useI
 const LEAVE_MESSAGE = "작성 중인 내용이 저장되지 않았습니다. 이동하면 변경 내용이 사라집니다. 이동할까요?";
 const HISTORY_INDEX = "__landyNavigationIndex";
 type DirtyCheck = () => boolean;
+/** 이동 전에 확인할 입력이다. 작성 중인 입력을 버리고 이동하기로 하면 `discard`로 알린다. */
+type GuardedInput = { isDirty: DirtyCheck; discard?: () => void };
 type NavigationGuard = {
-  register: (id: string, check: DirtyCheck) => () => void;
+  register: (id: string, input: GuardedInput) => () => void;
   clear: (id: string) => void;
   requestNavigation: (navigate: () => void) => boolean;
 };
@@ -23,15 +25,22 @@ function withIndex(state: unknown, index: number) {
 }
 
 export function NavigationGuardProvider({ children }: { children: ReactNode }) {
-  const checks = useRef(new Map<string, DirtyCheck>());
-  const isDirty = useCallback(() => [...checks.current.values()].some((check) => check()), []);
-  const confirmLeave = useCallback(() => !isDirty() || window.confirm(LEAVE_MESSAGE), [isDirty]);
+  const inputs = useRef(new Map<string, GuardedInput>());
+  const isDirty = useCallback(() => [...inputs.current.values()].some((input) => input.isDirty()), []);
+  const confirmLeave = useCallback(() => {
+    const dirty = [...inputs.current.values()].filter((input) => input.isDirty());
+    if (dirty.length === 0) return true;
+    if (!window.confirm(LEAVE_MESSAGE)) return false;
+    // 같은 화면 안의 이동은 입력 창을 남긴다. 버리기로 한 입력이 그 뒤에 저장되지 않도록 알린다.
+    for (const input of dirty) input.discard?.();
+    return true;
+  }, []);
   const guard = useMemo<NavigationGuard>(() => ({
-    register(id, check) {
-      checks.current.set(id, check);
-      return () => { if (checks.current.get(id) === check) checks.current.delete(id); };
+    register(id, input) {
+      inputs.current.set(id, input);
+      return () => { if (inputs.current.get(id) === input) inputs.current.delete(id); };
     },
-    clear(id) { checks.current.delete(id); },
+    clear(id) { inputs.current.delete(id); },
     requestNavigation(navigate) {
       if (!confirmLeave()) return false;
       navigate();
@@ -116,9 +125,10 @@ export function useNavigationGuard() {
   return { requestNavigation: guard?.requestNavigation ?? ((navigate: () => void) => { navigate(); return true; }) };
 }
 
-export function useUnsavedChanges(dirty: boolean, hasUncommittedChanges?: DirtyCheck) {
+export function useUnsavedChanges(dirty: boolean, hasUncommittedChanges?: DirtyCheck, onDiscard?: () => void) {
   const guard = useContext(NavigationGuardContext);
   const id = useId();
-  useEffect(() => guard?.register(id, () => dirty || !!hasUncommittedChanges?.()), [guard, id, dirty, hasUncommittedChanges]);
+  useEffect(() => guard?.register(id, { isDirty: () => dirty || !!hasUncommittedChanges?.(), discard: onDiscard }),
+    [guard, id, dirty, hasUncommittedChanges, onDiscard]);
   return useCallback(() => guard?.clear(id), [guard, id]);
 }

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App, ConfigProvider } from "antd";
 import { AxiosError, AxiosHeaders } from "axios";
 
+import { NavigationGuardProvider, useNavigationGuard } from "@/components/NavigationGuard";
 import { fetchUserProperties, updateProperty } from "@/features/properties/api";
 import { PropertyEditModal } from "@/features/properties/components/PropertyEditModal";
 import { propertyKeys } from "@/features/properties/hooks";
@@ -23,12 +24,18 @@ const OTHER: UserPropertySummary = { ...SERVER, propertyId: 2, name: "다른 건
 let client: QueryClient;
 let unmountPage: () => void;
 
+// 목록의 페이지를 바꾸는 이동처럼 수정 창을 그대로 두는 같은 화면 안의 이동이다.
+function NavigateWithinPage() {
+  const { requestNavigation } = useNavigationGuard();
+  return <button type="button" onClick={() => requestNavigation(() => undefined)}>목록의 다른 페이지로 이동</button>;
+}
 function openModal() {
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   client.setQueryData(propertyKeys.user(USER_ID), { properties: [OTHER, SERVER] });
-  const { unmount } = render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><App>
+  const { unmount } = render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><App><NavigationGuardProvider>
+    <NavigateWithinPage />
     <PropertyEditModal property={{ ...SERVER, userId: USER_ID }} onClose={onClose} />
-  </App></ConfigProvider></QueryClientProvider>);
+  </NavigationGuardProvider></App></ConfigProvider></QueryClientProvider>);
   unmountPage = unmount;
   return screen.getByRole("dialog");
 }
@@ -46,7 +53,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   mockUpdateProperty.mockResolvedValue({ propertyId: SERVER.propertyId, userId: USER_ID, name: "저장한 이름" });
 });
-afterEach(() => client.clear());
+afterEach(() => { client.clear(); jest.restoreAllMocks(); });
 
 test("창을 연 뒤 주소가 바뀌었으면 이름만 고쳐도 저장하지 않고 최신 주소를 보여 주며 다시 저장할 때 주소는 보내지 않는다", async () => {
   serverReturns({ address: "서울시 최신 주소" });
@@ -121,6 +128,75 @@ test("저장 직전 확인을 기다리는 동안 화면을 떠나면 수정을 
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   expect(mockUpdateProperty).not.toHaveBeenCalled();
+});
+
+function holdCheck(latest: Partial<UserPropertySummary> = {}) {
+  const held: { release?: () => void } = {};
+  mockFetchUserProperties.mockImplementation(() => new Promise((resolve) => {
+    held.release = () => resolve({ properties: [OTHER, { ...SERVER, ...latest }] });
+  }));
+  return held;
+}
+
+test.each([
+  ["확인한 건물이 그대로여도", {}],
+  ["확인한 건물이 바뀌었어도", { address: "서울시 최신 주소" }],
+])("저장 직전 확인을 기다리는 동안 수정 창을 남기는 이동을 승인하면 %s 버린 수정을 보내지 않고 결과도 알리지 않는다", async (_label, latest) => {
+  const check = holdCheck(latest);
+  jest.spyOn(window, "confirm").mockReturnValue(true);
+  const dialog = openModal();
+  fireEvent.change(within(dialog).getByLabelText("건물명"), { target: { value: "버릴 이름" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+  await waitFor(() => expect(check.release).toBeDefined());
+
+  fireEvent.click(screen.getByRole("button", { name: "목록의 다른 페이지로 이동" }));
+  expect(window.confirm).toHaveBeenCalledTimes(1);
+  expect(onClose).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    check.release!();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(mockUpdateProperty).not.toHaveBeenCalled();
+  expect(document.querySelector(".ant-notification-notice")).toBeNull();
+  expect(screen.queryByText("건물 정보가 바뀌어 저장하지 않았습니다.")).not.toBeInTheDocument();
+});
+
+test("수정을 보낸 뒤 이동을 승인해 창을 닫아도 보낸 수정의 실패는 알린다", async () => {
+  serverReturns({});
+  let failPatch!: () => void;
+  mockUpdateProperty.mockImplementation(() => new Promise((_resolve, reject) => {
+    failPatch = () => reject(new AxiosError("Network Error", AxiosError.ERR_NETWORK));
+  }));
+  jest.spyOn(window, "confirm").mockReturnValue(true);
+  const dialog = openModal();
+  fireEvent.change(within(dialog).getByLabelText("건물명"), { target: { value: "보낸 이름" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+  await waitFor(() => expect(mockUpdateProperty).toHaveBeenCalledTimes(1));
+
+  fireEvent.click(screen.getByRole("button", { name: "목록의 다른 페이지로 이동" }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  await act(async () => { failPatch(); });
+  expect(await screen.findByText("수정 실패")).toBeInTheDocument();
+});
+
+test("저장을 누른 직후 연 취소 확인에서 변경 내용을 버리면 확인 중인 수정을 보내지 않는다", async () => {
+  const check = holdCheck();
+  const dialog = openModal();
+  fireEvent.change(within(dialog).getByLabelText("건물명"), { target: { value: "버릴 이름" } });
+  // 저장 중 표시가 반영되기 전에 취소를 눌렀다.
+  fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
+  const discard = await screen.findByRole("button", { name: "변경 내용 버리기" });
+  await waitFor(() => expect(check.release).toBeDefined());
+
+  fireEvent.click(discard);
+  expect(onClose).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    check.release!();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(mockUpdateProperty).not.toHaveBeenCalled();
+  expect(document.querySelector(".ant-notification-notice")).toBeNull();
 });
 
 // 탈퇴한 유저의 건물 목록은 삭제된 건물도 보존 정보와 함께 돌려준다.

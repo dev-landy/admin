@@ -60,8 +60,9 @@ export function useUpdateProperty() {
   return useMutation({
     // 수정 창은 창을 열 때의 건물 정보를 보여 준다. 그 뒤 다른 화면이 고친 이름·주소를 창에 남은 이전 값으로 되돌리지
     // 않도록 보내기 직전에 그 유저의 건물 목록을 쿼리 캐시를 거치지 않고 다시 읽어, 창이 보여 준 값(`shown`)과 같을 때만
-    // 보낸다. 탈퇴한 유저의 목록에 남은 삭제된 건물은 없어진 건물로 본다. 확인하는 동안 수정 창을 떠났으면(`isCurrent`)
-    // 보내지 않는다. 다시 읽은 뒤 서버가 처리하기 전의 동시 수정까지 막으려면 서버의 조건부 갱신이 필요해 감수한다.
+    // 보낸다. 탈퇴한 유저의 목록에 남은 삭제된 건물은 없어진 건물로 본다. 확인하는 동안 변경 내용을 버리거나 수정 창을
+    // 떠났으면(`isCurrent`) 보내지 않는다. 다시 읽은 뒤 서버가 처리하기 전의 동시 수정까지 막으려면 서버의 조건부 갱신이
+    // 필요해 감수한다.
     mutationFn: async ({ propertyId, userId, shown, body, isCurrent }: {
       propertyId: number; userId: number; shown: PropertyInfo; body: UpdatePropertyRequest; isCurrent: () => boolean;
     }) => {
@@ -72,7 +73,7 @@ export function useUpdateProperty() {
         throw new PropertyEditCheckError(undefined, error);
       }
       if (!latest || !sameProperty(latest, shown)) throw new PropertyEditCheckError(latest);
-      if (!isCurrent()) throw new CanceledError("건물 수정 창을 떠나 저장하지 않았습니다.");
+      if (!isCurrent()) throw new CanceledError("건물 수정 내용을 버려 저장하지 않았습니다.");
       return updateProperty(propertyId, body);
     },
     // 건물명·주소는 임차인·사용자·납부·알림·계약서·알림톡 화면에도 표시된다.
