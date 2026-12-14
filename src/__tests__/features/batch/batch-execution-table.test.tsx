@@ -249,15 +249,16 @@ test("목록은 초 단위까지, 상세는 밀리초 3자리까지 시각을 �
   expect(stepCells[10].textContent).toBe("-");
 });
 
-test("종료 코드 필터에서 값을 고르면 exitCode 필터 변경을 알린다", async () => {
+test("종료 코드 필터에서 값을 고르면 exitCode 필터 변경을 알리고 Step 전용 코드는 제공하지 않는다", async () => {
   renderTable();
 
   const dropdown = await openFilter("종료 코드");
   fireEvent.mouseDown(within(dropdown).getByRole("combobox"));
 
-  fireEvent.click(await screen.findByText("COMPLETED_WITH_USER_FAILURES (일부 사용자 실패)"));
+  fireEvent.click(await screen.findByText("NOOP (대상 없음)"));
 
-  expect(onFilterChange).toHaveBeenCalledWith("exitCode", "COMPLETED_WITH_USER_FAILURES");
+  expect(onFilterChange).toHaveBeenCalledWith("exitCode", "NOOP");
+  expect(screen.queryByText(/^COMPLETED_WITH_USER_FAILURES/)).not.toBeInTheDocument();
 });
 
 test("대상 날짜 범위를 고르면 targetDateFrom·targetDateTo를 함께 전달한다", async () => {

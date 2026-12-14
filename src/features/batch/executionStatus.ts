@@ -26,12 +26,11 @@ export function batchExecutionStatusColor(status: BatchExecutionStatus): string 
   return BATCH_EXECUTION_STATUS_COLOR[status] ?? "default";
 }
 
-// COMPLETED_WITH_USER_FAILURES는 일부 사용자 알림 생성에 실패한 Step의 종료 코드다.
-// 성공한 사용자의 알림 발송을 처리한 뒤 Job은 FAILED로 남아 재시작할 수 있다.
+// 서버는 Job 실행의 종료 코드로 거른다. 일부 사용자 실패(COMPLETED_WITH_USER_FAILURES)는 Step의
+// 종료 코드이고 성공분을 처리한 Job은 FAILED로 남으므로, FAILED 실행을 찾은 뒤 상세의 Step 결과로 확인한다.
 // 종료 코드의 의미를 쉽게 구분하도록 한국어 설명을 붙인다.
 export const BATCH_EXIT_CODE_OPTIONS: { label: string; value: BatchExitCode }[] = [
   { label: "COMPLETED (정상 완료)", value: "COMPLETED" },
-  { label: "COMPLETED_WITH_USER_FAILURES (일부 사용자 실패)", value: "COMPLETED_WITH_USER_FAILURES" },
   { label: "FAILED (실패)", value: "FAILED" },
   { label: "STOPPED (중단)", value: "STOPPED" },
   { label: "NOOP (대상 없음)", value: "NOOP" },

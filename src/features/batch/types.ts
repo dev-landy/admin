@@ -8,10 +8,9 @@ export type BatchExecutionStatus =
   | "ABANDONED"
   | "UNKNOWN";
 
-// Job·Step의 종료 코드. 운영에서 실제로 골라 보는 값만 추린 목록이다.
+// Job 실행 목록의 종료 코드 필터 값. 운영에서 실제로 골라 보는 값만 추린 목록이다.
 export type BatchExitCode =
   | "COMPLETED"
-  | "COMPLETED_WITH_USER_FAILURES"
   | "FAILED"
   | "STOPPED"
   | "NOOP"

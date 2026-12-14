@@ -26,7 +26,7 @@ test("종료 코드와 대상 날짜 범위 필터를 그대로 전달한다", a
     size: 20,
     jobName: "dailyNotificationJob",
     status: "COMPLETED" as const,
-    exitCode: "COMPLETED_WITH_USER_FAILURES" as const,
+    exitCode: "NOOP" as const,
     targetDateFrom: "2026-09-01",
     targetDateTo: "2026-09-03",
   };
