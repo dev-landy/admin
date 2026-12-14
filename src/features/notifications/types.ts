@@ -19,7 +19,8 @@ export type Notification = {
 
   notificationId: number;
   userId: number;
-  tenantId: number | null;
+  /** 임차인과 연결되지 않은 알림(커스텀·테스트 발송 등)은 서버가 생략한다. */
+  tenantId?: number | null;
   title: string;
   content?: string;
   type: NotificationType;

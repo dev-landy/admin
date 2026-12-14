@@ -72,11 +72,19 @@ test("알림 row를 클릭하면 본문을 포함한 상세 정보를 표시한�
   expect(within(dialog).getByText("미읽음")).toBeInTheDocument();
 });
 
+test("임차인이 생략된 커스텀 알림에는 임차인 링크를 만들지 않는다", () => {
+  const withoutTenant: Notification = { ...notification };
+  delete withoutTenant.tenantId;
+  renderTable(withoutTenant);
+  const row = screen.getByRole("row", { name: /점검 안내/ });
+  expect(within(row).getByText("임차인 연결 없음")).toBeInTheDocument();
+  expect(row.querySelector('a[href*="/tenants/"]')).toBeNull();
+});
+
 test("현재 백엔드 목록 응답에서도 생성일과 본문 누락 상태를 표시한다", () => {
   renderTable({
     notificationId: 102,
     userId: 8,
-    tenantId: null,
     title: "계약 만료 안내",
     type: "DUE",
     targetDate: "2026-09-01",

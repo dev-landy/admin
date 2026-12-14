@@ -98,7 +98,7 @@ export function NotificationTable({ sortControl, returnPath: sourceReturnPath,
       filterDropdown: () => <IdFilterDropdown key={filters.userId ?? "all"} value={filters.userId} placeholder="유저 ID" onApply={(value) => onFilterChange("userId", value)} />,
       render: (_, record) => <EntityCell primary={<Link href={listDetailPath("/users", record.userId, returnPath)} onClick={(event) => event.stopPropagation()}>{record.userEmail || `유저 #${record.userId}`}</Link>}
         secondary={record.userPhone ? `수신 유저 전화 ${record.userPhone}` : undefined}
-        meta={record.tenantId === null ? "임차인 연결 없음" : <Link href={listDetailPath("/tenants", record.tenantId, returnPath)} onClick={(event) => event.stopPropagation()}>{record.tenantName || `임차인 #${record.tenantId}`}{record.propertyName || record.roomNumber ? ` · ${[record.propertyName, roomLabel(record.roomNumber)].filter(Boolean).join(" ")}` : ""}</Link>} />,
+        meta={record.tenantId == null ? "임차인 연결 없음" : <Link href={listDetailPath("/tenants", record.tenantId, returnPath)} onClick={(event) => event.stopPropagation()}>{record.tenantName || `임차인 #${record.tenantId}`}{record.propertyName || record.roomNumber ? ` · ${[record.propertyName, roomLabel(record.roomNumber)].filter(Boolean).join(" ")}` : ""}</Link>} />,
     },
     {
       title: "읽음 상태", dataIndex: "isRead", width: 110, align: "center",
