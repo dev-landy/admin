@@ -89,7 +89,7 @@ test("복구 모드로 푸시를 보류했으면 대상 없음 대신 보류 건
   expect(await screen.findByText("푸시 발송을 보류했습니다")).toBeInTheDocument();
   expect(screen.getByText("알림 ID 101")).toBeInTheDocument();
   expect(
-    screen.getByText("복구 모드라 푸시 2건을 보내지 않고 대기열에 남겼습니다. 복구 모드를 해제한 뒤 첫 발송 때 보냅니다."),
+    screen.getByText("복구 모드라 푸시 2건을 보내지 않고 대기열에 남겼습니다. 복구 모드를 해제한 뒤 첫 발송 때 그때 활성인 기기로 보냅니다."),
   ).toBeInTheDocument();
   expect(screen.getByText("같은 알림을 다시 발송하면 인앱 알림과 푸시가 중복됩니다.")).toBeInTheDocument();
   // 전송·실패·건너뜀이 모두 0이지만 대상이 없었던 것이 아니다.
@@ -100,8 +100,8 @@ test("복구 모드로 푸시를 보류했으면 대상 없음 대신 보류 건
 test("다른 발송 경로가 먼저 가져간 건이 있으면 재발송하지 말라고 알린다", async () => {
   await send({ ...RESULT, alreadyClaimed: 2 });
 
-  expect(await screen.findByText("다른 경로에서 발송을 처리 중입니다")).toBeInTheDocument();
-  expect(screen.getByText(/다른 발송 경로가 2건을 먼저 가져갔습니다/)).toBeInTheDocument();
+  expect(await screen.findByText("다른 경로에서 처리한 발송이 있습니다")).toBeInTheDocument();
+  expect(screen.getByText(/다른 발송 경로가 2건을 먼저 가져가 보내는 중이거나 이미 처리했습니다/)).toBeInTheDocument();
   expect(screen.getByText(/발송 누락을 뜻하지 않으며/)).toBeInTheDocument();
   expect(screen.getByText(/다시 발송하면 인앱 알림과 푸시가 중복됩니다/)).toBeInTheDocument();
   // 대상이 없어 못 보낸 경우와 같은 0/0/0이지만, 그 문구가 나오면 안 된다.
@@ -111,8 +111,15 @@ test("다른 발송 경로가 먼저 가져간 건이 있으면 재발송하지 
 test("일부는 발송되고 일부를 다른 발송 경로가 가져갔으면 경고와 함께 건수도 알린다", async () => {
   await send({ ...RESULT, sent: 1, skipped: 1, alreadyClaimed: 3 });
 
-  expect(await screen.findByText("다른 경로에서 발송을 처리 중입니다")).toBeInTheDocument();
+  expect(await screen.findByText("다른 경로에서 처리한 발송이 있습니다")).toBeInTheDocument();
   expect(screen.getByText("이번 요청이 처리한 건: 전송 1 / 실패 0 / 건너뜀 1")).toBeInTheDocument();
+  expect(screen.queryByText("알림 발송 완료")).not.toBeInTheDocument();
+});
+
+test("보낼 기기를 모두 건너뛰었으면 전송된 푸시가 없다고 알리고 성공 안내를 표시하지 않는다", async () => {
+  await send({ ...RESULT, skipped: 2 });
+  expect(await screen.findByText("전송된 푸시가 없습니다")).toBeInTheDocument();
+  expect(screen.getByText("알림 ID 101 — 전송 0 / 실패 0 / 건너뜀 2")).toBeInTheDocument();
   expect(screen.queryByText("알림 발송 완료")).not.toBeInTheDocument();
 });
 
@@ -281,12 +288,14 @@ test("발송 중 화면을 떠나면 응답을 잃은 결과는 돌아와 같은
   await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
   rerenderPage(null);
   await act(async () => settle.reject(new Error("network")));
+  // 입력한 유저 ID가 안내에 반영되기 전에 누른 발송은 보내지 않고 안내와 「다시 발송」부터 보여 준다.
   rerenderPage(<SendNotificationModal open onClose={onClose} />);
   fillAndSend();
   const dialog = screen.getByRole("dialog");
   expect(await within(dialog).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  expect(mockSend).toHaveBeenCalledTimes(1);
 
-  // 다시 보낸 발송이 화면을 떠난 뒤 성공하면 안내를 지우고 다른 화면에는 결과를 띄우지 않는다.
+  // 다시 보낸 발송이 화면을 떠난 뒤 성공하면 다른 화면에는 알리지 않고, 돌아와 같은 유저에게 보내기 전에 결과를 알린다.
   fireEvent.click(within(dialog).getByRole("button", { name: "다시 발송" }));
   await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(2));
   rerenderPage(null);
@@ -295,6 +304,37 @@ test("발송 중 화면을 떠나면 응답을 잃은 결과는 돌아와 같은
   expect(onClose).not.toHaveBeenCalled();
   rerenderPage(<SendNotificationModal open onClose={onClose} />);
   fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
-  await waitFor(() => expect(screen.getByRole("button", { name: "발송" })).toBeInTheDocument());
+  expect(await screen.findByText("이전 발송을 완료했습니다.")).toBeInTheDocument();
+  expect(screen.getByText("알림 ID 101 — 전송 1 / 실패 0 / 건너뜀 0")).toBeInTheDocument();
+  expect(screen.getByText("같은 내용을 다시 보내면 인앱 알림과 푸시가 한 번 더 발송됩니다.")).toBeInTheDocument();
   expect(screen.queryByText("발송 결과를 확인하지 못했습니다.")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "다시 발송" })).toBeInTheDocument();
+});
+
+test.each([
+  [{ deferred: 2 }, "푸시 발송을 보류했습니다", "같은 알림을 다시 발송하면 인앱 알림과 푸시가 중복됩니다."],
+  [{ alreadyClaimed: 2 }, "다른 경로에서 처리한 발송이 있습니다", "같은 알림을 다시 발송하면 인앱 알림과 푸시가 중복됩니다."],
+  [{ failed: 1 }, "푸시 발송에 실패했습니다", "인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다."],
+  [{ sent: 1, skipped: 1 }, "알림 발송 완료", "같은 내용을 다시 보내면 인앱 알림과 푸시가 한 번 더 발송됩니다."],
+])("화면을 떠난 뒤 도착한 결과(%j)도 같은 유저에게 다시 보내기 전에 그대로 알린다", async (counts, title, guidance) => {
+  let finish!: () => void;
+  mockSend.mockImplementation(() => new Promise((resolve) => { finish = () => resolve({ ...RESULT, ...counts }); }));
+  renderModal();
+  fillAndSend();
+  await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
+  rerenderPage(null);
+  await act(async () => finish());
+  expect(screen.queryByText(title)).not.toBeInTheDocument();
+
+  rerenderPage(<SendNotificationModal open onClose={onClose} />);
+  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
+  const alert = (await screen.findByText("이전 발송 결과를 확인하세요.")).closest(".ant-alert") as HTMLElement;
+  expect(alert).toHaveClass("ant-alert-warning");
+  expect(within(alert).getByText(title)).toBeInTheDocument();
+  expect(within(alert).getByText(guidance)).toBeInTheDocument();
+  expect(screen.queryByText("이전 발송을 완료했습니다.")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "다시 발송" })).toBeInTheDocument();
+  // 다른 유저의 발송 창에는 보이지 않는다.
+  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "13" } });
+  await waitFor(() => expect(screen.queryByText("이전 발송 결과를 확인하세요.")).not.toBeInTheDocument());
 });
