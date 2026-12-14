@@ -81,6 +81,10 @@ function selectFilter<T extends string>(
   );
 }
 
+// 접수 불명(UNKNOWN)은 사용량 예약이 남았을 때만 확인한 결과로 확정할 수 있다. 예약 여부는 목록에 없어
+// 종결 화면을 열어 두고 서버가 판정하며, 예약이 없거나 이미 정산됐으면 서버가 409로 거절한다.
+const RESOLVABLE_STATUSES: ReadonlySet<AlimtalkStatus> = new Set(["READY", "PENDING", "UNKNOWN"]);
+
 export function AlimtalkHistoryTable({ sortControl, returnPath: sourceReturnPath,
   data,
   loading,
@@ -99,10 +103,13 @@ export function AlimtalkHistoryTable({ sortControl, returnPath: sourceReturnPath
   returnParams.set("tab", "history");
   const returnPath = sourceReturnPath ?? "/alimtalk?" + returnParams.toString();
 
-  const renderActions = (record: AlimtalkSummary) => <RowActions subject={`알림톡 #${record.alimtalkId}`}
-    primary={<Button size="small" onClick={() => setSelected(record)}>상세</Button>}
-    items={[{ key: "resolve", label: record.status === "READY" || record.status === "PENDING" ? "미결 종결" : "미결 종결 · 제출 전/결과 대기만 가능", disabled: record.status !== "READY" && record.status !== "PENDING",
-      onClick: () => { if (record.status === "READY" || record.status === "PENDING") setResolving(record); } }]} />;
+  const renderActions = (record: AlimtalkSummary) => {
+    const resolvable = RESOLVABLE_STATUSES.has(record.status);
+    return <RowActions subject={`알림톡 #${record.alimtalkId}`}
+      primary={<Button size="small" onClick={() => setSelected(record)}>상세</Button>}
+      items={[{ key: "resolve", label: resolvable ? "미결 종결" : "미결 종결 · 제출 전/결과 대기/접수 불명만 가능", disabled: !resolvable,
+        onClick: () => { if (resolvable) setResolving(record); } }]} />;
+  };
   const renderDetails = (record: AlimtalkSummary) => <Descriptions size="small" column={1} layout="vertical" items={[
     { key: "ids", label: "식별자", children: `알림톡 #${record.alimtalkId} · ${record.recipientType} #${record.recipientId} · 요청 유저 #${record.userId}` },
     { key: "type", label: "발송 목적", children: ALIMTALK_TYPE_PRESENTATION[record.type].label },

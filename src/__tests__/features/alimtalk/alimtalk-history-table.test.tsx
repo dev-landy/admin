@@ -61,9 +61,14 @@ async function closeMenu(id: number) {
   fireEvent.click(row(id).getByRole("button", { name: `알림톡 #${id} 더보기` }));
   await waitFor(() => expect(screen.queryByRole("menuitem", { name: /^미결 종결/ })).not.toBeInTheDocument());
 }
-async function expectResolved(id: number) {
+async function expectResolved(id: number, { stillResolvable = false } = {}) {
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   const item = await resolutionItem(id);
+  if (stillResolvable) {
+    await waitFor(() => expect(item).not.toHaveAttribute("aria-disabled", "true"));
+    await closeMenu(id);
+    return;
+  }
   await waitFor(() => expect(item).toHaveAttribute("aria-disabled", "true"));
   fireEvent.click(item);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -72,7 +77,7 @@ async function expectResolved(id: number) {
 
 beforeEach(() => jest.resetAllMocks());
 
-test("새 이력 ID·수신자와 다섯 상태를 표시하며 미결 건만 종결할 수 있다", async () => {
+test("새 이력 ID·수신자와 다섯 상태를 표시하며 제출 전·결과 대기·접수 불명만 종결할 수 있다", async () => {
   await renderHistory([
     ready,
     { ...ready, alimtalkId: 502, status: "PENDING", recipientType: "USER", recipientId: 9 },
@@ -88,7 +93,7 @@ test("새 이력 ID·수신자와 다섯 상태를 표시하며 미결 건만 �
   for (const id of [501, 502, 503, 504, 505]) {
     expect(row(id).getByRole("button", { name: "상세" })).toBeEnabled();
     const item = await resolutionItem(id);
-    if (id < 503) expect(item).not.toHaveAttribute("aria-disabled", "true");
+    if (id < 503 || id === 505) expect(item).not.toHaveAttribute("aria-disabled", "true");
     else {
       expect(item).toHaveAttribute("aria-disabled", "true");
       fireEvent.click(item);
@@ -137,7 +142,29 @@ test.each([
   fireEvent.click(dialog.getByRole("button", { name: "종결" }));
 
   await waitFor(() => expect(mockResolve).toHaveBeenCalledWith(501, { status, messageId: "M_123" }));
-  await expectResolved(501);
+  // 접수 불명으로 닫은 건은 사용량 예약이 남아 확인한 결과로 다시 확정할 수 있다.
+  await expectResolved(501, { stillResolvable: status === "UNKNOWN" });
+});
+
+test("접수 불명은 SENT·FAILED로만 확정하고 예약이 없다는 거절을 따로 안내한다", async () => {
+  const unknown = { ...ready, status: "UNKNOWN" as const, messageId: "M_9" };
+  await renderHistory([unknown]);
+  const dialog = await openResolution();
+  fireEvent.mouseDown(dialog.getByRole("combobox"));
+  expect(await screen.findByText("SENT · 공급자 접수 확인")).toBeInTheDocument();
+  expect(screen.getByText("FAILED · 미접수 확인")).toBeInTheDocument();
+  expect(screen.queryByText("UNKNOWN · 접수 여부 불명")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText("SENT · 공급자 접수 확인"));
+  fireEvent.click(dialog.getByRole("checkbox"));
+  mockResolve.mockRejectedValue(new AxiosError("conflict", undefined, undefined, undefined, {
+    data: { type: "/problems/alimtalk-not-pending", title: "종결할 수 없습니다", detail: "예약 없음", status: 409 },
+    status: 409, statusText: "Conflict", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  }));
+  fireEvent.click(dialog.getByRole("button", { name: "종결" }));
+
+  await waitFor(() => expect(mockResolve).toHaveBeenCalledWith(501, { status: "SENT", messageId: "M_9" }));
+  expect(await screen.findByText("사용량 예약이 남지 않았거나 이미 정산된 발송입니다. 갱신된 이력을 확인하세요.")).toBeInTheDocument();
+  expect(mockResolve).toHaveBeenCalledTimes(1);
 });
 
 test("상태 충돌이면 재요청하지 않고 서버의 최신 상태를 다시 표시한다", async () => {

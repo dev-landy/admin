@@ -20,6 +20,7 @@ export function AlimtalkResolutionModal({
   const { notification } = App.useApp();
   const { mutate: resolve, isPending } = useResolveAlimtalk();
   const isReady = alimtalk?.status === "READY";
+  const isUnknown = alimtalk?.status === "UNKNOWN";
 
   function handleSubmit(values: FormValues) {
     if (!alimtalk || isPending) return;
@@ -45,7 +46,9 @@ export function AlimtalkResolutionModal({
           notification.error({
             title: problem?.title ?? "알림톡 종결 실패",
             description: problem?.type.endsWith("alimtalk-not-pending")
-              ? "상태가 변경되었거나 이미 종결된 요청입니다. 갱신된 이력을 확인하세요."
+              ? isUnknown
+                ? "사용량 예약이 남지 않았거나 이미 정산된 발송입니다. 갱신된 이력을 확인하세요."
+                : "상태가 변경되었거나 이미 종결된 요청입니다. 갱신된 이력을 확인하세요."
               : problem?.detail,
           });
           if (problem?.type.endsWith("alimtalk-not-pending")) onClose();
@@ -78,7 +81,9 @@ export function AlimtalkResolutionModal({
             title={isReady ? "제출 전 요청을 미발송으로 종료합니다" : "공급자 콘솔에서 확인한 결과로 종결하세요"}
             description={isReady
               ? "FAILED로 종료하며 새 발송은 하지 않습니다. 종결 후에도 같은 날 재요청은 계속 차단됩니다."
-              : "새 발송은 하지 않으며, 같은 날 재요청은 계속 차단됩니다."}
+              : isUnknown
+                ? "사용량 예약이 남은 접수 불명 건만 확정할 수 있습니다. SENT는 사용량을 소비하고 FAILED는 예약 횟수를 돌려줍니다. 새 발송은 하지 않으며 같은 날 재요청은 계속 차단됩니다."
+                : "새 발송은 하지 않으며, 같은 날 재요청은 계속 차단됩니다."}
             style={{ marginBottom: 16 }}
           />
           <Descriptions
@@ -109,7 +114,8 @@ export function AlimtalkResolutionModal({
                 options={isReady ? [{ label: "FAILED · 미발송 종료", value: "FAILED" }] : [
                   { label: "SENT · 공급자 접수 확인", value: "SENT" },
                   { label: "FAILED · 미접수 확인", value: "FAILED" },
-                  { label: "UNKNOWN · 접수 여부 불명", value: "UNKNOWN" },
+                  // 접수 불명을 다시 접수 불명으로 닫으면 예약이 남은 채 바뀌는 것이 없다.
+                  ...(isUnknown ? [] : [{ label: "UNKNOWN · 접수 여부 불명", value: "UNKNOWN" as const }]),
                 ]}
               />
             </Form.Item>
