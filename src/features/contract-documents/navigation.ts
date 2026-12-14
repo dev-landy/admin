@@ -1,6 +1,6 @@
 import { fetchContractDocuments } from "./api";
 import { optionalPositiveInteger, optionalDate } from "@/lib/navigation/listParams";
-import type { ContractDocument, ContractDocumentListFilters } from "./types";
+import type { ContractDocument, ContractDocumentListFilters, ContractDocumentListStatus } from "./types";
 
 const LIST_PATH = "/contract-documents";
 function positiveInteger(value: string | null, fallback: number, max: number) {
@@ -32,11 +32,15 @@ export function contractReviewPosition(value: string | null, size: number) {
   return Number.isSafeInteger(position) && position >= 0 && position < size ? position : 0;
 }
 
-/** 연속 검수도 사용자가 좁힌 대기열 안에서 다음 문서를 찾는다. */
-export function contractListFilters(params: URLSearchParams): ContractDocumentListFilters {
+// 대기 문서는 아직 등록 임차인·처리 결과·처리 완료일이 없다. 완료 목록의 조건이 대기 목록 주소나 반환 경로에 남아도
+// (완료 목록에서 문서 ID로 대기 문서를 연 경우 등) 대기열이 비어 보이지 않게 뺀다.
+const COMPLETED_ONLY_FILTERS = { tenantId: undefined, documentStatus: undefined, updatedFrom: undefined, updatedTo: undefined };
+
+/** 목록 주소의 조건을 읽는다. 연속 검수도 사용자가 좁힌 대기열 안에서 다음 문서를 찾는다. */
+export function contractListFilters(params: URLSearchParams, status: ContractDocumentListStatus): ContractDocumentListFilters {
   const documentStatus = params.get("documentStatus");
   const uploadId = params.get("uploadId");
-  return {
+  const filters: ContractDocumentListFilters = {
     userId: optionalPositiveInteger(params.get("userId")),
     propertyId: optionalPositiveInteger(params.get("propertyId")),
     tenantId: optionalPositiveInteger(params.get("tenantId")),
@@ -47,6 +51,7 @@ export function contractListFilters(params: URLSearchParams): ContractDocumentLi
     updatedFrom: optionalDate(params.get("updatedFrom")),
     updatedTo: optionalDate(params.get("updatedTo")),
   };
+  return status === "PENDING" ? { ...filters, ...COMPLETED_ONLY_FILTERS } : filters;
 }
 
 function contractListSort(params: URLSearchParams): Pick<ContractDocumentListFilters, "sort"> {
@@ -61,12 +66,7 @@ export async function findNextPendingContract(documentId: string, returnPath: st
   const url = new URL(path, "https://admin.invalid");
   const page = positiveInteger(url.searchParams.get("page"), 1, 1_000_000);
   const size = positiveInteger(url.searchParams.get("size"), 20, 100);
-  // 완료 목록에서 문서 ID로 대기 문서를 열면 반환 경로에 완료 전용 필터가 남는다. 대기열에는 그 필터가 맞는 문서가 없다.
-  // 대기 문서는 아직 등록 임차인이 없으므로 임차인 필터도 완료 전용이다.
-  const filters = {
-    ...contractListFilters(url.searchParams), tenantId: undefined, documentStatus: undefined, updatedFrom: undefined, updatedTo: undefined,
-    ...contractListSort(url.searchParams),
-  };
+  const filters = { ...contractListFilters(url.searchParams, "PENDING"), ...contractListSort(url.searchParams) };
   let result = await fetchContractDocuments("PENDING", page, size, filters);
   const maxPage = Math.max(1, Math.ceil(result.totalElements / size));
   let currentPage = page;

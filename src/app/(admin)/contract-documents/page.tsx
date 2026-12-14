@@ -69,7 +69,7 @@ function ContractDocumentsPageContent() {
     listParams.get("status") === "completed" ? "COMPLETED" : "PENDING";
   const page = Number(listParams.get("page") ?? "1");
   const pageSize = Number(listParams.get("size") ?? "20");
-  const filters = contractListFilters(listParams);
+  const filters = contractListFilters(listParams, listStatus);
   const { userId, propertyId, tenantId, uploadId, documentStatus, createdFrom, createdTo, updatedFrom, updatedTo } = filters;
   useEffect(() => {
     filterForm.setFieldsValue({ userId, propertyId, tenantId, uploadId, documentStatus,

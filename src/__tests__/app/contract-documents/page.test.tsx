@@ -150,6 +150,15 @@ test("계약서 조회 전 임대인·건물을 바꾸면 이전 관계를 해�
   await waitFor(() => expect(mockPush).toHaveBeenLastCalledWith("?status=completed&page=1&size=50&userId=19&propertyId=21"));
 });
 
+test("대기 목록 주소에 직접 들어온 완료 전용 조건은 조회와 적용한 필터에 쓰지 않는다", () => {
+  mockQuery = "page=1&size=50&userId=12&tenantId=9&documentStatus=REGISTERED&updatedFrom=2026-10-04&updatedTo=2026-10-05";
+  renderPage();
+  expect(useDocuments).toHaveBeenLastCalledWith("PENDING", 1, 50, { ...emptyFilters, userId: 12 });
+  const summary = screen.getByRole("status", { name: "적용한 필터" });
+  expect(within(summary).getByText("유저: #12")).toBeInTheDocument();
+  expect(within(summary).queryByText(/임차인|상태|완료/)).not.toBeInTheDocument();
+});
+
 test("완료에서 대기 탭으로 바꿀 때 임차인 등 완료 전용 조건을 지우고 사용자·건물·요청 기간을 유지한다", () => {
   mockQuery = "status=completed&page=2&size=50&userId=12&propertyId=8&tenantId=30&createdFrom=2026-10-01&documentStatus=REJECTED&updatedFrom=2026-10-04&updatedTo=2026-10-05";
   const view = renderPage();
