@@ -5,7 +5,7 @@ import { Alert, Button, Form, Input, Modal, Select, Space, Tag, Typography } fro
 import type { RefSelectProps } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 
-import { useUserProperties } from "@/features/properties/hooks";
+import { isActiveProperty, useUserProperties } from "@/features/properties/hooks";
 import type { UserPropertySummary } from "@/features/properties/types";
 import { parseProblemDetail } from "@/lib/api/problem";
 import type { ContractPropertyValues, RegisterContractDocumentRequest } from "../types";
@@ -30,7 +30,7 @@ export function toContractPropertyRequest(selection: ContractPropertySelection, 
 /** 건물 수정은 다시 읽은 건물 목록의 값이 관리자가 보고 고친 서버 값과 같을 때만 보낼 수 있다. */
 export function isPropertyUpdateCurrent(selection: ContractPropertySelection, properties: readonly UserPropertySummary[]) {
   if (selection.kind !== "existing" || !selection.update) return true;
-  const latest = properties.find((property) => property.propertyId === selection.propertyId);
+  const latest = properties.find((property) => property.propertyId === selection.propertyId && isActiveProperty(property));
   return latest !== undefined && sameProperty(normalizeProperty(latest), selection.update.base);
 }
 
@@ -90,7 +90,8 @@ export function ContractDocumentPropertyField({ userId, value, onChange, onAvail
   disabled: boolean;
 }) {
   const query = useUserProperties(userId);
-  const properties = query.data?.properties ?? [];
+  // 삭제된 건물은 고르거나 고쳐 등록할 수 없다. 서버도 삭제된 건물로 등록하면 404로 거절한다.
+  const properties = (query.data?.properties ?? []).filter(isActiveProperty);
   const original = value.kind === "existing" ? properties.find((property) => property.propertyId === value.propertyId) : undefined;
   const latest = original && normalizeProperty(original);
   const building = value.kind === "new" ? value.newProperty : value.update?.values ?? original;

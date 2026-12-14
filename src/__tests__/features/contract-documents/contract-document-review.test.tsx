@@ -620,6 +620,10 @@ test.each([
     "건물 정보가 바뀌어 등록하지 않았습니다.", "정보 수정에서 최신 정보로 다시 입력하거나 되돌린 뒤 등록해 주세요.", "수정 예정인 건물 정보가 최신 정보와 다릅니다."],
   ["건물 정보 조회 실패", () => mockProperties.mockRejectedValue(problem(500, "서버 내부에 오류가 발생했습니다")),
     "건물 정보를 확인하지 못해 등록하지 않았습니다.", "서버 내부에 오류가 발생했습니다", "건물 정보를 불러오지 못했습니다."],
+  // 탈퇴한 유저의 목록처럼 삭제된 건물이 같은 이름·주소와 보존 정보로 남아 있다.
+  ["삭제된 건물 정보", () => mockProperties.mockResolvedValue({ properties: [
+    { ...PROPERTIES[0], address: undefined, activeTenantCount: 0, deletedAt: "2026-12-01T09:00:00", retainedTenantCount: 0 }, PROPERTIES[1],
+  ] }), "건물 정보가 바뀌어 등록하지 않았습니다.", "정보 수정에서 최신 정보로 다시 입력하거나 되돌린 뒤 등록해 주세요.", "등록할 건물을 선택하거나 새 건물을 추가해 주세요."],
 ])("등록할 때 다시 읽은 %s는 화면에 남은 이전 값으로 건물을 고치지 않고 알린다", async (_label, changeServer, title, detail, fieldNotice) => {
   mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
   mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });

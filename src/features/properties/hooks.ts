@@ -51,6 +51,11 @@ export function samePropertyAddress(left?: string | null, right?: string | null)
   return (left?.trim() || null) === (right?.trim() || null);
 }
 
+/** 탈퇴한 유저의 건물 목록은 삭제된 건물도 보존 정보와 함께 돌려준다. 고치거나 등록에 쓸 수 있는 건물은 삭제되지 않은 건물이다. */
+export function isActiveProperty(property: Pick<UserPropertySummary, "deletedAt">) {
+  return property.deletedAt == null;
+}
+
 function sameProperty(left: PropertyInfo, right: PropertyInfo) {
   return left.name.trim() === right.name.trim() && samePropertyAddress(left.address, right.address);
 }
@@ -68,7 +73,7 @@ export function useUpdateProperty() {
     }) => {
       let latest: UserPropertySummary | undefined;
       try {
-        latest = (await fetchUserProperties(userId)).properties.find((property) => property.propertyId === propertyId && !property.deletedAt);
+        latest = (await fetchUserProperties(userId)).properties.find((property) => property.propertyId === propertyId && isActiveProperty(property));
       } catch (error) {
         throw new PropertyEditCheckError(undefined, error);
       }

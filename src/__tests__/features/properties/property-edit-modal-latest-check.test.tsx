@@ -205,7 +205,7 @@ test.each([
     "건물 정보를 확인하지 못해 저장하지 않았습니다.", "서버 내부에 오류가 발생했습니다.", false],
   ["건물이 없어졌으면", () => mockFetchUserProperties.mockResolvedValue({ properties: [OTHER] }),
     "건물을 찾을 수 없어 저장하지 않았습니다.", "삭제된 건물일 수 있으니 목록을 다시 확인해 주세요.", true],
-  ["건물이 삭제됐으면", () => serverReturns({ deletedAt: "2026-12-01T09:00:00", retainedTenantCount: 1 }),
+  ["건물이 삭제됐으면", () => serverReturns({ activeTenantCount: 0, deletedAt: "2026-12-01T09:00:00", retainedTenantCount: 0 }),
     "건물을 찾을 수 없어 저장하지 않았습니다.", "삭제된 건물일 수 있으니 목록을 다시 확인해 주세요.", true],
 ] as const)("저장 직전에 다시 읽은 건물 정보를 %s 저장하지 않고 창을 닫지 않는다", async (_label, arrange, title, description, invalidated) => {
   arrange();
