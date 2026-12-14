@@ -309,6 +309,22 @@ test("발송 중 화면을 떠나면 응답을 잃은 결과는 돌아와 같은
   expect(screen.getByText("같은 내용을 다시 보내면 인앱 알림과 푸시가 한 번 더 발송됩니다.")).toBeInTheDocument();
   expect(screen.queryByText("발송 결과를 확인하지 못했습니다.")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "다시 발송" })).toBeInTheDocument();
+
+  // 이 창에서 다시 보낸 발송이 성공하면 결과를 바로 알리고 이전 결과는 지운다. 다시 열면 같은 유저에게도 일반 발송이다.
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "점검 안내" } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "오후 2시 점검" } });
+  fireEvent.click(screen.getByRole("button", { name: "다시 발송" }));
+  await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(3));
+  await act(async () => settle.resolve({ ...RESULT, sent: 1 }));
+  expect(await screen.findByText("알림 발송 완료")).toBeInTheDocument();
+  expect(onClose).toHaveBeenCalledTimes(1);
+  rerenderPage(<SendNotificationModal open={false} onClose={onClose} />);
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  rerenderPage(<SendNotificationModal open onClose={onClose} />);
+  fireEvent.change(await screen.findByLabelText("유저 ID"), { target: { value: "12" } });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(screen.queryByText("이전 발송을 완료했습니다.")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "발송" })).toBeInTheDocument();
 });
 
 test.each([
@@ -326,9 +342,11 @@ test.each([
   await act(async () => finish());
   expect(screen.queryByText(title)).not.toBeInTheDocument();
 
+  // 입력한 유저 ID가 안내에 반영되기 전에 누른 발송은 보내지 않고 이전 결과와 「다시 발송」부터 보여 준다.
   rerenderPage(<SendNotificationModal open onClose={onClose} />);
-  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
+  fillAndSend();
   const alert = (await screen.findByText("이전 발송 결과를 확인하세요.")).closest(".ant-alert") as HTMLElement;
+  expect(mockSend).toHaveBeenCalledTimes(1);
   expect(alert).toHaveClass("ant-alert-warning");
   expect(within(alert).getByText(title)).toBeInTheDocument();
   expect(within(alert).getByText(guidance)).toBeInTheDocument();
