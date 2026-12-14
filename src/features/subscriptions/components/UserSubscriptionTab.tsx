@@ -6,13 +6,20 @@ import { QueryErrorAlert } from "@/components/QueryErrorAlert";
 import { parseProblemDetail } from "@/lib/api/problem";
 import { formatSubscriptionTime as time } from "../format";
 import { useSubscription, useSubscriptionOperations } from "../hooks";
-import type { SubscriptionEnvironment, SubscriptionGrant } from "../types";
+import type { SubscriptionEnvironment, SubscriptionGrant, SubscriptionSync } from "../types";
 import { SubscriptionGrantDialog } from "./SubscriptionGrantDialog";
 import { SubscriptionRevokeDialog } from "./SubscriptionRevokeDialog";
 
 const environmentLabel = (value: SubscriptionEnvironment) => value === "PRODUCTION" ? "운영" : "Sandbox";
 const sourceLabels: Record<string, string> = { REVENUECAT: "스토어 구독", SERVER_GRANT: "서버 지급" };
 const renewalLabels: Record<string, string> = { WILL_RENEW: "자동 갱신 예정", WILL_NOT_RENEW: "자동 갱신 해제", UNKNOWN: "갱신 여부 미확인" };
+
+// 서버는 대기·재시도 상태만 다음 시도 시각에 처리한다. 성공·실패 한도 초과·중단 상태에 남은 시각은 지난 처리의
+// 기록이라 그대로 보여 주면 예정된 시도로 오해한다.
+function nextAttemptLabel(sync: SubscriptionSync) {
+  if (sync.state === "PENDING" || sync.state === "RETRY") return time(sync.nextAttemptAt);
+  return sync.state === "PROCESSING" ? "처리 중" : "예정 없음";
+}
 
 export function UserSubscriptionTab({ userId, email, readOnly = false }: { userId: number; email: string; readOnly?: boolean }) {
   const query = useSubscription(userId);
@@ -87,7 +94,7 @@ export function UserSubscriptionTab({ userId, email, readOnly = false }: { userI
             <Descriptions column={1} size="small" items={[
               { key: "generation", label: "반영 / 요청 차수", children: `${sync.appliedGeneration} / ${sync.requestedGeneration}` },
               { key: "last", label: "최근 성공 (한국 시간)", children: time(sync.lastSuccessAt) },
-              { key: "next", label: "다음 시도 (한국 시간)", children: time(sync.nextAttemptAt) },
+              { key: "next", label: "다음 시도 (한국 시간)", children: nextAttemptLabel(sync) },
               { key: "error", label: "실패 횟수 / 오류", children: `${sync.attempts} / ${sync.lastErrorCode ?? "없음"}` },
             ]} />
           </Card>)}

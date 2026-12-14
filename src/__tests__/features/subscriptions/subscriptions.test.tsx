@@ -185,8 +185,9 @@ test("읽기 전용 전환 뒤 이미 열린 지급 창에서 요청하지 않�
 });
 
 test("화면 조회 자체는 재확인을 요청하지 않고 명시 동작은 운영 환경으로 한 번 요청한다", async () => {
-  const reconcile = jest.mocked(api.reconcileSubscription).mockResolvedValue({ environment: "PRODUCTION", state: "SUCCEEDED",
-    requestedGeneration: 1, appliedGeneration: 1, nextAttemptAt: "2026-10-05T00:00:00Z", attempts: 0, lastSuccessAt: "2026-10-05T00:00:00Z" });
+  // 재확인 요청 직후 서버는 새 차수를 대기 상태로 돌려준다.
+  const reconcile = jest.mocked(api.reconcileSubscription).mockResolvedValue({ environment: "PRODUCTION", state: "PENDING",
+    requestedGeneration: 1, appliedGeneration: 0, nextAttemptAt: "2026-10-05T00:00:00Z", attempts: 0 });
   mountTab();
   await screen.findByText("Pro 이용 중");
   expect(reconcile).not.toHaveBeenCalled();
@@ -194,6 +195,28 @@ test("화면 조회 자체는 재확인을 요청하지 않고 명시 동작은 
   await waitFor(() => expect(reconcile).toHaveBeenCalledWith(7, "PRODUCTION"));
   await screen.findByText("스토어 재확인을 요청했습니다.");
   expect(fetchSubscription.mock.calls.length).toBeGreaterThan(1);
+});
+
+test.each([
+  ["PENDING", true, ""],
+  ["RETRY", true, ""],
+  ["PROCESSING", false, "처리 중"],
+  ["SUCCEEDED", false, "예정 없음"],
+  ["DEAD", false, "예정 없음"],
+  ["STOPPED", false, "예정 없음"],
+] as const)("스토어 동기화가 %s이면 서버가 그 시각에 다시 처리할 때만 다음 시도 시각을 보여 준다", async (state, scheduled, label) => {
+  const nextAttemptAt = "2026-10-05T00:00:00Z";
+  fetchSubscription.mockResolvedValue(detail({ syncStatuses: [{ environment: "PRODUCTION", state,
+    requestedGeneration: 2, appliedGeneration: 1, nextAttemptAt, attempts: 1 }] }));
+  mountTab();
+  await screen.findByText("Pro 이용 중");
+  fireEvent.click(screen.getByText("스토어 동기화 상태"));
+  const card = (await screen.findByText(`운영 · ${state}`)).closest(".ant-card") as HTMLElement;
+  if (scheduled) expect(within(card).getByText(formatSubscriptionTime(nextAttemptAt))).toBeInTheDocument();
+  else {
+    expect(within(card).getByText(label)).toBeInTheDocument();
+    expect(within(card).queryByText(formatSubscriptionTime(nextAttemptAt))).not.toBeInTheDocument();
+  }
 });
 
 test("회수 이력에서도 스토어 취소 동작을 제공하지 않는다", async () => {
