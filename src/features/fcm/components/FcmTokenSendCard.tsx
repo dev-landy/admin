@@ -119,13 +119,15 @@ export function FcmTokenSendCard() {
         // 확인한 뒤 토큰이 비활성화됐거나 다른 유저의 기기가 되어 서버가 아무것도 만들지 않았다. 같은 대상으로 다시
         // 보내지 않도록 확인을 닫고, 발송 훅이 다시 불러오는 등록 기기 목록에서 대상을 고르게 한다. 메시지 초안은 유지한다.
         setConfirmation(null);
-        notification.error({ title: "등록 토큰 테스트 발송 실패", description: `${problem.detail} 인앱 알림도 저장하지 않았습니다. 등록 기기 목록을 다시 불러오니 발송 대상을 다시 확인하세요.` });
+        notification.error({ title: "등록 토큰 테스트 발송 실패", description: <><div>{problem.detail}</div>
+          <div>인앱 알림도 저장하지 않았습니다. 등록 기기 목록을 다시 불러오니 발송 대상을 다시 확인하세요.</div></> });
         return;
       }
       if (problem?.type === FCM_FAILED_PROBLEM_TYPE) {
         // 인앱 알림은 이미 저장됐고 푸시만 실패했다. 확인 창을 닫아 중복 저장을 알고 다시 확인한 뒤에만 재발송하게 한다.
         setConfirmation(null);
-        notification.error({ title: "등록 토큰 테스트 푸시 발송 실패", description: `${problem.detail} 인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.` });
+        notification.error({ title: "등록 토큰 테스트 푸시 발송 실패", description: <><div>{problem.detail}</div>
+          <div>인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.</div></> });
         return;
       }
       if (problem == null || problem.status >= 500) {

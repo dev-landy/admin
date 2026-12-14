@@ -132,7 +132,8 @@ test("확인 뒤 토큰이 다른 유저의 기기가 되어 거절되면 이유
   await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "발송" })); });
   expect(mockSend).toHaveBeenCalledTimes(1);
   expect(mockSend).toHaveBeenCalledWith({ fcmTokenId: 12, expectedUserId: 77, title: "테스트", body: "본문" });
-  expect(await screen.findByText(/^FCM 토큰을 찾을 수 없습니다\. 인앱 알림도 저장하지 않았습니다\./)).toBeInTheDocument();
+  expect(await screen.findByText("FCM 토큰을 찾을 수 없습니다.")).toBeInTheDocument();
+  expect(screen.getByText("인앱 알림도 저장하지 않았습니다. 등록 기기 목록을 다시 불러오니 발송 대상을 다시 확인하세요.")).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" })).not.toBeInTheDocument());
   // 다시 불러온 목록에 토큰이 없으므로 같은 대상으로는 다시 발송할 수 없고, 메시지 초안은 남는다.
   expect(await screen.findByText("이 유저의 활성 등록 기기가 없습니다.")).toBeVisible();

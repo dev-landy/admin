@@ -56,14 +56,16 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
             if (p?.type === FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE) {
               // 창을 연 뒤 토큰이 비활성화됐거나 다른 유저의 기기가 되어 서버가 아무것도 만들지 않았다. 같은 토큰으로
               // 다시 보내지 않도록 창을 닫고, 발송 훅이 다시 불러오는 토큰 목록에서 대상을 고르게 한다.
-              notification.error({ title: "테스트 발송 실패", description: `${p.detail} 인앱 알림도 저장하지 않았습니다. 토큰 목록을 다시 불러오니 발송할 토큰을 다시 확인하세요.` });
+              notification.error({ title: "테스트 발송 실패", description: <><div>{p.detail}</div>
+                <div>인앱 알림도 저장하지 않았습니다. 토큰 목록을 다시 불러오니 발송할 토큰을 다시 확인하세요.</div></> });
               form.resetFields();
               onClose();
               return;
             }
             if (p?.type === FCM_FAILED_PROBLEM_TYPE) {
               // 인앱 알림은 이미 저장됐고 푸시만 실패했다. 초안은 남기되 다시 보내면 알림이 중복된다는 점을 알린다.
-              notification.error({ title: "테스트 푸시 발송 실패", description: `${p.detail} 인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.` });
+              notification.error({ title: "테스트 푸시 발송 실패", description: <><div>{p.detail}</div>
+                <div>인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.</div></> });
               return;
             }
             // 4xx는 저장 전에 거절된 요청이다. 서버 오류나 응답 유실이면 인앱 알림이 이미 저장됐을 수 있다.

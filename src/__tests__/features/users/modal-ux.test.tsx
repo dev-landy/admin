@@ -67,7 +67,8 @@ test("FCM 토큰이 다른 유저의 기기가 되어 거절되면 이유를 알
     mockSend.mock.calls[0][1].onError(notFound);
     mockSend.mock.calls[0][1].onSettled();
   });
-  expect(await screen.findByText(/^FCM 토큰을 찾을 수 없습니다\. 인앱 알림도 저장하지 않았습니다\./)).toBeInTheDocument();
+  expect(await screen.findByText("FCM 토큰을 찾을 수 없습니다.")).toBeInTheDocument();
+  expect(screen.getByText("인앱 알림도 저장하지 않았습니다. 토큰 목록을 다시 불러오니 발송할 토큰을 다시 확인하세요.")).toBeInTheDocument();
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
