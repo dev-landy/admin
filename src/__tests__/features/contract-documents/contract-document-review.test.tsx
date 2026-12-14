@@ -1455,16 +1455,46 @@ test.each(["최초 등록", "중복 승인 재시도"] as const)("%s 전에 건�
   }
   await waitFor(() => expect(resolveCheck).toBeDefined());
   leaveReview();
-  // 사용자 상세에서 주소를 고치고 다시 읽은 목록이다. 이탈한 검수 화면의 확인 결과는 이보다 오래됐다.
+  // 사용자 상세에서 주소를 고친 뒤 건물 목록을 다시 읽는 중이다. 이탈한 검수 화면의 확인 결과는 이보다 오래됐으므로
+  // 그 조회를 취소하거나 결과를 덮지 않는다.
   const newer = { properties: [{ ...PROPERTIES[0], address: "서울시 최신 주소" }, PROPERTIES[1]] };
-  client.setQueryData(propertyKeys.user(DOCUMENT.userId), newer);
+  let releaseOther: (() => void) | undefined;
+  const otherFetch = client.fetchQuery({
+    queryKey: propertyKeys.user(DOCUMENT.userId),
+    queryFn: () => new Promise<typeof newer>((resolve) => { releaseOther = () => resolve(newer); }),
+  });
   await act(async () => {
     resolveCheck!();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
+  expect(client.isFetching({ queryKey: propertyKeys.user(DOCUMENT.userId) })).toBe(1);
+  await act(async () => {
+    releaseOther!();
+    await otherFetch;
+  });
   expect(mockRegister).toHaveBeenCalledTimes(path === "최초 등록" ? 0 : 1);
   expect(client.getQueryData(propertyKeys.user(DOCUMENT.userId))).toEqual(newer);
   expect(onBack).not.toHaveBeenCalled();
+});
+
+test("건물을 확인하는 동안 검수 화면을 떠난 뒤 확인이 실패하면 등록하지 않고 다른 화면의 건물 목록을 다시 조회하게 하지 않는다", async () => {
+  mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
+  await prepareRegistration();
+  await applyProperty("바뀐 이름", "");
+  let failCheck: (() => void) | undefined;
+  mockProperties.mockImplementationOnce(() => new Promise((_resolve, reject) => {
+    failCheck = () => reject(new AxiosError("Network Error", AxiosError.ERR_NETWORK));
+  }));
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(failCheck).toBeDefined());
+  leaveReview();
+  await act(async () => {
+    failCheck!();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(client.getQueryState(propertyKeys.user(DOCUMENT.userId))?.isInvalidated).toBe(false);
+  expect(mockRegister).not.toHaveBeenCalled();
+  expect(screen.queryByText("건물 정보를 확인하지 못해 등록하지 않았습니다.")).not.toBeInTheDocument();
 });
 
 // 같은 계약서를 다시 연 화면이 등록 결과를 반영한 상세를 받기 전에 검수 대기 입력을 열면, 상세가 오는 순간 입력한 값이
