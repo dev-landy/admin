@@ -21,7 +21,8 @@ function isNumber(value: unknown): value is number {
 }
 
 // 빌드 번호 제약을 입력 아래 표시하고 같은 제약을 규칙으로도 막는다.
-// 상한을 넘는 값은 입력한 그대로 두고 저장 전에 거절해 다른 번호로 바뀐 채 저장되지 않게 한다.
+// 범위를 벗어나거나 소수인 값은 입력한 그대로 두고 저장 전에 거절한다. blur 때 값을 다듬으면
+// 최소 지원 빌드 40.9가 41로 저장되어 빌드 40 사용자가 강제 업데이트 대상이 된다.
 function buildNumberRules(requiredMessage: string): FormRule[] {
   return [
     { required: true, message: requiredMessage },
@@ -206,7 +207,7 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
                     name="latestBuildNumber"
                     rules={buildNumberRules("최신 빌드 번호를 입력하세요.")}
                   >
-                    <InputNumber min={MIN_BUILD_NUMBER} precision={0} style={{ width: "100%" }} />
+                    <InputNumber style={{ width: "100%" }} />
                   </Form.Item>
                   <Form.Item
                     label="최소 지원 빌드 번호"
@@ -228,7 +229,7 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
                       }),
                     ]}
                   >
-                    <InputNumber min={MIN_BUILD_NUMBER} precision={0} style={{ width: "100%" }} />
+                    <InputNumber style={{ width: "100%" }} />
                   </Form.Item>
               </FormFieldGrid>
             </div>

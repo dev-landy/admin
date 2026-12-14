@@ -168,6 +168,24 @@ test("빌드 번호가 정수가 아니거나 비어 있으면 저장하지 않�
   expect(mockUpdate).not.toHaveBeenCalled();
 });
 
+test.each([
+  [MIN_BUILD_LABEL, "40.9"],
+  [MIN_BUILD_LABEL, "0"],
+  [LATEST_BUILD_LABEL, "2147483647.4"],
+])("%s에 %s를 넣고 blur해도 다른 번호로 바꾸지 않고 저장 전에 거절한다", async (label, value) => {
+  const dialog = await openModal();
+  const input = within(dialog).getByLabelText(label);
+
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value } });
+  fireEvent.blur(input);
+  fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+
+  expect(await within(dialog).findByText("1 이상의 정수를 입력하세요.")).toBeInTheDocument();
+  expect(input).toHaveValue(value);
+  expect(mockUpdate).not.toHaveBeenCalled();
+});
+
 test("빌드 번호가 서버의 정수 상한을 넘으면 입력값을 바꾸지 않고 저장을 막으며 상한값은 저장한다", async () => {
   const dialog = await openModal();
   const latestBuild = within(dialog).getByLabelText(LATEST_BUILD_LABEL);
