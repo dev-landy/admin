@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosHeaders, CanceledError, type InternalAxiosRequestConfig } from "axios";
-import { QueryClient } from "@tanstack/react-query";
+import { MutationObserver, onlineManager, QueryClient } from "@tanstack/react-query";
 
 import { getQueryClient } from "@/lib/query/get-query-client";
 
@@ -101,4 +101,19 @@ test("조회 코드 자체의 오류는 같은 실행을 반복하지 않는다"
   const { adapter, result } = lookup(() => new Error("invalid query implementation"));
   await expect(result).rejects.toThrow("invalid query implementation");
   expect(adapter).toHaveBeenCalledTimes(1);
+});
+
+test("연결이 끊겼다고 관리자 명령을 보류하지 않아 화면을 떠난 뒤 연결이 돌아올 때 보내지 않는다", async () => {
+  const commandClient = new QueryClient({ defaultOptions: getQueryClient().getDefaultOptions() });
+  const command = jest.fn().mockRejectedValue(new AxiosError("Network Error", "ERR_NETWORK"));
+  onlineManager.setOnline(false);
+  try {
+    const sending = new MutationObserver(commandClient, { mutationFn: command }).mutate(undefined).catch(() => undefined);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(command).toHaveBeenCalledTimes(1);
+    await sending;
+  } finally {
+    onlineManager.setOnline(true);
+    commandClient.clear();
+  }
 });

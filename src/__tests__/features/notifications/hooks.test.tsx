@@ -2,13 +2,14 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import { dispatchNotifications, fetchOutbox, requeueOutbox, sendCustomNotification } from "@/features/notifications/api";
+import { dispatchNotifications, fetchNotifications, fetchOutbox, requeueOutbox, sendCustomNotification } from "@/features/notifications/api";
 import {
-  useDispatchNotifications, useIsSendingCustomNotification, useOutbox, useRequeueOutbox, useSendCustomNotification,
+  useDispatchNotifications, useIsSendingCustomNotification, useNotifications, useOutbox, useRequeueOutbox, useSendCustomNotification,
 } from "@/features/notifications/hooks";
 
 jest.mock("@/features/notifications/api", () => ({
-  dispatchNotifications: jest.fn(), fetchOutbox: jest.fn(), requeueOutbox: jest.fn(), sendCustomNotification: jest.fn(),
+  dispatchNotifications: jest.fn(), fetchNotifications: jest.fn(), fetchOutbox: jest.fn(), requeueOutbox: jest.fn(),
+  sendCustomNotification: jest.fn(),
 }));
 
 function setup() {
@@ -83,5 +84,29 @@ test.each([false, true])("커스텀 알림 발송 실패=%s에도 저장됐을 �
   for (const key of [["notifications", "list"], ["notifications", "outbox"], ["users", 7, "fcm-tokens"], ["users", "list"]]) {
     expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   }
+  client.clear();
+});
+
+test("커스텀 알림 발송 결과는 열린 알림 목록의 재조회를 기다리지 않고 돌려줘 다른 화면의 발송 잠금도 바로 푼다", async () => {
+  const page = { notifications: [], page: 0, size: 20, totalElements: 0 };
+  let releaseList: (() => void) | undefined;
+  jest.mocked(fetchNotifications).mockResolvedValueOnce(page)
+    .mockImplementationOnce(() => new Promise((resolve) => { releaseList = () => resolve(page); }));
+  jest.mocked(sendCustomNotification).mockResolvedValue({ notificationId: 1, sent: 1, failed: 0, skipped: 0, alreadyClaimed: 0 });
+  const { client, wrapper } = setup();
+  const { result } = renderHook(() => ({
+    list: useNotifications({ page: 1, size: 20 }), send: useSendCustomNotification(), sending: useIsSendingCustomNotification(),
+  }), { wrapper });
+  await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+
+  let settled = false;
+  await act(async () => {
+    void result.current.send.mutateAsync({ userId: 7, title: "점검", body: "안내" }).then(() => { settled = true; });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(settled).toBe(true);
+  expect(result.current.sending).toBe(false);
+  expect(result.current.list.isFetching).toBe(true);
+  await act(async () => releaseList!());
   client.clear();
 });

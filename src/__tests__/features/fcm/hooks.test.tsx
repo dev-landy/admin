@@ -1,9 +1,9 @@
-import { act, renderHook } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { AxiosError, AxiosHeaders } from "axios";
 import type { ReactNode } from "react";
 import { sendToToken } from "@/features/fcm/api";
-import { useSendToToken } from "@/features/fcm/hooks";
+import { useIsSendingToToken, useSendToToken } from "@/features/fcm/hooks";
 import { userKeys } from "@/features/users/hooks";
 
 jest.mock("@/features/fcm/api", () => ({ ...jest.requireActual("@/features/fcm/api"), sendToToken: jest.fn() }));
@@ -63,4 +63,30 @@ test("확인한 유저의 토큰이 아니라고 거절되면 그 유저의 등�
   expect(client.getQueryState(confirmedUserTokens)?.isInvalidated).toBe(true);
   expect(client.getQueryState(otherUserTokens)?.isInvalidated).toBe(false);
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["notifications", "list"] });
+});
+
+test("테스트 발송 결과는 열린 알림 목록의 재조회를 기다리지 않고 돌려줘 다른 화면의 발송 잠금도 바로 푼다", async () => {
+  mockSend.mockResolvedValue({ messageId: "message-1" });
+  let releaseList: (() => void) | undefined;
+  const listFetch = jest.fn()
+    .mockResolvedValueOnce({ notifications: [] })
+    .mockImplementationOnce(() => new Promise((resolve) => { releaseList = () => resolve({ notifications: [] }); }));
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => ({
+    list: useQuery({ queryKey: ["notifications", "list", { page: 1 }], queryFn: listFetch }),
+    send: useSendToToken(), sending: useIsSendingToToken(),
+  }), { wrapper });
+  await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+
+  let settled = false;
+  await act(async () => {
+    void result.current.send.mutateAsync(REQUEST).then(() => { settled = true; });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(settled).toBe(true);
+  expect(result.current.sending).toBe(false);
+  expect(result.current.list.isFetching).toBe(true);
+  await act(async () => releaseList!());
+  client.clear();
 });

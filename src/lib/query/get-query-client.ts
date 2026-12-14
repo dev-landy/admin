@@ -12,6 +12,9 @@ function makeQueryClient(): QueryClient {
         retryDelay: queryRetryDelay,
         refetchOnWindowFocus: false,
       },
+      // 관리자 명령은 누른 화면에서 바로 보내거나 실패를 알린다. 연결이 끊겼다고 보류하면 화면을 떠난 뒤 연결이 돌아올
+      // 때 보내져, 보내기 직전에 확인한 건물 정보나 발송 대상이 그사이 바뀌었을 수 있다.
+      mutations: { networkMode: "always" },
     },
   });
 }

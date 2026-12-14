@@ -47,11 +47,12 @@ export function useSendCustomNotification() {
     mutationKey: customNotificationSendKey,
     mutationFn: (req: SendCustomNotificationRequest) => sendCustomNotification(req),
     // 서버는 알림과 outbox를 먼저 저장한 뒤 발송하므로 서버 오류나 응답 유실에도 저장됐을 수 있다. 결과와 관계없이
-    // 알림·outbox를 다시 불러오고, 발송이 무효 토큰을 지우므로 사용자 캐시도 갱신한다.
-    onSettled: () => Promise.all([
-      qc.invalidateQueries({ queryKey: ["notifications"] }),
-      qc.invalidateQueries({ queryKey: userKeys.all }),
-    ]),
+    // 알림·outbox를 다시 불러오고, 발송이 무효 토큰을 지우므로 사용자 캐시도 갱신한다. 발송 결과는 재조회를 기다리지
+    // 않고 돌려줘, 완료 안내와 다른 화면의 발송 잠금을 미루지 않는다.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
+      void qc.invalidateQueries({ queryKey: userKeys.all });
+    },
   });
 }
 
