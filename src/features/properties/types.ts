@@ -5,7 +5,8 @@ export type PropertySummary = {
   userId: number;
   userEmail: string;
   name: string;
-  address: string | null;
+  /** 주소가 없으면 서버가 생략한다. */
+  address?: string | null;
   activeTenantCount: number;
   createdAt: string;
   updatedAt: string;
@@ -44,7 +45,7 @@ export type UpdatePropertyResponse = {
   propertyId: number;
   userId: number;
   name: string;
-  address: string | null;
+  address?: string | null;
 };
 
 export type PropertyTenant = {

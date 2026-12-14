@@ -96,7 +96,8 @@ export function ContractDocumentPropertyField({ userId, value, onChange, onAvail
       setNewDraft(next);
       onChange({ kind: "new", newProperty: next });
     } else {
-      const draft = original?.name === next.name && original.address === next.address ? undefined : next;
+      // 서버는 주소가 없으면 응답에서 생략한다. 생략과 null을 같은 값으로 봐야 바꾸지 않은 건물을 수정 요청에 넣지 않는다.
+      const draft = original?.name === next.name && (original.address ?? null) === next.address ? undefined : next;
       setDrafts((previous) => ({ ...previous, [value.propertyId]: draft }));
       onChange({ kind: "existing", propertyId: value.propertyId, propertyUpdate: draft });
     }

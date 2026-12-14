@@ -36,8 +36,9 @@ const mockProperties = jest.mocked(fetchUserProperties);
 const mockUpdateProperty = jest.mocked(updateProperty);
 const mockQueue = jest.mocked(fetchContractDocuments);
 const PROPERTIES = [
-  { propertyId: 2, name: "내 건물", address: "서울시 원래 주소", isDefault: true, activeTenantCount: 1, createdAt: "2026-09-01", updatedAt: "2026-09-01" },
-  { propertyId: 3, name: "다른 건물", address: null, isDefault: false, activeTenantCount: 0, createdAt: "2026-09-01", updatedAt: "2026-09-01" },
+  { propertyId: 2, name: "내 건물", address: "서울시 원래 주소", activeTenantCount: 1, createdAt: "2026-09-01", updatedAt: "2026-09-01" },
+  // 주소가 없는 건물은 서버 응답에서 address가 생략된다.
+  { propertyId: 3, name: "다른 건물", activeTenantCount: 0, createdAt: "2026-09-01", updatedAt: "2026-09-01" },
 ];
 const onBack = jest.fn();
 let client: QueryClient;
@@ -407,6 +408,18 @@ test("해당 임대인의 건물을 선택해 등록하고 건물 목록과 초�
   fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
   await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(DOCUMENT.documentId, { ...VALUES, name: "수정 중인 이름", propertyId: 3 }));
   expect(mockUpdateProperty).not.toHaveBeenCalled();
+});
+
+test("주소가 생략된 건물의 정보 수정 창을 바꾸지 않고 적용하면 건물 수정 없이 등록한다", async () => {
+  mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
+  renderReview();
+  await applyDraft();
+  await selectProperty("다른 건물");
+  await applyProperty("다른 건물", "");
+  expect(screen.queryByText("수정 예정")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(DOCUMENT.documentId, { ...VALUES, propertyId: 3 }));
+  expect(mockRegister.mock.calls[0][1]).not.toHaveProperty("propertyUpdate");
 });
 
 test("건물 정보 수정은 초안으로 표시하고 되돌릴 수 있으며 등록할 때만 주소 비우기를 함께 전송한다", async () => {
