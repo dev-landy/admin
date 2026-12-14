@@ -1467,6 +1467,72 @@ test.each(["최초 등록", "중복 승인 재시도"] as const)("%s 전에 건�
   expect(onBack).not.toHaveBeenCalled();
 });
 
+// 같은 계약서를 다시 연 화면이 등록 결과를 반영한 상세를 받기 전에 검수 대기 입력을 열면, 상세가 오는 순간 입력한 값이
+// 사라진다. 이어받은 등록의 응답과 다시 받는 상세 조회를 따로 붙잡아 그 사이 입력 화면이 열리지 않는지 본다.
+test.each([
+  ["이어받은 등록이 성공하면", "success", "during"],
+  ["이어받은 등록의 응답을 잃으면", "lost", "during"],
+  ["등록이 성공한 뒤 다시 열면", "success", "after"],
+  ["등록 응답을 잃은 뒤 다시 열면", "lost", "after"],
+] as const)("%s 다시 받은 상세로만 입력을 연다", async (_label, outcome, reopen) => {
+  let settle: (() => void) | undefined;
+  mockRegister.mockImplementationOnce(() => new Promise((resolve, reject) => {
+    settle = () => outcome === "success"
+      ? resolve({ documentId: DOCUMENT.documentId, status: "REGISTERED", tenantId: TENANT.tenantId, uploadStatus: "SUBMITTED" })
+      : reject(new AxiosError("Network Error", AxiosError.ERR_NETWORK));
+  }));
+  await prepareRegistration();
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(settle).toBeDefined());
+  leaveReview();
+  // 이후 상세 조회는 붙잡아 둔다. 서버는 등록을 마쳤다.
+  let releaseDetail: (() => void) | undefined;
+  mockDocument.mockImplementation(() => new Promise((resolve) => {
+    releaseDetail = () => resolve({ ...DOCUMENT, status: "REGISTERED", tenantId: TENANT.tenantId });
+  }));
+  const reopenReview = () => rerenderPage(<ContractDocumentReview documentId={DOCUMENT.documentId} onBack={onBack} />);
+  if (reopen === "during") {
+    reopenReview();
+    expect(await screen.findByText("등록 결과를 확인하는 중입니다.")).toBeInTheDocument();
+    await act(async () => settle!());
+  } else {
+    await act(async () => settle!());
+    reopenReview();
+  }
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(screen.getByText(/^(등록 결과|최신 계약서 상태)를 확인하는 중입니다\.$/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "계약 등록" })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("세입자 이름")).not.toBeInTheDocument();
+
+  await act(async () => releaseDetail!());
+  await waitFor(() => expect(screen.getByLabelText("세입자 이름")).toHaveValue(TENANT.name));
+  expect(screen.queryByRole("button", { name: "계약 등록" })).not.toBeInTheDocument();
+  expect(onBack).not.toHaveBeenCalled();
+});
+
+test("다시 연 화면은 다시 받는 상세 조회가 실패하면 입력을 열지 않고, 다시 조회해 최신 상태를 받은 뒤 연다", async () => {
+  let settle: (() => void) | undefined;
+  mockRegister.mockImplementationOnce(() => new Promise((resolve) => {
+    settle = () => resolve({ documentId: DOCUMENT.documentId, status: "REGISTERED", tenantId: TENANT.tenantId, uploadStatus: "SUBMITTED" });
+  }));
+  await prepareRegistration();
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(settle).toBeDefined());
+  leaveReview();
+  await act(async () => settle!());
+  mockDocument.mockRejectedValueOnce(new AxiosError("Network Error", AxiosError.ERR_NETWORK));
+  rerenderPage(<ContractDocumentReview documentId={DOCUMENT.documentId} onBack={onBack} />);
+  expect(await screen.findByText("최신 계약서 상태를 확인하지 못해 입력을 열지 않았습니다.")).toBeInTheDocument();
+  expect(screen.getByText("최신 계약서 상태를 불러오지 못했습니다.")).toBeInTheDocument();
+  expect(screen.queryByLabelText("세입자 이름")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "계약 등록" })).not.toBeInTheDocument();
+
+  mockDocument.mockResolvedValue({ ...DOCUMENT, status: "REGISTERED", tenantId: TENANT.tenantId });
+  fireEvent.click(screen.getByRole("button", { name: "다시 조회" }));
+  await waitFor(() => expect(screen.getByLabelText("세입자 이름")).toHaveValue(TENANT.name));
+  expect(screen.queryByText("최신 계약서 상태를 확인하지 못해 입력을 열지 않았습니다.")).not.toBeInTheDocument();
+});
+
 test("다시 연 화면이 이어받은 등록이 실패하면 입력을 열고, 그 화면에서 다시 등록하는 동안에는 입력과 중복 확인을 그대로 둔다", async () => {
   let fail: (() => void) | undefined;
   mockRegister.mockImplementationOnce(() => new Promise((_, reject) => { fail = () => reject(conflict("등록할 수 없는 상태입니다.")); }));
