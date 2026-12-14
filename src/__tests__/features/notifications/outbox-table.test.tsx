@@ -97,6 +97,25 @@ test("발송 시각과 실패 내용을 상세에서 확인해도 재큐잉 요�
 });
 
 
+test("상세를 연 뒤 목록을 다시 받으면 최신 상태·건물 정보를 보여 주고 목록에서 빠지면 마지막으로 받은 정보임을 알린다", async () => {
+  const named: OutboxEvent = { ...events[3], tenantName: "김임차", propertyName: "행복빌라", roomNumber: "101호" };
+  const table = (rows: OutboxEvent[]) => <App><OutboxTable data={rows} loading={false} page={1} pageSize={20} total={rows.length}
+    onPageChange={jest.fn()} filters={{}} onFilterChange={mockFilterChange} /></App>;
+  const view = render(table([named]));
+  fireEvent.click(screen.getByRole("button", { name: "상세" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText("김임차 · 행복빌라 · 101호")).toBeInTheDocument();
+
+  view.rerender(table([{ ...named, propertyName: "새빌라", status: "PENDING" }]));
+  expect(dialog.getByText("김임차 · 새빌라 · 101호")).toBeInTheDocument();
+  expect(dialog.getByText("대기 · PENDING")).toBeInTheDocument();
+  expect(dialog.queryByText("지금 목록에 없어 마지막으로 불러온 정보를 보여 줍니다.")).not.toBeInTheDocument();
+
+  view.rerender(table([]));
+  expect(dialog.getByText("김임차 · 새빌라 · 101호")).toBeInTheDocument();
+  expect(dialog.getByText("지금 목록에 없어 마지막으로 불러온 정보를 보여 줍니다.")).toBeInTheDocument();
+});
+
 test("모바일 카드에서도 상세는 항상 열리고 불가한 재큐잉을 누르면 요청하지 않는다", async () => {
   mockViewport = "mobile";
   renderTable();

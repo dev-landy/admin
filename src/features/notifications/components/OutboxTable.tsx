@@ -4,12 +4,13 @@ import type { ListSortControl } from "@/lib/navigation/useListSort";
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { App, Button, Descriptions, Drawer, Input, Select, Tag, Typography } from "antd";
+import { Alert, App, Button, Descriptions, Drawer, Input, Select, Tag, Typography } from "antd";
 import type { TableColumnsType } from "antd";
 
 import { formatDateTime } from "@/lib/format/date";
 import { PagedTable } from "@/components/PagedTable";
 import { listDetailPath, relatedListPath } from "@/lib/navigation/listReturn";
+import { UNLISTED_SELECTION_NOTICE, useLatestSelection } from "@/lib/table/useLatestSelection";
 import { useAdminViewport } from "@/components/useAdminViewport";
 import { RecordCard } from "@/components/RecordCard";
 import { EntityCell } from "@/components/EntityCell";
@@ -50,7 +51,7 @@ export function OutboxTable({ sortControl, returnPath: sourceReturnPath, data, l
   const inFlight = useRef(new Set<number>());
   const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(new Set());
   const viewport = useAdminViewport();
-  const [selected, setSelected] = useState<OutboxEvent | null>(null);
+  const { selected, listed, select: setSelected } = useLatestSelection(data, (row) => row.notificationOutboxEventId);
 
   async function requeueEvent(record: OutboxEvent) {
     const id = record.notificationOutboxEventId;
@@ -151,6 +152,7 @@ export function OutboxTable({ sortControl, returnPath: sourceReturnPath, data, l
       emptyText={Object.values(filters).some((value) => value !== undefined) ? "조건에 맞는 발송 대기열이 없습니다. 필터를 초기화해 전체 내역을 확인하세요." : "등록된 푸시 발송 대기열이 없습니다."}
       ariaLabel="알림 발송 대기열" rowKey={(record) => String(record.notificationOutboxEventId)} />
     <Drawer title={selected ? `Outbox #${selected.notificationOutboxEventId}` : "발송 기록"} open={selected !== null} onClose={() => setSelected(null)} size="min(560px, 100vw)" destroyOnHidden>
+      {selected && !listed && <Alert type="info" showIcon style={{ marginBottom: 16 }} title={UNLISTED_SELECTION_NOTICE} />}
       {selected && <Descriptions layout={viewport === "mobile" ? "vertical" : "horizontal"} column={1} bordered size="small" items={[
         { key: "notification", label: "알림", children: `#${selected.notificationId}` },
         { key: "user", label: "유저", children: selected.userEmail ? `${selected.userEmail} · #${selected.userId}` : `#${selected.userId}` },

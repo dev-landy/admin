@@ -72,6 +72,25 @@ test("알림 row를 클릭하면 본문을 포함한 상세 정보를 표시한�
   expect(within(dialog).getByText("미읽음")).toBeInTheDocument();
 });
 
+test("상세를 연 뒤 목록을 다시 받으면 최신 건물 정보를 보여 주고 목록에서 빠지면 마지막으로 받은 정보임을 알린다", () => {
+  const named: Notification = { ...notification, tenantName: "김임차", propertyName: "행복빌라", roomNumber: "101" };
+  const table = (rows: Notification[]) => <NotificationTable data={rows} loading={false} page={1} pageSize={20} total={rows.length}
+    onPageChange={jest.fn()} filters={{}} onFilterChange={onFilterChange} />;
+  const view = render(table([named]));
+  fireEvent.click(screen.getByRole("button", { name: "보기" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("행복빌라 · 101호")).toBeInTheDocument();
+
+  view.rerender(table([{ ...named, propertyName: "새빌라", isRead: true }]));
+  expect(dialog.getByText("새빌라 · 101호")).toBeInTheDocument();
+  expect(dialog.getByText("읽음")).toBeInTheDocument();
+  expect(dialog.queryByText("지금 목록에 없어 마지막으로 불러온 정보를 보여 줍니다.")).not.toBeInTheDocument();
+
+  view.rerender(table([]));
+  expect(dialog.getByText("새빌라 · 101호")).toBeInTheDocument();
+  expect(dialog.getByText("지금 목록에 없어 마지막으로 불러온 정보를 보여 줍니다.")).toBeInTheDocument();
+});
+
 test("상세 정보도 목록과 같은 알림 유형 이름을 표시한다", () => {
   renderTable({ ...notification, type: "CONTRACT_STARTING" });
   fireEvent.click(screen.getByText("점검 안내").closest("tr")!);

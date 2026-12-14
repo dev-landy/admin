@@ -2,13 +2,13 @@
 
 import type { ListSortControl } from "@/lib/navigation/useListSort";
 
-import { useState } from "react";
 import Link from "next/link";
-import { Button, Descriptions, Drawer, Select, Tag, Typography } from "antd";
+import { Alert, Button, Descriptions, Drawer, Select, Tag, Typography } from "antd";
 import type { DescriptionsProps, TableColumnsType } from "antd";
 
 import { formatDateTime, formatTechnicalDateTime } from "@/lib/format/date";
 import { listDetailPath, relatedListPath } from "@/lib/navigation/listReturn";
+import { UNLISTED_SELECTION_NOTICE, useLatestSelection } from "@/lib/table/useLatestSelection";
 import { useAdminViewport } from "@/components/useAdminViewport";
 import { RecordCard } from "@/components/RecordCard";
 import { EntityCell } from "@/components/EntityCell";
@@ -65,7 +65,7 @@ export function NotificationTable({ sortControl, returnPath: sourceReturnPath,
   onFilterChange,
 }: Props) {
   const viewport = useAdminViewport();
-  const [selectedNotification, setSelectedNotification] = useState<Notification | null>(null);
+  const { selected: selectedNotification, listed, select: setSelectedNotification } = useLatestSelection(data, (row) => row.notificationId);
 
   const returnParams = new URLSearchParams({ page: String(page), size: String(pageSize) });
   for (const [key, value] of Object.entries(filters)) if (value !== undefined) returnParams.set(key, String(value));
@@ -211,6 +211,7 @@ export function NotificationTable({ sortControl, returnPath: sourceReturnPath,
         size="min(520px, 100vw)"
         destroyOnHidden
       >
+        {selectedNotification && !listed && <Alert type="info" showIcon style={{ marginBottom: 16 }} title={UNLISTED_SELECTION_NOTICE} />}
         <Descriptions bordered layout={viewport === "mobile" ? "vertical" : "horizontal"} column={1} size="small" items={detailItems} />
       </Drawer>
     </>

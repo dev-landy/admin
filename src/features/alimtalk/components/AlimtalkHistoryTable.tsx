@@ -4,12 +4,13 @@ import type { ListSortControl } from "@/lib/navigation/useListSort";
 
 import { useState } from "react";
 import Link from "next/link";
-import { Button, Descriptions, Drawer, Select, Tag, Typography } from "antd";
+import { Alert, Button, Descriptions, Drawer, Select, Tag, Typography } from "antd";
 import type { TableColumnsType } from "antd";
 
 import { DateFilterDropdown } from "@/components/DateFilterDropdown";
 import { IdFilterDropdown } from "@/components/IdFilterDropdown";
 import { listDetailPath } from "@/lib/navigation/listReturn";
+import { UNLISTED_SELECTION_NOTICE, useLatestSelection } from "@/lib/table/useLatestSelection";
 import { useAdminViewport } from "@/components/useAdminViewport";
 import { RecordCard } from "@/components/RecordCard";
 import { EntityCell } from "@/components/EntityCell";
@@ -96,7 +97,7 @@ export function AlimtalkHistoryTable({ sortControl, returnPath: sourceReturnPath
   onFilterChange,
 }: Props) {
   const viewport = useAdminViewport();
-  const [selected, setSelected] = useState<AlimtalkSummary | null>(null);
+  const { selected, listed, select: setSelected } = useLatestSelection(data, (row) => row.alimtalkId);
   const [resolving, setResolving] = useState<AlimtalkSummary | null>(null);
   const returnParams = new URLSearchParams({ page: String(page), size: String(pageSize) });
   for (const [key, value] of Object.entries(filters)) if (value !== undefined) returnParams.set(key, String(value));
@@ -196,6 +197,7 @@ export function AlimtalkHistoryTable({ sortControl, returnPath: sourceReturnPath
       />
       <AlimtalkResolutionModal alimtalk={resolving} onClose={() => setResolving(null)} />
       <Drawer title={selected ? `알림톡 #${selected.alimtalkId}` : "발송 이력"} open={selected !== null} onClose={() => setSelected(null)} size="min(560px, 100vw)" destroyOnHidden>
+        {selected && !listed && <Alert type="info" showIcon style={{ marginBottom: 16 }} title={UNLISTED_SELECTION_NOTICE} />}
         {selected && <Descriptions layout={viewport === "mobile" ? "vertical" : "horizontal"} column={1} size="small" bordered items={[
           { key: "recipient", label: "수신자", children: `${selected.recipientType === "TENANT" ? "임차인" : "유저"} #${selected.recipientId}` },
           { key: "owner", label: "요청 유저", children: selected.userEmail ? `${selected.userEmail} · #${selected.userId}` : `#${selected.userId}` },

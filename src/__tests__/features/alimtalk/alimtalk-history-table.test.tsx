@@ -5,7 +5,7 @@ beforeEach(() => { mockViewport = "wide"; });
 import "@/test-utils/antd";
 
 import { StrictMode } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App, ConfigProvider } from "antd";
 import { AxiosError, AxiosHeaders } from "axios";
@@ -14,6 +14,7 @@ import { AlimtalkHistoryTable } from "@/features/alimtalk/components/AlimtalkHis
 import { fetchAlimtalks, resolveAlimtalk } from "@/features/alimtalk/api";
 import { useAlimtalks } from "@/features/alimtalk/hooks";
 import type { AlimtalkSummary } from "@/features/alimtalk/types";
+import { invalidateRentalIdentityQueries } from "@/lib/query/rental-identity";
 
 jest.mock("@/features/alimtalk/api", () => ({ fetchAlimtalks: jest.fn(), resolveAlimtalk: jest.fn() }));
 const mockFetch = jest.mocked(fetchAlimtalks);
@@ -106,6 +107,27 @@ test("새 이력 ID·수신자와 다섯 상태를 표시하며 제출 전·결�
   fireEvent.click(row(503).getByRole("button", { name: "상세" }));
   expect(await screen.findByRole("dialog")).toHaveTextContent("알림톡 #503");
   expect(mockResolve).not.toHaveBeenCalled();
+});
+
+test("상세를 연 뒤 식별정보 캐시를 무효화하면 최신 건물 정보를 보여 주고 목록에서 빠지면 마지막으로 받은 정보임을 알린다", async () => {
+  const named: AlimtalkSummary = { ...ready, tenantName: "김임차", propertyName: "행복빌라", roomNumber: "101호" };
+  respondWith([named]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><App><History /></App></ConfigProvider></QueryClientProvider>);
+  await screen.findByText("501");
+  fireEvent.click(row(501).getByRole("button", { name: "상세" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText("행복빌라 · 101호")).toBeInTheDocument();
+
+  respondWith([{ ...named, propertyName: "새빌라" }]);
+  await act(() => invalidateRentalIdentityQueries(client));
+  expect(await dialog.findByText("새빌라 · 101호")).toBeInTheDocument();
+  expect(dialog.queryByText("지금 목록에 없어 마지막으로 불러온 정보를 보여 줍니다.")).not.toBeInTheDocument();
+
+  respondWith([]);
+  await act(() => invalidateRentalIdentityQueries(client));
+  expect(await dialog.findByText("지금 목록에 없어 마지막으로 불러온 정보를 보여 줍니다.")).toBeInTheDocument();
+  expect(dialog.getByText("새빌라 · 101호")).toBeInTheDocument();
 });
 
 test("READY는 확인 후 FAILED로만 종결하고 메시지 ID를 보내지 않는다", async () => {
