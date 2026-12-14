@@ -96,12 +96,14 @@ test("연속 검수의 페이지 축소와 재확인에도 사용자·건물·�
   expect(review.searchParams.get("returnTo")).toBe(next.returnPath);
 });
 
-test("완료 목록에서 직접 연 대기 문서의 다음 검수는 완료 전용 필터를 빼고 대기열을 조회한다", async () => {
+test("완료 목록에서 직접 연 대기 문서의 다음 검수는 완료 전용 필터를 빼고 대기열을 조회한 뒤 완료 목록으로 돌아간다", async () => {
   fetchDocuments.mockResolvedValueOnce({ documents: [{ ...DOCUMENT, documentId: "next" }], page: 0, size: 20, totalElements: 1 });
-  const path = "/contract-documents?status=COMPLETED&userId=12&documentStatus=REJECTED&updatedFrom=2026-10-01&updatedTo=2026-10-05";
+  const path = "/contract-documents?status=completed&userId=12&tenantId=30&documentStatus=REJECTED&updatedFrom=2026-10-01&updatedTo=2026-10-05";
   const result = await findNextPendingContract(DOCUMENT.documentId, path, 0);
+  // 대기 문서는 아직 등록 임차인이 없어 임차인 조건이 남으면 대기열이 비어 보인다.
   expect(fetchDocuments).toHaveBeenCalledWith("PENDING", 1, 20, { ...emptyFilters, userId: 12 });
   expect(result.document?.documentId).toBe("next");
+  expect(result.returnPath).toBe(path);
 });
 
 test("연속 검수의 다음 문서 조회도 목록 전체의 선택 정렬을 유지한다", async () => {

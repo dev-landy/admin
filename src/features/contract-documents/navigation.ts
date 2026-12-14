@@ -62,8 +62,9 @@ export async function findNextPendingContract(documentId: string, returnPath: st
   const page = positiveInteger(url.searchParams.get("page"), 1, 1_000_000);
   const size = positiveInteger(url.searchParams.get("size"), 20, 100);
   // 완료 목록에서 문서 ID로 대기 문서를 열면 반환 경로에 완료 전용 필터가 남는다. 대기열에는 그 필터가 맞는 문서가 없다.
+  // 대기 문서는 아직 등록 임차인이 없으므로 임차인 필터도 완료 전용이다.
   const filters = {
-    ...contractListFilters(url.searchParams), documentStatus: undefined, updatedFrom: undefined, updatedTo: undefined,
+    ...contractListFilters(url.searchParams), tenantId: undefined, documentStatus: undefined, updatedFrom: undefined, updatedTo: undefined,
     ...contractListSort(url.searchParams),
   };
   let result = await fetchContractDocuments("PENDING", page, size, filters);

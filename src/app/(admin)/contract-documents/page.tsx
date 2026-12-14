@@ -182,7 +182,7 @@ function ContractDocumentsPageContent() {
             onChange={(value) =>
               navigate({
                 status: value === "PENDING" ? undefined : "completed",
-                page: undefined, documentStatus: undefined, updatedFrom: undefined, updatedTo: undefined,
+                page: undefined, tenantId: undefined, documentStatus: undefined, updatedFrom: undefined, updatedTo: undefined,
               })
             }
             options={[
@@ -206,7 +206,8 @@ function ContractDocumentsPageContent() {
           }}>
           <Form.Item name="userId" label="유저"><UserLookupSelect style={{ minWidth: 230 }} /></Form.Item>
           <Form.Item name="propertyId" label="건물"><PropertyLookupSelect userId={draftUserId} /></Form.Item>
-          <Form.Item name="tenantId" label="임차인"><TenantLookupSelect userId={draftUserId} propertyId={draftPropertyId} style={{ minWidth: 230 }} /></Form.Item>
+          {/* 대기 문서는 아직 등록 임차인이 없으므로 임차인 조건은 완료 탭에서만 받는다. */}
+          {listStatus === "COMPLETED" && <Form.Item name="tenantId" label="임차인"><TenantLookupSelect userId={draftUserId} propertyId={draftPropertyId} style={{ minWidth: 230 }} /></Form.Item>}
           <FilterActions><Space wrap><Button type="primary" htmlType="submit">조회</Button><Button onClick={() => { filterForm.resetFields(); filterForm.setFieldsValue(Object.fromEntries([...Object.keys(filters), "createdRange", "updatedRange"].map((key) => [key, undefined]))); navigate({ page: "1", ...Object.fromEntries(Object.keys(filters).map((key) => [key, undefined])) }); }}>초기화</Button></Space></FilterActions>
           <FilterMore><Form.Item name="uploadId" label="업로드 ID" rules={[{ pattern: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, message: "UUID 형식의 업로드 ID를 입력하세요." }]}><Input allowClear placeholder="동일 업로드의 문서 조회" /></Form.Item>
           <Form.Item name="createdRange" label="요청일"><FilterDateRange form={filterForm} name="createdRange" /></Form.Item>

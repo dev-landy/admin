@@ -114,15 +114,15 @@ test("계약서 서버 필터와 전체 건수를 상세 검수 링크의 복귀
   renderPage();
   expect(useDocuments).toHaveBeenLastCalledWith("PENDING", 2, 50, { ...emptyFilters, userId: 12, propertyId: 8, uploadId, createdFrom: "2026-10-01", createdTo: "2026-10-05" });
   expect(screen.getByText("총 51건")).toBeVisible();
-  fireEvent.mouseDown(screen.getByRole("combobox", { name: "임차인" }));
-  await waitFor(() => expect(fetchTenants).toHaveBeenLastCalledWith({ page: 1, size: 20, userId: 12, propertyId: 8, keyword: undefined }));
+  // 대기 문서는 아직 등록 임차인이 없으므로 대기 탭은 임차인 조건을 받지 않는다.
+  expect(screen.queryByRole("combobox", { name: "임차인" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "검수" }));
   const detail = new URL(mockPush.mock.calls[0][0], "https://admin.test");
   expect(detail.searchParams.get("returnTo")).toBe(`/contract-documents?${mockQuery}`);
 });
 
 test("계약서 조회 전 임대인·건물을 바꾸면 이전 관계를 해제하고 선택 중인 새 범위에서 임차인을 찾는다", async () => {
-  mockQuery = "page=2&size=50&userId=7&propertyId=8&tenantId=12";
+  mockQuery = "status=completed&page=2&size=50&userId=7&propertyId=8&tenantId=12";
   renderPage();
   const user = screen.getByRole("combobox", { name: "유저" });
   fireEvent.mouseDown(user); fireEvent.change(user, { target: { value: "19" } });
@@ -132,7 +132,7 @@ test("계약서 조회 전 임대인·건물을 바꾸면 이전 관계를 해�
   fireEvent.mouseDown(tenant);
   await waitFor(() => expect(fetchTenants).toHaveBeenLastCalledWith({ page: 1, size: 20, userId: 19, propertyId: undefined, keyword: undefined }));
   fireEvent.click(screen.getByRole("button", { name: "조회" }));
-  await waitFor(() => expect(mockPush).toHaveBeenLastCalledWith("?page=1&size=50&userId=19"));
+  await waitFor(() => expect(mockPush).toHaveBeenLastCalledWith("?status=completed&page=1&size=50&userId=19"));
 
   const property = screen.getByRole("combobox", { name: "건물" });
   fireEvent.mouseDown(property); fireEvent.change(property, { target: { value: "21" } });
@@ -140,11 +140,11 @@ test("계약서 조회 전 임대인·건물을 바꾸면 이전 관계를 해�
   fireEvent.mouseDown(tenant);
   await waitFor(() => expect(fetchTenants).toHaveBeenLastCalledWith({ page: 1, size: 20, userId: 19, propertyId: 21, keyword: undefined }));
   fireEvent.click(screen.getByRole("button", { name: "조회" }));
-  await waitFor(() => expect(mockPush).toHaveBeenLastCalledWith("?page=1&size=50&userId=19&propertyId=21"));
+  await waitFor(() => expect(mockPush).toHaveBeenLastCalledWith("?status=completed&page=1&size=50&userId=19&propertyId=21"));
 });
 
-test("완료에서 대기 탭으로 바꿀 때 완료 전용 조건을 지우고 사용자·건물·요청 기간을 유지한다", () => {
-  mockQuery = "status=completed&page=2&size=50&userId=12&propertyId=8&createdFrom=2026-10-01&documentStatus=REJECTED&updatedFrom=2026-10-04&updatedTo=2026-10-05";
+test("완료에서 대기 탭으로 바꿀 때 임차인 등 완료 전용 조건을 지우고 사용자·건물·요청 기간을 유지한다", () => {
+  mockQuery = "status=completed&page=2&size=50&userId=12&propertyId=8&tenantId=30&createdFrom=2026-10-01&documentStatus=REJECTED&updatedFrom=2026-10-04&updatedTo=2026-10-05";
   const view = renderPage();
   fireEvent.click(screen.getByRole("radio", { name: "검수 대기" }));
   const query = new URLSearchParams(mockPush.mock.calls[0][0]);
