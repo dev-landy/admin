@@ -173,12 +173,16 @@ const formatMoneyInput: NonNullable<InputNumberProps<number>["formatter"]> = (am
   return groupMoneyDigits(userTyping ? input : String(amount ?? ""));
 };
 
+// 숫자 입력 컴포넌트는 숫자·쉼표·소수점·빼기 기호 밖의 문자를 지운다. 붙여 넣은 유니코드 빼기·대시 기호(−, －, – 등)가
+// 지워지면 음수가 양수로 저장되므로 빼기 기호로 바꿔 0 이상 규칙에 걸리게 한다.
+const MINUS_SIGNS = /[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g;
+
 // 같은 금액을 다시 붙여넣거나 쉼표만 지우면 InputNumber는 formatter를 다시 호출하지 않는다.
 const groupMoneyOnInput: NonNullable<InputNumberProps<number>["onInputCapture"]> = (event) => {
   if (event.nativeEvent.isComposing) return;
   const field = event.currentTarget;
   const raw = field.value;
-  const grouped = groupMoneyDigits(raw);
+  const grouped = groupMoneyDigits(raw.replace(MINUS_SIGNS, "-"));
   if (raw === grouped) return;
 
   let caret = raw.slice(0, field.selectionStart ?? raw.length).replaceAll(",", "").length;

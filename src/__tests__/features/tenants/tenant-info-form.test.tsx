@@ -1254,6 +1254,22 @@ describe("서버 입력 규칙", () => {
     expect(onFinish).not.toHaveBeenCalled();
   });
 
+  test.each([
+    ["월 임대료", "−1", "임대료는 0 이상이어야 합니다."],
+    ["월 관리비", "－3", "관리비는 0 이상이어야 합니다."],
+    ["보증금", "–2", "보증금은 0 이상이어야 합니다."],
+  ])("%s에 붙여 넣은 유니코드 빼기 기호 %s도 음수로 보고 양수로 바꾸지 않는다", async (label, value, message) => {
+    const onFinish = jest.fn();
+    render(<TestForm onFinish={onFinish} />);
+    const input = screen.getByLabelText(label);
+    fireEvent.input(input, { inputType: "insertFromPaste", target: { value } });
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(input).toHaveValue(`-${value.slice(1)}`);
+    expect(onFinish).not.toHaveBeenCalled();
+  });
+
   test("임대료는 단독으로도 관리비와 합쳐서도 1,000억 원을 넘으면 저장하지 않는다", async () => {
     const onFinish = jest.fn();
     const { unmount } = render(<TestForm onFinish={onFinish} initialValues={{ rentManwon: 10_000_001, maintenanceFeeManwon: 0 }} />);
