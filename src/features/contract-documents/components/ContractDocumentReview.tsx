@@ -6,8 +6,8 @@ import { Alert, App, Button, Card, Flex, Form, Input, Modal, Popconfirm, Select,
 import { ArrowLeftOutlined } from "@ant-design/icons";
 
 import {
-  useContractDocument, useContractDocumentDraft, useContractDocumentFiles, useIsRegisteringContractDocument, useRegisterContractDocument,
-  useRejectContractDocument,
+  type ContractDocumentDecision, useContractDocument, useContractDocumentDraft, useContractDocumentFiles, usePendingContractDocumentDecision,
+  useRegisterContractDocument, useRejectContractDocument,
 } from "../hooks";
 import type { ContractDocument, ContractDocumentRejectionReason, ContractDraftValues, RegisterContractDocumentRequest } from "../types";
 import { fetchUserProperties } from "@/features/properties/api";
@@ -103,7 +103,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   const isPendingReview = document.status === "PENDING_REVIEW";
   const draftQuery = useContractDocumentDraft(document.documentId, isPendingReview);
   const registerMutation = useRegisterContractDocument(document.documentId);
-  const rejectMutation = useRejectContractDocument();
+  const rejectMutation = useRejectContractDocument(document.documentId);
   const updateTenantMutation = useUpdateTenant(document.tenantId ?? 0);
   const { submit: submitWithOverlapConfirmation, isSubmitting } = useContractOverlapConfirmation(`${document.documentId}-${document.tenantId ?? "none"}`);
   const watchedValues = Form.useWatch([], form);
@@ -261,7 +261,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
     setRejectionError(undefined);
     try {
       const notificationMessage = rejectionNotifyUser ? rejectionMessage.trim() : "";
-      await rejectMutation.mutateAsync({ documentId: document.documentId, reason: rejectionReason, notifyUser: rejectionNotifyUser,
+      await rejectMutation.mutateAsync({ reason: rejectionReason, notifyUser: rejectionNotifyUser,
         ...(notificationMessage ? { notificationMessage } : {}) });
       clearUnsavedChanges();
       setRejectionModalOpen(false);
@@ -397,20 +397,26 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
 /** 부모가 구독하는 상세 조회의 상태다. 받는 중이거나 다시 받지 못했으면 `refreshing`, 그중 다시 받지 못했으면 `failed`다. */
 type DetailRefresh = { refreshing: boolean; failed: boolean };
 
-function ContractDocumentForm({ document, detailRefresh, onCompleted, actionBarRef }: {
+const WAITING_TITLES: Record<ContractDocumentDecision | "detail", string> = {
+  registration: "등록 결과를 확인하는 중입니다.",
+  rejection: "반려 결과를 확인하는 중입니다.",
+  detail: "최신 계약서 상태를 확인하는 중입니다.",
+};
+
+function ContractDocumentForm({ document, pendingDecision, detailRefresh, onCompleted, actionBarRef }: {
   document: ContractDocument;
+  pendingDecision: ContractDocumentDecision | undefined;
   detailRefresh: DetailRefresh;
   onCompleted: (status: "REGISTERED" | "REJECTED") => void;
   actionBarRef: RefObject<HTMLDivElement | null>;
 }) {
   const isRegistered = document.status === "REGISTERED" && document.tenantId != null;
-  const registering = useIsRegisteringContractDocument(document.documentId);
-  // 이 화면을 열 때 진행 중이던 등록이나 다시 받아야 하는 상세로는 입력을 열지 않는다. 그 결과를 반영한 상세가 오면 폼이 바뀌어
-  // 새로 입력한 값이 사라지므로, 등록이 끝나고 다시 받은 상세로 입력을 연다. 연 뒤에 이 화면에서 보낸 등록과 이후 조회는
-  // 입력을 닫지 않는다.
-  const [waitingAtOpen, setWaitingAtOpen] = useState<"registration" | "detail" | undefined>(
-    registering ? "registration" : detailRefresh.refreshing ? "detail" : undefined);
-  if (waitingAtOpen && !registering && !detailRefresh.refreshing) setWaitingAtOpen(undefined);
+  // 이 화면을 열 때 응답을 기다리던 등록·반려나 다시 받아야 하는 상세로는 입력을 열지 않는다. 그 결과를 반영한 상세가 오면
+  // 폼이 바뀌어 새로 입력한 값이 사라지므로, 응답을 받고 다시 받은 상세로 입력을 연다. 연 뒤에 이 화면에서 보낸 등록·반려와
+  // 이후 조회는 입력을 닫지 않는다.
+  const [waitingAtOpen, setWaitingAtOpen] = useState<ContractDocumentDecision | "detail" | undefined>(
+    pendingDecision ?? (detailRefresh.refreshing ? "detail" : undefined));
+  if (waitingAtOpen && !pendingDecision && !detailRefresh.refreshing) setWaitingAtOpen(undefined);
   const [initialTenantValues, setInitialTenantValues] = useState<TenantInfoFormValues | null>(null);
   const tenantQuery = useQuery({
     queryKey: tenantKeys.detail(document.tenantId ?? 0),
@@ -418,15 +424,15 @@ function ContractDocumentForm({ document, detailRefresh, onCompleted, actionBarR
   });
   if (waitingAtOpen) {
     // 다시 받는 상세 조회가 실패하면 위의 조회 실패 안내에서 다시 조회해 최신 상태를 받은 뒤 입력을 연다.
-    if (!registering && detailRefresh.failed) {
+    if (!pendingDecision && detailRefresh.failed) {
       return <Alert type="warning" showIcon title="최신 계약서 상태를 확인하지 못해 입력을 열지 않았습니다." description="위에서 다시 조회해 주세요." />;
     }
-    return <Alert type="info" showIcon title={waitingAtOpen === "registration" ? "등록 결과를 확인하는 중입니다." : "최신 계약서 상태를 확인하는 중입니다."} />;
+    return <Alert type="info" showIcon title={WAITING_TITLES[waitingAtOpen]} />;
   }
   if (document.status === "REJECTED") return <Alert type="info" showIcon title="반려된 계약서입니다." />;
   // 등록 응답보다 상세 조회가 먼저 등록 완료를 받아도 응답을 받기 전에는 등록된 임차인 수정 화면을 열지 않는다.
   // 응답을 받으면 완료 안내로 바뀌어 그 사이 고친 내용이 사라진다.
-  if (registering && document.status === "REGISTERED") return <Alert type="info" showIcon title="등록 결과를 확인하는 중입니다." />;
+  if (pendingDecision === "registration" && document.status === "REGISTERED") return <Alert type="info" showIcon title={WAITING_TITLES.registration} />;
   // 최초 진입에서는 캐시보다 이번 조회 결과를 기준으로 폼을 만든다. 이후 조회는 편집 중인 폼을 유지한다.
   if (isRegistered && initialTenantValues === null && tenantQuery.isFetchedAfterMount && tenantQuery.isSuccess && !tenantQuery.isFetching) {
     setInitialTenantValues(fromTenantDetail(tenantQuery.data));
@@ -472,7 +478,10 @@ export function ContractDocumentReview({ documentId, onBack, continuation }: {
     });
   }
   const document = documentQuery.data;
-  // 마운트 직후 시작할 조회도 첫 렌더의 fetchStatus에 들어 있다. 다시 받지 못한 상세는 성공할 때까지 isError다.
+  // 등록·반려 응답 대기와 상세 조회 상태는 같은 렌더에서 읽어 입력 영역에 넘긴다. 입력 영역이 따로 구독하면 응답을 받은 것을
+  // 먼저 보고 아직 바뀌지 않은 조회 상태로 입력을 열 수 있다. 마운트 직후 시작할 조회도 첫 렌더의 fetchStatus에 들어 있고,
+  // 다시 받지 못한 상세는 성공할 때까지 isError다.
+  const pendingDecision = usePendingContractDocumentDecision(documentId);
   const detailRefresh: DetailRefresh = {
     refreshing: documentQuery.fetchStatus !== "idle" || documentQuery.isError,
     failed: documentQuery.isError && documentQuery.fetchStatus === "idle",
@@ -501,7 +510,7 @@ export function ContractDocumentReview({ documentId, onBack, continuation }: {
           {completed && continuation ? <ContractDocumentCompletion status={completed} documentId={documentId}
             returnPath={continuation.returnPath} position={continuation.position} onNavigate={continuation.onNavigate} onBack={onBack} />
             : <ContractDocumentForm key={`${document.documentId}-${document.tenantId ?? "none"}`} document={document}
-              detailRefresh={detailRefresh} onCompleted={handleCompleted} actionBarRef={actionBarRef} />}
+              pendingDecision={pendingDecision} detailRefresh={detailRefresh} onCompleted={handleCompleted} actionBarRef={actionBarRef} />}
         </section>
       </div>
     </>}

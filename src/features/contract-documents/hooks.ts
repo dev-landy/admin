@@ -48,9 +48,12 @@ export function useContractDocumentDraft(documentId: string, enabled: boolean) {
 }
 
 const registrationKey = (documentId: string) => ["contract-documents", documentId, "registration"] as const;
+const rejectionKey = (documentId: string) => ["contract-documents", documentId, "rejection"] as const;
 
 // 화면을 떠나 구독이 없는 상세는 무효화해도 다시 조회하지 않는다. 등록·반려 전에 시작한 상세 조회가 그 뒤에 끝나면
 // 이전 상태가 새 데이터로 남으므로 그 조회를 먼저 취소한다. 무효화된 상세는 다시 열 때 새로 조회한다.
+// 등록·반려는 이 취소를 기다려 무효화를 시작한 뒤에 끝나므로, 같은 계약서를 연 화면은 응답을 기다리는 동안과
+// 그 뒤 상세를 다시 받는 동안을 끊김 없이 본다.
 function cancelDetailBeforeInvalidation(queryClient: QueryClient, documentId: string) {
   return queryClient.cancelQueries({ queryKey: contractDocumentKeys.detail(documentId), exact: true });
 }
@@ -63,34 +66,41 @@ export function useRegisterContractDocument(documentId: string) {
     // 등록은 임차인·납부 이력과 함께 건물을 만들거나 고치고, 결과 알림과 발송 대기열도 만든다.
     // 응답을 잃어도 서버에서 처리됐을 수 있으므로 실패해도 다시 조회한다. 계약서 목록·상세는 식별정보 무효화에 들어 있다.
     // 등록 결과는 재조회를 기다리지 않고 돌려줘 완료 안내를 미루지 않는다.
-    onSettled: () => {
-      void cancelDetailBeforeInvalidation(queryClient, documentId).then(() => {
-        void invalidateRentalIdentityQueries(queryClient);
-        void queryClient.invalidateQueries({ queryKey: contractDocumentKeys.draft(documentId) });
-      });
+    onSettled: async () => {
+      await cancelDetailBeforeInvalidation(queryClient, documentId);
+      void invalidateRentalIdentityQueries(queryClient);
+      void queryClient.invalidateQueries({ queryKey: contractDocumentKeys.draft(documentId) });
     },
   });
 }
 
-/** 이 계약서의 등록 요청이 응답을 기다리는 중인지 알려 준다. 요청을 보낸 입력 화면이 사라져도 응답 전까지 true다. */
-export function useIsRegisteringContractDocument(documentId: string) {
-  return useIsMutating({ mutationKey: registrationKey(documentId) }) > 0;
-}
-
-export function useRejectContractDocument() {
+export function useRejectContractDocument(documentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ documentId, ...request }: { documentId: string } & RejectContractDocumentRequest) => rejectContractDocument(documentId, request),
+    mutationKey: rejectionKey(documentId),
+    mutationFn: (request: RejectContractDocumentRequest) => rejectContractDocument(documentId, request),
     // 반려 결과에 따라 서버가 결과 알림과 발송 대기열도 함께 만든다. 발송이 무효 토큰을 지우므로 사용자 캐시도 갱신한다.
     // 응답을 잃어도 서버에서 처리됐을 수 있으므로 실패해도 다시 조회한다. 등록과 같은 이유로 재조회를 기다리지 않는다.
-    onSettled: (_result, _error, { documentId }) => {
-      void cancelDetailBeforeInvalidation(queryClient, documentId).then(() => {
-        void queryClient.invalidateQueries({ predicate: isContractDocumentQueryExceptFiles });
-        void queryClient.invalidateQueries({ queryKey: ["notifications"] });
-        void queryClient.invalidateQueries({ queryKey: ["users"] });
-      });
+    onSettled: async () => {
+      await cancelDetailBeforeInvalidation(queryClient, documentId);
+      void queryClient.invalidateQueries({ predicate: isContractDocumentQueryExceptFiles });
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      void queryClient.invalidateQueries({ queryKey: ["users"] });
     },
   });
+}
+
+/** 등록·반려 중 이 계약서에 보낸 요청이다. */
+export type ContractDocumentDecision = "registration" | "rejection";
+
+/**
+ * 이 계약서에 보내고 응답을 기다리는 등록·반려를 알려 준다. 요청을 보낸 입력 화면이 사라져도 응답을 받아 상세 무효화를
+ * 시작할 때까지 남는다.
+ */
+export function usePendingContractDocumentDecision(documentId: string): ContractDocumentDecision | undefined {
+  const registering = useIsMutating({ mutationKey: registrationKey(documentId) }) > 0;
+  const rejecting = useIsMutating({ mutationKey: rejectionKey(documentId) }) > 0;
+  return registering ? "registration" : rejecting ? "rejection" : undefined;
 }
 
 export function useRetryContractStorage() {

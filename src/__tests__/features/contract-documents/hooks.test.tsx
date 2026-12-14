@@ -70,9 +70,9 @@ test.each([
   for (const key of [...affectedKeys, ...keptKeys]) client.setQueryData(key, { before: true });
   if (fails) mockReject.mockRejectedValue(new Error("response lost"));
   else mockReject.mockResolvedValue({ documentId: "document-1", status: "REJECTED", uploadStatus: "COMPLETED" });
-  const { result } = renderHook(() => useRejectContractDocument(), { wrapper });
+  const { result } = renderHook(() => useRejectContractDocument("document-1"), { wrapper });
   await act(async () => {
-    const request = result.current.mutateAsync({ documentId: "document-1", reason: "DUPLICATE", notifyUser });
+    const request = result.current.mutateAsync({ reason: "DUPLICATE", notifyUser });
     if (fails) await expect(request).rejects.toThrow("response lost");
     else await request;
   });
@@ -90,13 +90,13 @@ test.each(["등록", "반려"] as const)("%s 뒤에는 열려 있는 알림·발
   mockReject.mockResolvedValue({ documentId: "document-1", status: "REJECTED", uploadStatus: "COMPLETED" });
   const { result } = renderHook(() => ({
     notifications: useNotifications({ page: 1, size: 20, userId: 1 }), outbox: useOutbox({ page: 1, size: 20, notificationId: 5 }),
-    register: useRegisterContractDocument("document-1"), reject: useRejectContractDocument(),
+    register: useRegisterContractDocument("document-1"), reject: useRejectContractDocument("document-1"),
   }), { wrapper });
   await waitFor(() => expect(result.current.notifications.isSuccess && result.current.outbox.isSuccess).toBe(true));
 
   await act(async () => {
     if (action === "등록") await result.current.register.mutateAsync(VALUES);
-    else await result.current.reject.mutateAsync({ documentId: "document-1", reason: "DUPLICATE", notifyUser: true });
+    else await result.current.reject.mutateAsync({ reason: "DUPLICATE", notifyUser: true });
   });
   await waitFor(() => expect(fetchNotifications).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(fetchOutbox).toHaveBeenCalledTimes(2));
