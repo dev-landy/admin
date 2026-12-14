@@ -1563,6 +1563,90 @@ test("다시 연 화면은 다시 받는 상세 조회가 실패하면 입력을
   expect(screen.queryByText("최신 계약서 상태를 확인하지 못해 입력을 열지 않았습니다.")).not.toBeInTheDocument();
 });
 
+test.each(["등록", "반려"] as const)("%s 응답을 기다리는 동안 시작한 상세 조회가 그 뒤에 끝나도, 다시 열면 그 이전 상태로 입력을 열지 않고 최신 상세를 받는다", async (action) => {
+  await prepareRegistration();
+  // 운영 기본값처럼 받은 상세를 60초 동안 새 데이터로 본다.
+  client.setDefaultOptions({ queries: { retry: false, staleTime: 60_000 }, mutations: { retry: false } });
+  let settle: (() => void) | undefined;
+  if (action === "등록") {
+    mockRegister.mockImplementationOnce(() => new Promise((resolve) => {
+      settle = () => resolve({ documentId: DOCUMENT.documentId, status: "REGISTERED", tenantId: TENANT.tenantId, uploadStatus: "SUBMITTED" });
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  } else {
+    mockReject.mockImplementationOnce(() => new Promise((resolve) => {
+      settle = () => resolve({ documentId: DOCUMENT.documentId, status: "REJECTED", uploadStatus: "SUBMITTED" });
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "반려" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.mouseDown(within(dialog).getByLabelText("반려 사유"));
+    fireEvent.click(await screen.findByText("중복 제출"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "반려 확정" }));
+  }
+  await waitFor(() => expect(settle).toBeDefined());
+  // 응답을 기다리는 동안 다시 읽은 상세는 처리 전 상태를 받는다. 그 조회가 끝나기 전에 화면을 떠나고 처리가 끝난다.
+  let releaseOld: (() => void) | undefined;
+  mockDocument.mockImplementationOnce(() => new Promise((resolve) => { releaseOld = () => resolve(DOCUMENT); }));
+  await act(async () => { void client.invalidateQueries({ queryKey: contractDocumentKeys.detail(DOCUMENT.documentId) }); });
+  await waitFor(() => expect(releaseOld).toBeDefined());
+  leaveReview();
+  await act(async () => settle!());
+  await act(async () => {
+    releaseOld!();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  if (action === "등록") mockDocument.mockResolvedValue({ ...DOCUMENT, status: "REGISTERED", tenantId: TENANT.tenantId });
+  else mockDocument.mockResolvedValue({ ...DOCUMENT, status: "REJECTED" });
+  const detailCalls = mockDocument.mock.calls.length;
+  rerenderPage(<ContractDocumentReview documentId={DOCUMENT.documentId} onBack={onBack} />);
+  expect(screen.queryByRole("button", { name: "계약 등록" })).not.toBeInTheDocument();
+  if (action === "등록") await waitFor(() => expect(screen.getByLabelText("세입자 이름")).toHaveValue(TENANT.name));
+  else expect(await screen.findByText("반려된 계약서입니다.")).toBeInTheDocument();
+  expect(mockDocument.mock.calls.length).toBeGreaterThan(detailCalls);
+  expect(screen.queryByRole("button", { name: "계약 등록" })).not.toBeInTheDocument();
+});
+
+test("60초가 지난 검수 대기 상세로 다시 열면 마운트 직후 다시 받는 상세로만 입력을 연다", async () => {
+  renderReview();
+  expect(await screen.findByRole("button", { name: "계약 등록" })).toBeInTheDocument();
+  client.setDefaultOptions({ queries: { retry: false, staleTime: 60_000 }, mutations: { retry: false } });
+  leaveReview();
+  // 다른 관리자가 그사이 등록을 마쳤다. 캐시에는 65초 전에 받은 검수 대기 상세가 남아 있다.
+  client.setQueryData(contractDocumentKeys.detail(DOCUMENT.documentId), DOCUMENT, { updatedAt: Date.now() - 65_000 });
+  let releaseDetail: (() => void) | undefined;
+  mockDocument.mockImplementationOnce(() => new Promise((resolve) => {
+    releaseDetail = () => resolve({ ...DOCUMENT, status: "REGISTERED", tenantId: TENANT.tenantId });
+  }));
+  rerenderPage(<ContractDocumentReview documentId={DOCUMENT.documentId} onBack={onBack} />);
+  expect(screen.getByText("최신 계약서 상태를 확인하는 중입니다.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "계약 등록" })).not.toBeInTheDocument();
+  await waitFor(() => expect(releaseDetail).toBeDefined());
+
+  await act(async () => releaseDetail!());
+  await waitFor(() => expect(screen.getByLabelText("세입자 이름")).toHaveValue(TENANT.name));
+  expect(screen.queryByRole("button", { name: "계약 등록" })).not.toBeInTheDocument();
+});
+
+test("이어받은 등록을 기다리는 동안에는 캐시가 반려 상태여도 반려 안내보다 결과 확인 안내를 먼저 보여 준다", async () => {
+  let settle: (() => void) | undefined;
+  mockRegister.mockImplementationOnce(() => new Promise((resolve) => {
+    settle = () => resolve({ documentId: DOCUMENT.documentId, status: "REGISTERED", tenantId: TENANT.tenantId, uploadStatus: "SUBMITTED" });
+  }));
+  await prepareRegistration();
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(settle).toBeDefined());
+  leaveReview();
+  client.setQueryData(contractDocumentKeys.detail(DOCUMENT.documentId), { ...DOCUMENT, status: "REJECTED" });
+  mockDocument.mockResolvedValue({ ...DOCUMENT, status: "REGISTERED", tenantId: TENANT.tenantId });
+  rerenderPage(<ContractDocumentReview documentId={DOCUMENT.documentId} onBack={onBack} />);
+  expect(screen.getByText("등록 결과를 확인하는 중입니다.")).toBeInTheDocument();
+  expect(screen.queryByText("반려된 계약서입니다.")).not.toBeInTheDocument();
+
+  await act(async () => settle!());
+  await waitFor(() => expect(screen.getByLabelText("세입자 이름")).toHaveValue(TENANT.name));
+});
+
 test("다시 연 화면이 이어받은 등록이 실패하면 입력을 열고, 그 화면에서 다시 등록하는 동안에는 입력과 중복 확인을 그대로 둔다", async () => {
   let fail: (() => void) | undefined;
   mockRegister.mockImplementationOnce(() => new Promise((_, reject) => { fail = () => reject(conflict("등록할 수 없는 상태입니다.")); }));

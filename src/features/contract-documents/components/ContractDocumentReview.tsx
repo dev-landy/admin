@@ -1,13 +1,13 @@
 "use client";
 
 import { type ReactNode, type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
-import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App, Button, Card, Flex, Form, Input, Modal, Popconfirm, Select, Space, Spin, Switch, Tag, Tooltip, Typography } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 
 import {
-  contractDocumentKeys, useContractDocument, useContractDocumentDraft, useContractDocumentFiles, useIsRegisteringContractDocument,
-  useRegisterContractDocument, useRejectContractDocument,
+  useContractDocument, useContractDocumentDraft, useContractDocumentFiles, useIsRegisteringContractDocument, useRegisterContractDocument,
+  useRejectContractDocument,
 } from "../hooks";
 import type { ContractDocument, ContractDocumentRejectionReason, ContractDraftValues, RegisterContractDocumentRequest } from "../types";
 import { fetchUserProperties } from "@/features/properties/api";
@@ -394,20 +394,23 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   );
 }
 
-function ContractDocumentForm({ document, onCompleted, actionBarRef }: { document: ContractDocument; onCompleted: (status: "REGISTERED" | "REJECTED") => void; actionBarRef: RefObject<HTMLDivElement | null> }) {
+/** 부모가 구독하는 상세 조회의 상태다. 받는 중이거나 다시 받지 못했으면 `refreshing`, 그중 다시 받지 못했으면 `failed`다. */
+type DetailRefresh = { refreshing: boolean; failed: boolean };
+
+function ContractDocumentForm({ document, detailRefresh, onCompleted, actionBarRef }: {
+  document: ContractDocument;
+  detailRefresh: DetailRefresh;
+  onCompleted: (status: "REGISTERED" | "REJECTED") => void;
+  actionBarRef: RefObject<HTMLDivElement | null>;
+}) {
   const isRegistered = document.status === "REGISTERED" && document.tenantId != null;
   const registering = useIsRegisteringContractDocument(document.documentId);
-  const queryClient = useQueryClient();
-  const detailKey = contractDocumentKeys.detail(document.documentId);
-  const detailFetching = useIsFetching({ queryKey: detailKey, exact: true }) > 0;
-  const detailState = queryClient.getQueryState(detailKey);
-  const detailRefreshing = detailFetching || detailState?.isInvalidated === true;
-  // 이 화면을 열 때 진행 중이던 등록이나 다시 받는 중인 상세로는 입력을 열지 않는다. 그 결과를 반영한 상세가 오면 폼이 바뀌어
+  // 이 화면을 열 때 진행 중이던 등록이나 다시 받아야 하는 상세로는 입력을 열지 않는다. 그 결과를 반영한 상세가 오면 폼이 바뀌어
   // 새로 입력한 값이 사라지므로, 등록이 끝나고 다시 받은 상세로 입력을 연다. 연 뒤에 이 화면에서 보낸 등록과 이후 조회는
   // 입력을 닫지 않는다.
   const [waitingAtOpen, setWaitingAtOpen] = useState<"registration" | "detail" | undefined>(
-    registering ? "registration" : detailRefreshing ? "detail" : undefined);
-  if (waitingAtOpen && !registering && !detailRefreshing) setWaitingAtOpen(undefined);
+    registering ? "registration" : detailRefresh.refreshing ? "detail" : undefined);
+  if (waitingAtOpen && !registering && !detailRefresh.refreshing) setWaitingAtOpen(undefined);
   const [initialTenantValues, setInitialTenantValues] = useState<TenantInfoFormValues | null>(null);
   const tenantQuery = useQuery({
     queryKey: tenantKeys.detail(document.tenantId ?? 0),
@@ -415,7 +418,7 @@ function ContractDocumentForm({ document, onCompleted, actionBarRef }: { documen
   });
   if (waitingAtOpen) {
     // 다시 받는 상세 조회가 실패하면 위의 조회 실패 안내에서 다시 조회해 최신 상태를 받은 뒤 입력을 연다.
-    if (!registering && !detailFetching && detailState?.status === "error") {
+    if (!registering && detailRefresh.failed) {
       return <Alert type="warning" showIcon title="최신 계약서 상태를 확인하지 못해 입력을 열지 않았습니다." description="위에서 다시 조회해 주세요." />;
     }
     return <Alert type="info" showIcon title={waitingAtOpen === "registration" ? "등록 결과를 확인하는 중입니다." : "최신 계약서 상태를 확인하는 중입니다."} />;
@@ -469,6 +472,11 @@ export function ContractDocumentReview({ documentId, onBack, continuation }: {
     });
   }
   const document = documentQuery.data;
+  // 마운트 직후 시작할 조회도 첫 렌더의 fetchStatus에 들어 있다. 다시 받지 못한 상세는 성공할 때까지 isError다.
+  const detailRefresh: DetailRefresh = {
+    refreshing: documentQuery.fetchStatus !== "idle" || documentQuery.isError,
+    failed: documentQuery.isError && documentQuery.fetchStatus === "idle",
+  };
   return <div className={styles.review}>
     <Button className={styles.backButton} aria-label="목록으로" icon={<ArrowLeftOutlined />} onClick={() => requestNavigation(onBack)}>목록으로</Button>
     <Title level={1} style={{ margin: 0, fontSize: 22 }}>{document?.status === "PENDING_REVIEW" || !document ? "계약서 검수" : "계약서 열람"}</Title>
@@ -493,7 +501,7 @@ export function ContractDocumentReview({ documentId, onBack, continuation }: {
           {completed && continuation ? <ContractDocumentCompletion status={completed} documentId={documentId}
             returnPath={continuation.returnPath} position={continuation.position} onNavigate={continuation.onNavigate} onBack={onBack} />
             : <ContractDocumentForm key={`${document.documentId}-${document.tenantId ?? "none"}`} document={document}
-              onCompleted={handleCompleted} actionBarRef={actionBarRef} />}
+              detailRefresh={detailRefresh} onCompleted={handleCompleted} actionBarRef={actionBarRef} />}
         </section>
       </div>
     </>}

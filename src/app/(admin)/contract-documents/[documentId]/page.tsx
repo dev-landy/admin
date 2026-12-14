@@ -17,7 +17,8 @@ function ContractDocumentReviewContent({ documentId }: { documentId: string }) {
 }
 
 export default function ContractDocumentReviewPage({ params }: { params: Promise<{ documentId: string }> }) {
-  const { documentId } = use(params);
+  // 계약서 ID는 UUID다. 서버가 돌려주는 소문자 표기로 맞춰 주소의 대소문자와 관계없이 같은 캐시와 등록 상태를 쓴다.
+  const documentId = use(params).documentId.toLowerCase();
   return <Suspense fallback={<Spin style={{ display: "block", textAlign: "center", margin: "80px 0" }} />}>
     <ContractDocumentReviewContent documentId={documentId} />
   </Suspense>;
