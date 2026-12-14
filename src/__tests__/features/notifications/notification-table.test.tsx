@@ -39,6 +39,7 @@ const notification: Notification = {
   type: "CUSTOM",
   targetDate: "2026-08-29",
   sentAt: "2026-08-29T09:30:00",
+  createdAt: "2026-08-29T09:00:00",
   isRead: false,
 };
 
@@ -109,24 +110,17 @@ test("임차인이 생략된 커스텀 알림에는 임차인 링크를 만들�
   expect(row.querySelector('a[href*="/tenants/"]')).toBeNull();
 });
 
-test("현재 백엔드 목록 응답에서도 생성일과 본문 누락 상태를 표시한다", () => {
-  renderTable({
-    notificationId: 102,
-    userId: 8,
-    title: "계약 만료 안내",
-    type: "DUE",
-    targetDate: "2026-09-01",
-    createdAt: "2026-08-29T10:00:00",
-    isRead: true,
-  });
+test("목록은 알림 발행 시각과 생성일을 함께 보여 주고 상세도 생성일을 표시한다", () => {
+  renderTable({ ...notification, notificationId: 102, title: "계약 만료 안내", type: "DUE", createdAt: "2026-08-29T10:00:00" });
 
-  fireEvent.click(screen.getByRole("row", { name: /계약 만료 안내/ }));
+  const row = screen.getByRole("row", { name: /계약 만료 안내/ });
+  expect(within(row).getByText(/^발행 /)).toBeInTheDocument();
+  expect(within(row).getByText(/^생성 /)).toBeInTheDocument();
+  fireEvent.click(row);
 
   const dialog = screen.getByRole("dialog");
   expect(within(dialog).getByText("2026-08-29 10:00:00")).toBeInTheDocument();
-  expect(within(dialog).getByText("본문 정보가 제공되지 않았습니다.")).toBeInTheDocument();
 });
-
 test.each([
   ["CONTRACT_EXPIRING", "계약 만료 예정"],
   ["CONTRACT_STARTING", "계약 시작 예정"],

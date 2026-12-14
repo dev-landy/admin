@@ -79,7 +79,7 @@ export function NotificationTable({ sortControl, returnPath: sourceReturnPath,
     { key: "type", label: "알림 유형", children: notificationTypeLabel(record.type) },
     { key: "userPhone", label: "수신 유저 연락처", children: record.userPhone ?? "-" },
     { key: "tenantPhone", label: "임차인 연락처", children: record.tenantPhone ?? "-" },
-    { key: "body", label: "본문", children: <div style={{ whiteSpace: "pre-wrap" }}>{record.content ?? "본문 정보가 제공되지 않았습니다."}</div> },
+    { key: "body", label: "본문", children: <div style={{ whiteSpace: "pre-wrap" }}>{record.content}</div> },
     { key: "created", label: "생성일", children: formatTechnicalDateTime(record.createdAt) },
   ]} />;
   const columns: TableColumnsType<Notification> = [
@@ -112,8 +112,8 @@ export function NotificationTable({ sortControl, returnPath: sourceReturnPath,
     {
       title: "일정", key: "dates", width: 220,
       render: (_, record) => <EntityCell primary={`대상일 ${record.targetDate}`}
-        secondary={<span title={record.sentAt ?? record.createdAt}>{record.sentAt ? "발행" : "생성"} {formatDateTime(record.sentAt ?? record.createdAt)}</span>}
-        meta={record.sentAt ? `생성 ${formatDateTime(record.createdAt)}` : undefined} />,
+        secondary={<span title={record.sentAt}>발행 {formatDateTime(record.sentAt)}</span>}
+        meta={`생성 ${formatDateTime(record.createdAt)}`} />,
     },
     {
       title: "작업", key: "actions", width: 144, fixed: "right",
@@ -156,14 +156,12 @@ export function NotificationTable({ sortControl, returnPath: sourceReturnPath,
           label: "본문",
           children: (
             <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap" }}>
-              {selectedNotification.content ?? (
-                <Typography.Text type="secondary">본문 정보가 제공되지 않았습니다.</Typography.Text>
-              )}
+              {selectedNotification.content}
             </Typography.Paragraph>
           ),
         },
         { key: "targetDate", label: "대상일", children: selectedNotification.targetDate },
-        { key: "sentAt", label: "알림 발행 시각", children: selectedNotification.sentAt ? formatDateTime(selectedNotification.sentAt) : "제공되지 않음" },
+        { key: "sentAt", label: "알림 발행 시각", children: formatDateTime(selectedNotification.sentAt) },
         { key: "createdAt", label: "생성일", children: formatTechnicalDateTime(selectedNotification.createdAt) },
       ]
     : [];

@@ -22,11 +22,11 @@ export type Notification = {
   /** 임차인과 연결되지 않은 알림(커스텀·테스트 발송 등)은 서버가 생략한다. */
   tenantId?: number | null;
   title: string;
-  content?: string;
+  content: string;
   type: NotificationType;
   targetDate: string;
-  sentAt?: string;
-  createdAt?: string;
+  sentAt: string;
+  createdAt: string;
   isRead: boolean;
 };
 
