@@ -11,7 +11,7 @@ import {
   deactivateFcmToken,
   issueImpersonationTokens,
 } from "./api";
-import type { UsersListParams, UserRole, UserTenantsParams, UserFcmTokensParams } from "./types";
+import type { UpdateUserNotifySettingsRequest, UsersListParams, UserRole, UserTenantsParams, UserFcmTokensParams } from "./types";
 
 export const userKeys = {
   all: ["users"] as const,
@@ -53,8 +53,7 @@ export function useUpdateUserRole(userId: number) {
 export function useUpdateUserNotifySettings(userId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (s: { notifyDue?: boolean; notifyOverdue?: boolean }) =>
-      updateUserNotifySettings(userId, s),
+    mutationFn: (settings: UpdateUserNotifySettingsRequest) => updateUserNotifySettings(userId, settings),
     onSuccess: () => qc.invalidateQueries({ queryKey: userKeys.detail(userId) }),
   });
 }

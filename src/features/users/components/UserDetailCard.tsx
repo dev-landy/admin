@@ -17,9 +17,17 @@ import {
   useUpdateUserAlimtalkEnabled,
   useDeleteUser,
 } from "../hooks";
-import type { UserDetail } from "../types";
+import type { UserDetail, UserNotifySetting } from "../types";
 import { UserAccountStatus } from "./UserAccountStatus";
 import { OAUTH_PROVIDER_LABELS } from "../oauthProvider";
+
+// 사용자가 앱에서 켜고 끄는 알림 설정 네 가지다.
+const NOTIFY_SETTINGS: { field: UserNotifySetting; label: string }[] = [
+  { field: "notifyDue", label: "납부일 알림" },
+  { field: "notifyOverdue", label: "연체 알림" },
+  { field: "notifyContractExpiry", label: "계약 만료 알림" },
+  { field: "notifyContractStart", label: "계약 시작 알림" },
+];
 
 export function UserDetailCard({ user, returnPath = "/users", children }: { user: UserDetail; returnPath?: string; children?: ReactNode }) {
   const router = useRouter();
@@ -96,10 +104,10 @@ export function UserDetailCard({ user, returnPath = "/users", children }: { user
     void dialog.then(() => undefined, () => undefined);
   }
 
-  function handleNotifyChange(field: "notifyDue" | "notifyOverdue", enabled: boolean) {
+  function handleNotifyChange(field: UserNotifySetting, label: string, enabled: boolean) {
     if (!canOperate()) return;
     updateNotify({ [field]: enabled }, {
-      onSuccess: () => notification.success({ title: `${field === "notifyDue" ? "납부일" : "연체"} 알림을 ${enabled ? "켰습니다" : "껐습니다"}.` }),
+      onSuccess: () => notification.success({ title: `${label}을 ${enabled ? "켰습니다" : "껐습니다"}.` }),
       onError: (err) => {
         const problem = parseProblemDetail(err);
         notification.error({ title: problem?.title ?? "알림 설정 변경 실패", description: problem?.detail });
@@ -160,8 +168,7 @@ export function UserDetailCard({ user, returnPath = "/users", children }: { user
     {readOnly ? <Card className={styles.settings} title={<Typography.Title level={2} style={{ margin: 0, fontSize: 18 }}>보관된 알림·권한 설정</Typography.Title>}>
       <dl className={styles.profileMetadata}>
         <div><dt>관리 권한</dt><dd>{user.role === "ADMIN" ? "관리자" : "사용자"}</dd></div>
-        <div><dt>납부일 알림</dt><dd>{user.notifyDue ? "활성" : "비활성"}</dd></div>
-        <div><dt>연체 알림</dt><dd>{user.notifyOverdue ? "활성" : "비활성"}</dd></div>
+        {NOTIFY_SETTINGS.map(({ field, label }) => <div key={field}><dt>{label}</dt><dd>{user[field] ? "활성" : "비활성"}</dd></div>)}
         <div><dt>세입자 알림톡</dt><dd>{user.alimtalkEnabled ? "사용" : "중지"}</dd></div>
       </dl>
     </Card> : <details id="user-settings" className={styles.settingsDisclosure} open={viewport !== "mobile" || settingsOpen}
@@ -175,16 +182,11 @@ export function UserDetailCard({ user, returnPath = "/users", children }: { user
           <Select ref={roleSelect} value={user.role} onChange={handleRoleChange} loading={isRolePending} disabled={isRolePending || isDeleting}
             aria-label="사용자 역할" options={[{ label: "사용자", value: "USER" }, { label: "관리자", value: "ADMIN" }]} style={{ minWidth: 120 }} />
         </div>
-        <div className="admin-setting-row">
-          <div><Typography.Text strong>납부일 알림</Typography.Text></div>
-          <Switch checked={user.notifyDue} loading={isNotifyPending} disabled={isNotifyPending || isDeleting} aria-label="납부일 알림"
-            checkedChildren="활성" unCheckedChildren="비활성" onChange={(enabled) => handleNotifyChange("notifyDue", enabled)} />
-        </div>
-        <div className="admin-setting-row">
-          <div><Typography.Text strong>연체 알림</Typography.Text></div>
-          <Switch checked={user.notifyOverdue} loading={isNotifyPending} disabled={isNotifyPending || isDeleting} aria-label="연체 알림"
-            checkedChildren="활성" unCheckedChildren="비활성" onChange={(enabled) => handleNotifyChange("notifyOverdue", enabled)} />
-        </div>
+        {NOTIFY_SETTINGS.map(({ field, label }) => <div key={field} className="admin-setting-row">
+          <div><Typography.Text strong>{label}</Typography.Text></div>
+          <Switch checked={user[field]} loading={isNotifyPending} disabled={isNotifyPending || isDeleting} aria-label={label}
+            checkedChildren="활성" unCheckedChildren="비활성" onChange={(enabled) => handleNotifyChange(field, label, enabled)} />
+        </div>)}
         <div className="admin-setting-row">
           <div><Typography.Text strong>세입자 알림톡</Typography.Text></div>
           <Switch aria-label="세입자 알림톡" checked={user.alimtalkEnabled} loading={isAlimtalkPending} disabled={isAlimtalkPending || isDeleting}

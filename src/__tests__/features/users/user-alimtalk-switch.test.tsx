@@ -25,6 +25,8 @@ const user: UserDetail = {
   status: "ONBOARDED",
   notifyDue: true,
   notifyOverdue: false,
+  notifyContractExpiry: true,
+  notifyContractStart: false,
   alimtalkEnabled: true,
   email: "landy@example.com",
   phone: "010-1234-5678",

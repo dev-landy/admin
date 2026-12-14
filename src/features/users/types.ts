@@ -28,6 +28,11 @@ export type UserSummary = {
 
 export type UserDevicePlatform = "ANDROID" | "IOS" | "BOTH";
 
+export type UserNotifySetting = "notifyDue" | "notifyOverdue" | "notifyContractExpiry" | "notifyContractStart";
+
+/** 생략한 설정은 서버가 유지한다. */
+export type UpdateUserNotifySettingsRequest = Partial<Record<UserNotifySetting, boolean>>;
+
 export type UserDetail = {
   deletedAt?: string | null;
   userId: number;
@@ -36,6 +41,10 @@ export type UserDetail = {
   status: UserStatus;
   notifyDue: boolean;
   notifyOverdue: boolean;
+  /** 계약 만료 3개월 전 알림. */
+  notifyContractExpiry: boolean;
+  /** 입주·계약 시작 3일 전 알림. 기본값은 꺼짐이다. */
+  notifyContractStart: boolean;
   // 임대인이 설정 화면에서 켜고 끄는 값이다(기본 켜짐). 실제 발송은 임차인별 설정(기본 꺼짐)이 결정한다.
   alimtalkEnabled: boolean;
   email: string;

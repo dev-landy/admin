@@ -9,6 +9,7 @@ import type {
   ImpersonationTokensResponse,
   UserTenantsParams,
   UserFcmTokensParams,
+  UpdateUserNotifySettingsRequest,
 } from "./types";
 
 export async function fetchUsers(params: UsersListParams): Promise<UsersListResponse> {
@@ -36,12 +37,8 @@ export async function updateUserRole(userId: number, role: UserRole): Promise<{ 
   return data;
 }
 
-export async function updateUserNotifySettings(
-  userId: number,
-  settings: { notifyDue?: boolean; notifyOverdue?: boolean },
-): Promise<{ userId: number; notifyDue: boolean; notifyOverdue: boolean }> {
-  const { data } = await apiClient.patch(`/v1/admin/users/${userId}/notify-settings`, settings);
-  return data;
+export async function updateUserNotifySettings(userId: number, settings: UpdateUserNotifySettingsRequest): Promise<void> {
+  await apiClient.patch(`/v1/admin/users/${userId}/notify-settings`, settings);
 }
 
 export async function updateUserAlimtalkEnabled(userId: number, alimtalkEnabled: boolean): Promise<void> {

@@ -32,7 +32,7 @@ jest.mock("@/features/users/components/ImpersonationModal", () => ({ Impersonati
 const user: UserDetail = {
   userId: 12, provider: "KAKAO", role: "USER", status: "ONBOARDED",
   email: "landy@example.com", phone: "010-1234-5678",
-  notifyDue: true, notifyOverdue: false, alimtalkEnabled: true,
+  notifyDue: true, notifyOverdue: false, notifyContractExpiry: true, notifyContractStart: false, alimtalkEnabled: true,
   createdAt: "2026-10-04T09:00:00", updatedAt: "2026-10-04T09:00:00",
 };
 

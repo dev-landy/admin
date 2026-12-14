@@ -127,7 +127,7 @@ test("정확한 ID 조회만 실패해도 연락처 후보를 유지하며 재�
     }
     return { users: contacts, page: 0, size: 20, totalElements: 200 };
   });
-  getUser.mockResolvedValue({ ...target, notifyDue: true, notifyOverdue: false, alimtalkEnabled: true, updatedAt: "2026-10-01" });
+  getUser.mockResolvedValue({ ...target, notifyDue: true, notifyOverdue: false, notifyContractExpiry: true, notifyContractStart: false, alimtalkEnabled: true, updatedAt: "2026-10-01" });
   const submit = jest.fn();
   renderForm("userId", null, submit);
   const input = screen.getByRole("combobox", { name: "유저" });

@@ -28,7 +28,7 @@ jest.mock("@/features/users/hooks", () => ({
 const appleUser: UserDetail = {
   userId: 12, provider: "APPLE", role: "USER", status: "ONBOARDED",
   email: "apple@example.com", phone: null,
-  notifyDue: true, notifyOverdue: false, alimtalkEnabled: true,
+  notifyDue: true, notifyOverdue: false, notifyContractExpiry: true, notifyContractStart: false, alimtalkEnabled: true,
   createdAt: "2026-10-04T09:00:00", updatedAt: "2026-10-04T09:00:00",
 };
 
