@@ -6,6 +6,7 @@ import type { RefSelectProps } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 
 import { useUserProperties } from "@/features/properties/hooks";
+import type { UserPropertySummary } from "@/features/properties/types";
 import { parseProblemDetail } from "@/lib/api/problem";
 import type { ContractPropertyValues, RegisterContractDocumentRequest } from "../types";
 import styles from "./ContractDocumentReview.module.css";
@@ -13,14 +14,24 @@ import { useUnsavedChanges } from "@/components/NavigationGuard";
 
 const { Text } = Typography;
 const NEW_PROPERTY = "new-property";
+// 서버는 건물 수정을 이름·주소 전체 교체로 처리한다. 수정 내용은 관리자가 보고 고친 서버 값(base)과 함께 둬야
+// 그 뒤 다시 받은 서버 값이 다를 때 바뀐 주소를 이전 화면 값으로 덮어쓰지 않는다.
+type PropertyDraft = { values: ContractPropertyValues; base: ContractPropertyValues };
 export type ContractPropertySelection =
-  | { kind: "existing"; propertyId: number; propertyUpdate?: ContractPropertyValues }
+  | { kind: "existing"; propertyId: number; update?: PropertyDraft }
   | { kind: "new"; newProperty: ContractPropertyValues };
 
 export function toContractPropertyRequest(selection: ContractPropertySelection, originalPropertyId: number): Pick<RegisterContractDocumentRequest, "propertyId" | "propertyUpdate" | "newProperty"> {
   if (selection.kind === "new") return { newProperty: selection.newProperty };
-  if (selection.propertyUpdate) return { propertyId: selection.propertyId, propertyUpdate: selection.propertyUpdate };
+  if (selection.update) return { propertyId: selection.propertyId, propertyUpdate: selection.update.values };
   return selection.propertyId === originalPropertyId ? {} : { propertyId: selection.propertyId };
+}
+
+/** 건물 수정은 다시 읽은 건물 목록의 값이 관리자가 보고 고친 서버 값과 같을 때만 보낼 수 있다. */
+export function isPropertyUpdateCurrent(selection: ContractPropertySelection, properties: readonly UserPropertySummary[]) {
+  if (selection.kind !== "existing" || !selection.update) return true;
+  const latest = properties.find((property) => property.propertyId === selection.propertyId);
+  return latest !== undefined && sameProperty(normalizeProperty(latest), selection.update.base);
 }
 
 // 입력은 앞뒤 공백을 지우고 빈 주소를 null로 저장한다. 서버 값도 같은 방식으로 맞춰 비교해야
@@ -33,9 +44,6 @@ function sameProperty(left: ContractPropertyValues, right: ContractPropertyValue
   return left.name === right.name && left.address === right.address;
 }
 
-// 서버는 건물 수정을 이름·주소 전체 교체로 처리한다. 수정 내용은 관리자가 보고 고친 서버 값(base)과 함께 둬야
-// 그 뒤 다시 받은 서버 값이 다를 때 바뀐 주소를 이전 화면 값으로 덮어쓰지 않는다.
-type PropertyDraft = { values: ContractPropertyValues; base: ContractPropertyValues };
 type PropertyModal = {
   kind: "edit" | "new";
   initialValues: ContractPropertyValues;
@@ -85,9 +93,9 @@ export function ContractDocumentPropertyField({ userId, value, onChange, onAvail
   const properties = query.data?.properties ?? [];
   const original = value.kind === "existing" ? properties.find((property) => property.propertyId === value.propertyId) : undefined;
   const latest = original && normalizeProperty(original);
-  const building = value.kind === "new" ? value.newProperty : value.propertyUpdate ?? original;
+  const building = value.kind === "new" ? value.newProperty : value.update?.values ?? original;
   const [drafts, setDrafts] = useState<Partial<Record<number, PropertyDraft>>>({});
-  const draft = value.kind === "existing" && value.propertyUpdate ? drafts[value.propertyId] : undefined;
+  const draft = value.kind === "existing" ? value.update : undefined;
   const draftOutdated = !!draft && !!latest && !sameProperty(draft.base, latest);
   const selectable = query.isSuccess && (value.kind === "new" || !!original);
   const available = selectable && !draftOutdated;
@@ -99,7 +107,7 @@ export function ContractDocumentPropertyField({ userId, value, onChange, onAvail
   const selectRef = useRef<RefSelectProps>(null);
   const addButtonRef = useRef<HTMLAnchorElement | HTMLButtonElement>(null);
   const selectId = useId();
-  const pending = value.kind === "new" || !!value.propertyUpdate;
+  const pending = value.kind === "new" || !!value.update;
 
   useEffect(() => { onAvailabilityChange(available); }, [available, onAvailabilityChange]);
   useEffect(() => { onDirtyChange?.(!!newDraft || Object.values(drafts).some(Boolean)); }, [newDraft, drafts, onDirtyChange]);
@@ -109,7 +117,7 @@ export function ContractDocumentPropertyField({ userId, value, onChange, onAvail
     if (selected === NEW_PROPERTY && newDraft) onChange({ kind: "new", newProperty: newDraft });
     else if (typeof selected === "number" && properties.some((property) => property.propertyId === selected)) {
       lastExistingId.current = selected;
-      onChange({ kind: "existing", propertyId: selected, propertyUpdate: drafts[selected]?.values });
+      onChange({ kind: "existing", propertyId: selected, update: drafts[selected] });
     }
     setMenuOpen(false);
   }
@@ -146,8 +154,9 @@ export function ContractDocumentPropertyField({ userId, value, onChange, onAvail
       setModal({ ...modal, outdated: true });
       return;
     } else {
-      setDrafts((previous) => ({ ...previous, [value.propertyId]: { values: next, base: latest } }));
-      onChange({ kind: "existing", propertyId: value.propertyId, propertyUpdate: next });
+      const update = { values: next, base: latest };
+      setDrafts((previous) => ({ ...previous, [value.propertyId]: update }));
+      onChange({ kind: "existing", propertyId: value.propertyId, update });
     }
     setModal(undefined);
   }
@@ -156,7 +165,7 @@ export function ContractDocumentPropertyField({ userId, value, onChange, onAvail
     if (disabled) return;
     if (value.kind === "new") {
       setNewDraft(undefined);
-      if (lastExistingId.current !== undefined) onChange({ kind: "existing", propertyId: lastExistingId.current, propertyUpdate: drafts[lastExistingId.current]?.values });
+      if (lastExistingId.current !== undefined) onChange({ kind: "existing", propertyId: lastExistingId.current, update: drafts[lastExistingId.current] });
     } else {
       setDrafts((previous) => {
         const next = { ...previous };

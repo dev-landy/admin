@@ -76,8 +76,10 @@ async function applyProperty(name: string, address: string, kind: "edit" | "new"
   fireEvent.click(within(dialog).getByRole("button", { name: kind === "new" ? "추가하고 선택" : "변경 내용 적용" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 }
-// 쿼리 캐시는 다음 매크로태스크에 구독 화면으로 변경을 알린다. 이어지는 클릭이 새로 받은 서버 값을 보도록 그 알림까지 기다린다.
-async function receiveProperties(properties: object[]) {
+// 서버의 건물 정보가 바뀌고 화면이 그 값을 다시 받은 상태다. 쿼리 캐시는 다음 매크로태스크에 구독 화면으로 변경을
+// 알리므로 이어지는 클릭이 새로 받은 서버 값을 보도록 그 알림까지 기다린다.
+async function receiveProperties(properties: typeof PROPERTIES) {
+  mockProperties.mockResolvedValue({ properties });
   await act(async () => {
     client.setQueryData(propertyKeys.user(DOCUMENT.userId), { properties });
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -548,11 +550,38 @@ test("편집 중이나 적용 뒤에 서버 건물 정보가 바뀌면 이전 �
   await receiveProperties([{ ...PROPERTIES[0], address: "서울시 새 주소" }, PROPERTIES[1]]);
   expect(await screen.findByText("수정 예정인 건물 정보가 최신 정보와 다릅니다.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "계약 등록" })).toBeDisabled();
-  await applyProperty("랜디빌라", "서울시 새 주소");
+  // 최신 정보와 달라진 수정 예정 내용은 버리고 최신 정보에서 다시 시작한다.
+  const reopened = await openPropertyModal("edit");
+  await waitFor(() => expect(within(reopened).getByLabelText("주소 (선택)")).toHaveValue("서울시 새 주소"));
+  expect(within(reopened).getByLabelText("건물명")).toHaveValue("내 건물");
+  fireEvent.change(within(reopened).getByLabelText("건물명"), { target: { value: "랜디빌라" } });
+  fireEvent.click(within(reopened).getByRole("button", { name: "변경 내용 적용" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(screen.queryByText("수정 예정인 건물 정보가 최신 정보와 다릅니다.")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
   await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(DOCUMENT.documentId,
     { ...VALUES, propertyId: 2, propertyUpdate: { name: "랜디빌라", address: "서울시 새 주소" } }));
+});
+
+test.each([
+  ["다른 곳에서 바뀐 건물 정보", () => mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: "서울시 새 주소" }, PROPERTIES[1]] }),
+    "건물 정보가 바뀌어 등록하지 않았습니다.", "정보 수정에서 최신 정보로 다시 입력하거나 되돌린 뒤 등록해 주세요.", "수정 예정인 건물 정보가 최신 정보와 다릅니다."],
+  ["건물 정보 조회 실패", () => mockProperties.mockRejectedValue(problem(500, "서버 내부에 오류가 발생했습니다")),
+    "건물 정보를 확인하지 못해 등록하지 않았습니다.", "서버 내부에 오류가 발생했습니다", "건물 정보를 불러오지 못했습니다."],
+])("등록할 때 다시 읽은 %s는 화면에 남은 이전 값으로 건물을 고치지 않고 알린다", async (_label, changeServer, title, detail, fieldNotice) => {
+  mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
+  mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
+  renderReview();
+  await applyDraft();
+  await applyProperty("바뀐 이름", "");
+  // 화면의 건물 목록은 아직 다시 받지 않았다.
+  changeServer();
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  const notice = (await screen.findByText(title)).closest(".ant-notification-notice") as HTMLElement;
+  expect(within(notice).getByText(detail)).toBeInTheDocument();
+  expect(await screen.findByText(fieldNotice)).toBeInTheDocument();
+  expect(mockRegister).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "계약 등록" })).toBeDisabled();
 });
 
 test("건물 정보 수정은 초안으로 표시하고 되돌릴 수 있으며 등록할 때만 주소 비우기를 함께 전송한다", async () => {
@@ -1243,6 +1272,26 @@ test("계약 기간 중복 시 입력과 건물 초안을 잠그고 승인한 �
   await waitFor(() => expect(mockRegister).toHaveBeenCalledTimes(2));
   expect(mockRegister.mock.calls[1]).toEqual([DOCUMENT.documentId, { ...request, allowContractOverlap: true }]);
   await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+});
+
+test("기간 중복 확인창을 연 동안 건물 정보가 바뀌면 승인해도 이전 화면 값으로 건물을 고치지 않는다", async () => {
+  mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
+  mockRegister.mockImplementationOnce(async () => {
+    // 첫 등록이 거절되는 사이 다른 곳에서 주소를 입력했다.
+    mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: "서울시 새 주소" }, PROPERTIES[1]] });
+    throw overlapError();
+  });
+  await prepareRegistration();
+  await applyProperty("바뀐 이름", "");
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  const dialog = (await screen.findByRole("button", { name: "겹쳐도 등록" })).closest('[role="dialog"]') as HTMLElement;
+  expect(mockRegister.mock.calls[0][1]).toMatchObject({ propertyId: DOCUMENT.propertyId, propertyUpdate: { name: "바뀐 이름", address: null } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "겹쳐도 등록" }));
+  expect(await screen.findByText("건물 정보가 바뀌어 등록하지 않았습니다.")).toBeInTheDocument();
+  expect(await screen.findByText("수정 예정인 건물 정보가 최신 정보와 다릅니다.")).toBeInTheDocument();
+  expect(mockRegister).toHaveBeenCalledTimes(1);
+  expect(onBack).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "계약 등록" })).toBeDisabled();
 });
 
 test("중복 확인을 취소하면 건물 초안과 입력을 유지하고 다음 저장을 새로 확인한다", async () => {

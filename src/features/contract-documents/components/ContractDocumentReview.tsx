@@ -9,6 +9,7 @@ import {
   useContractDocument, useContractDocumentDraft, useContractDocumentFiles, useRegisterContractDocument, useRejectContractDocument,
 } from "../hooks";
 import type { ContractDocument, ContractDocumentRejectionReason, ContractDraftValues, RegisterContractDocumentRequest } from "../types";
+import { userPropertiesQueryOptions } from "@/features/properties/hooks";
 import { fetchTenant } from "@/features/tenants/api";
 import {
   TenantInfoFormFields, type TenantInfoFormValues, fromTenantDetail, fromTenantValues,
@@ -25,7 +26,9 @@ import styles from "./ContractDocumentReview.module.css";
 import { ContractDocumentSourcePanel } from "./ContractDocumentSourcePanel";
 import { ContractDocumentSourceImage } from "./ContractDocumentSourceImage";
 import { ContractDocumentActions } from "./ContractDocumentActions";
-import { ContractDocumentPropertyField, toContractPropertyRequest, type ContractPropertySelection } from "./ContractDocumentPropertyField";
+import {
+  ContractDocumentPropertyField, isPropertyUpdateCurrent, toContractPropertyRequest, type ContractPropertySelection,
+} from "./ContractDocumentPropertyField";
 import { useNavigationGuard, useUnsavedChanges } from "@/components/NavigationGuard";
 import { ContractDocumentCompletion } from "./ContractDocumentCompletion";
 
@@ -55,6 +58,13 @@ const EMPTY_FORM: TenantInfoFormValues = {
 
 function errorMessage(error: unknown, fallback: string) {
   return parseProblemDetail(error)?.detail ?? fallback;
+}
+
+/** 다시 읽은 건물 정보로 건물 수정을 확인하지 못해 등록 요청을 보내지 않았다. 조회에 실패했으면 그 오류를 담는다. */
+class PropertyUpdateCheckError extends Error {
+  constructor(readonly lookupError?: unknown) {
+    super("건물 정보를 확인하지 못해 등록하지 않았습니다.");
+  }
 }
 
 /** 조회 오류 안내의 설명이다. 서버 설명을 먼저 보여 주고 화면 안내를 다음 줄에 붙인다. */
@@ -165,17 +175,34 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
     form.setFieldsValue(formValues);
   }
 
+  // 건물 수정은 이름·주소 전체 교체다. 보낼 때마다 건물 목록을 다시 읽어 관리자가 보고 고친 서버 값과 같을 때만 보낸다.
+  // 다시 조회하던 목록이나 기간 중복 확인창을 연 동안 바뀐 주소를 이전 화면 값으로 덮어쓰지 않는다. 다시 읽은 뒤
+  // 등록이 처리되기 전의 동시 수정까지 막으려면 서버의 조건부 갱신이 필요해 감수한다.
+  async function confirmPropertyUpdate(selection: ContractPropertySelection) {
+    if (selection.kind !== "existing" || !selection.update) return;
+    let latest;
+    try {
+      latest = await queryClient.fetchQuery({ ...userPropertiesQueryOptions(document.userId), staleTime: 0 });
+    } catch (error) {
+      throw new PropertyUpdateCheckError(error);
+    }
+    if (!isPropertyUpdateCurrent(selection, latest.properties)) throw new PropertyUpdateCheckError();
+  }
+
   async function handleSubmit(values: TenantInfoFormValues) {
     if (actionInProgress.current || savedTenantState !== "idle" || (isPendingReview && !propertyAvailable)) return;
     actionInProgress.current = true;
     try {
       if (isPendingReview) {
+        const selection = propertySelection;
         const registrationValues: RegisterContractDocumentRequest = {
           ...toContractRegistrationValues(toTenantValues(values)),
-          ...toContractPropertyRequest(propertySelection, document.propertyId),
+          ...toContractPropertyRequest(selection, document.propertyId),
         };
-        if (!await submitWithOverlapConfirmation(registrationValues,
-          (request) => registerMutation.mutateAsync({ documentId: document.documentId, values: request }), "등록")) return;
+        if (!await submitWithOverlapConfirmation(registrationValues, async (request) => {
+          await confirmPropertyUpdate(selection);
+          return registerMutation.mutateAsync({ documentId: document.documentId, values: request });
+        }, "등록")) return;
         clearUnsavedChanges();
         notification.success({ title: "임차인 등록이 완료되었습니다." });
         onCompleted("REGISTERED");
@@ -187,6 +214,16 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
         if (synchronized) notification.success({ title: "임차인 정보가 수정되었습니다." });
       }
     } catch (error) {
+      if (error instanceof PropertyUpdateCheckError) {
+        notification.warning(error.lookupError === undefined ? {
+          title: "건물 정보가 바뀌어 등록하지 않았습니다.",
+          description: "정보 수정에서 최신 정보로 다시 입력하거나 되돌린 뒤 등록해 주세요.",
+        } : {
+          title: "건물 정보를 확인하지 못해 등록하지 않았습니다.",
+          description: loadErrorDescription(error.lookupError, "건물 정보를 다시 조회한 뒤 등록해 주세요."),
+        });
+        return;
+      }
       form.setFields(tenantBillingFieldErrors(error));
       if (isOutcomeUnknown(error)) {
         // 응답을 잃은 등록은 서버에서 끝났을 수 있다. 다시 조회한 상세가 등록 완료면 등록된 임차인 화면으로 바뀐다.
