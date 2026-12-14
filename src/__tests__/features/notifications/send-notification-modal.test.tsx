@@ -306,7 +306,7 @@ test("발송 중 화면을 떠나면 응답을 잃은 결과는 돌아와 같은
   fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
   expect(await screen.findByText("이전 발송을 완료했습니다.")).toBeInTheDocument();
   expect(screen.getByText("알림 ID 101 — 전송 1 / 실패 0 / 건너뜀 0")).toBeInTheDocument();
-  expect(screen.getByText("같은 내용을 다시 보내면 인앱 알림과 푸시가 한 번 더 발송됩니다.")).toBeInTheDocument();
+  expect(screen.getByText("같은 알림을 다시 발송하면 인앱 알림이 하나 더 저장되고 푸시도 중복될 수 있습니다.")).toBeInTheDocument();
   expect(screen.queryByText("발송 결과를 확인하지 못했습니다.")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "다시 발송" })).toBeInTheDocument();
 
@@ -331,7 +331,7 @@ test.each([
   [{ deferred: 2 }, "푸시 발송을 보류했습니다", "같은 알림을 다시 발송하면 인앱 알림이 하나 더 저장되고 푸시도 중복될 수 있습니다."],
   [{ alreadyClaimed: 2 }, "다른 경로에서 처리한 발송이 있습니다", "같은 알림을 다시 발송하면 인앱 알림이 하나 더 저장되고 푸시도 중복될 수 있습니다."],
   [{ failed: 1 }, "푸시 발송에 실패했습니다", "인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다."],
-  [{ sent: 1, skipped: 1 }, "알림 발송 완료", "같은 내용을 다시 보내면 인앱 알림과 푸시가 한 번 더 발송됩니다."],
+  [{ sent: 1, skipped: 1 }, "알림 발송 완료", "같은 알림을 다시 발송하면 인앱 알림이 하나 더 저장되고 푸시도 중복될 수 있습니다."],
 ])("화면을 떠난 뒤 도착한 결과(%j)도 같은 유저에게 다시 보내기 전에 그대로 알린다", async (counts, title, guidance) => {
   let finish!: () => void;
   mockSend.mockImplementation(() => new Promise((resolve) => { finish = () => resolve({ ...RESULT, ...counts }); }));

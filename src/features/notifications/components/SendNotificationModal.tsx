@@ -14,7 +14,6 @@ const { Text } = Typography;
 type Props = { open: boolean; onClose: () => void };
 
 const MAYBE_SAVED_GUIDANCE = "알림이 이미 저장됐을 수 있으니 알림 목록과 발송 대기열을 확인한 뒤 다시 보내세요.";
-const RESEND_GUIDANCE = "같은 내용을 다시 보내면 인앱 알림과 푸시가 한 번 더 발송됩니다.";
 const IN_APP_SAVED_GUIDANCE = "인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.";
 const DUPLICATE_WARNING = "같은 알림을 다시 발송하면 인앱 알림이 하나 더 저장되고 푸시도 중복될 수 있습니다.";
 
@@ -42,7 +41,7 @@ function formatCounts(result: SendCustomNotificationResponse): string {
 }
 
 // 0/0/0은 그 자체로는 "보낼 대상이 없었다"와 "다른 경로가 이미 가져갔다"를 구분하지 못한다.
-// 뒤쪽을 앞쪽으로 오해하면 재발송으로 인앱 알림과 푸시가 모두 중복되므로 문구를 따로 만든다.
+// 뒤쪽을 앞쪽으로 오해하고 재발송하면 인앱 알림이 하나 더 저장되고 푸시도 중복될 수 있으므로 문구를 따로 만든다.
 function toFeedback(result: SendCustomNotificationResponse): SendFeedback {
   if (result.alreadyClaimed > 0) {
     return {
@@ -65,7 +64,7 @@ function toFeedback(result: SendCustomNotificationResponse): SendFeedback {
   }
 
   // 복구 모드의 서버는 알림과 발송 대기열만 저장하고 푸시를 보내지 않아 전송·실패·건너뜀이 모두 0이다.
-  // 대상 없음으로 읽고 재발송하면 복구 모드 해제 뒤 인앱 알림과 푸시가 중복되므로 보류한 건수를 따로 알린다.
+  // 대상 없음으로 읽고 재발송하면 인앱 알림이 하나 더 저장되고 복구 모드 해제 뒤 푸시도 중복될 수 있으므로 보류한 건수를 따로 알린다.
   const deferred = result.deferred ?? 0;
   if (deferred > 0) {
     return {
@@ -119,7 +118,7 @@ function PreviousSendAlert({ previous }: { previous: PreviousSend }) {
   }
   const feedback = toFeedback(previous.result);
   const completed = feedback.level === "success";
-  const guidance = feedback.warnsDuplicate ? undefined : previous.result.sent > 0 ? RESEND_GUIDANCE : IN_APP_SAVED_GUIDANCE;
+  const guidance = feedback.warnsDuplicate ? undefined : previous.result.sent > 0 ? DUPLICATE_WARNING : IN_APP_SAVED_GUIDANCE;
   return <Alert type={completed ? "info" : "warning"} showIcon title={completed ? "이전 발송을 완료했습니다." : "이전 발송 결과를 확인하세요."}
     description={<>{!completed && <div>{feedback.title}</div>}<div>{feedback.description}</div>{guidance && <div>{guidance}</div>}</>} />;
 }
