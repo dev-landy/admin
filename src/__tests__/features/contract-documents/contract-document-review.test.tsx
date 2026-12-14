@@ -1325,6 +1325,28 @@ test("계약 기간 중복 시 입력과 건물 초안을 잠그고 승인한 �
   await waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
 });
 
+test("등록 직전에 진행 중이던 건물 목록 조회는 그 뒤의 수정을 놓칠 수 있어 새로 읽어 확인한다", async () => {
+  mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
+  mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
+  renderReview();
+  await applyDraft();
+  await applyProperty("바뀐 이름", "");
+  // 화면이 목록을 다시 조회하는 중에 다른 곳에서 주소를 입력했고, 그 조회는 수정 전 값을 돌려준다.
+  let resolveStale!: () => void;
+  mockProperties.mockImplementationOnce(() => new Promise((resolve) => {
+    resolveStale = () => resolve({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
+  }));
+  await act(async () => { void client.invalidateQueries({ queryKey: propertyKeys.user(DOCUMENT.userId) }); });
+  mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: "서울시 새 주소" }, PROPERTIES[1]] });
+  const callsBeforeRegister = mockProperties.mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  // 진행 중이던 조회에 합류하지 않고 등록을 누른 뒤에 새로 읽는다. 늦게 도착한 이전 응답은 확인에 쓰지 않는다.
+  await waitFor(() => expect(mockProperties).toHaveBeenCalledTimes(callsBeforeRegister + 1));
+  await act(async () => { resolveStale(); });
+  expect(await screen.findByText("건물 정보가 바뀌어 등록하지 않았습니다.")).toBeInTheDocument();
+  expect(mockRegister).not.toHaveBeenCalled();
+});
+
 test("기간 중복 확인창을 연 동안 건물 정보가 바뀌면 승인해도 이전 화면 값으로 건물을 고치지 않는다", async () => {
   mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
   mockRegister.mockImplementationOnce(async () => {

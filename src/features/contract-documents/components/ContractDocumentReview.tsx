@@ -176,13 +176,16 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   }
 
   // 건물 수정은 이름·주소 전체 교체다. 보낼 때마다 건물 목록을 다시 읽어 관리자가 보고 고친 서버 값과 같을 때만 보낸다.
-  // 다시 조회하던 목록이나 기간 중복 확인창을 연 동안 바뀐 주소를 이전 화면 값으로 덮어쓰지 않는다. 다시 읽은 뒤
-  // 등록이 처리되기 전의 동시 수정까지 막으려면 서버의 조건부 갱신이 필요해 감수한다.
+  // 다시 조회하던 목록이나 기간 중복 확인창을 연 동안 바뀐 주소를 이전 화면 값으로 덮어쓰지 않는다. 이미 진행 중인
+  // 목록 조회는 그 뒤의 수정을 놓칠 수 있어 취소하고 새로 읽는다. 다시 읽은 뒤 등록이 처리되기 전의 동시 수정까지
+  // 막으려면 서버의 조건부 갱신이 필요해 감수한다.
   async function confirmPropertyUpdate(selection: ContractPropertySelection) {
     if (selection.kind !== "existing" || !selection.update) return;
+    const propertiesQuery = userPropertiesQueryOptions(document.userId);
     let latest;
     try {
-      latest = await queryClient.fetchQuery({ ...userPropertiesQueryOptions(document.userId), staleTime: 0 });
+      await queryClient.cancelQueries({ queryKey: propertiesQuery.queryKey });
+      latest = await queryClient.fetchQuery({ ...propertiesQuery, staleTime: 0 });
     } catch (error) {
       throw new PropertyUpdateCheckError(error);
     }
