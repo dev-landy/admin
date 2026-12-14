@@ -6,8 +6,12 @@ import "@/test-utils/antd";
 
 const mockUpdate = jest.fn();
 const onClose = jest.fn();
-jest.mock("@/features/properties/hooks", () => ({ useUpdateProperty: () => ({ mutate: mockUpdate, isPending: false }) }));
-const property = { propertyId: 3, name: "건물", address: "기존 주소", activeTenantCount: 0, createdAt: "2026-01-01", updatedAt: "2026-01-01" };
+jest.mock("@/features/properties/hooks", () => ({
+  ...jest.requireActual("@/features/properties/hooks"),
+  useUpdateProperty: () => ({ mutate: mockUpdate, isPending: false }),
+}));
+const property = { propertyId: 3, userId: 1, name: "건물", address: "기존 주소", activeTenantCount: 0, createdAt: "2026-01-01", updatedAt: "2026-01-01" };
+const shown = { name: "건물", address: "기존 주소" };
 
 beforeEach(() => jest.clearAllMocks());
 async function open() {
@@ -22,12 +26,12 @@ test("주소를 비워도 기존 유지 요청이며 명시 삭제를 고르면 
   const dialog = await open();
   fireEvent.change(within(dialog).getByLabelText("주소"), { target: { value: "" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
-  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ propertyId: 3, body: { name: "건물", address: null } }, expect.any(Object)));
+  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ propertyId: 3, userId: 1, shown, body: { name: "건물", address: null } }, expect.any(Object)));
   mockUpdate.mockClear();
   fireEvent.click(within(dialog).getByRole("checkbox", { name: "주소 삭제" }));
   await waitFor(() => expect(within(dialog).getByLabelText("주소")).toBeDisabled());
   fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
-  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ propertyId: 3, body: { name: "건물", clearAddress: true } }, expect.any(Object)));
+  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ propertyId: 3, userId: 1, shown, body: { name: "건물", clearAddress: true } }, expect.any(Object)));
 });
 
 test("255 Unicode code point는 허용하고 256자는 저장하지 않는다", async () => {
@@ -39,7 +43,7 @@ test("255 Unicode code point는 허용하고 256자는 저장하지 않는다", 
   fireEvent.change(within(dialog).getByLabelText("건물명"), { target: { value: "😀".repeat(255) } });
   fireEvent.change(within(dialog).getByLabelText("주소"), { target: { value: "😀".repeat(255) } });
   fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
-  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ propertyId: 3, body: { name: "😀".repeat(255), address: "😀".repeat(255) } }, expect.any(Object)));
+  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ propertyId: 3, userId: 1, shown, body: { name: "😀".repeat(255), address: "😀".repeat(255) } }, expect.any(Object)));
 });
 
 test("실패와 취소는 주소 삭제 선택과 입력을 서버에 추가로 쓰지 않는다", async () => {

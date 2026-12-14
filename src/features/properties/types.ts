@@ -36,6 +36,9 @@ export type PropertiesListParams = {
   keyword?: string;
 };
 
+/** 건물 수정 창이 보여 주는 이름·주소다. */
+export type PropertyInfo = { name: string; address?: string | null };
+
 export type UpdatePropertyRequest = {
   name: string;
   address?: string | null;

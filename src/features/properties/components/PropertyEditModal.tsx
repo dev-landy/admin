@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useUnsavedChanges } from "@/components/NavigationGuard";
-import { App, Checkbox, Form, Input, Modal } from "antd";
+import { Alert, App, Checkbox, Form, Input, Modal } from "antd";
 import type { ModalProps } from "antd";
 
 import { parseProblemDetail } from "@/lib/api/problem";
 import { PropertyIdentity } from "./PropertyIdentity";
-import { useUpdateProperty } from "../hooks";
-import type { PropertySummary, UpdatePropertyRequest, UserPropertySummary } from "../types";
+import { PropertyEditCheckError, samePropertyAddress, useUpdateProperty } from "../hooks";
+import type { PropertyInfo, PropertySummary, UpdatePropertyRequest } from "../types";
 
-type EditableProperty = PropertySummary | UserPropertySummary;
+/** 수정할 건물이다. 저장 직전에 다시 읽을 소유 유저를 함께 받는다. */
+type EditableProperty = Pick<PropertySummary, "propertyId" | "userId" | "name" | "address">;
 type Props = {
   property: EditableProperty | null;
   onClose: () => void;
@@ -43,15 +44,18 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
   const [form] = Form.useForm<UpdatePropertyRequest>();
   const { notification, modal } = App.useApp();
   const { mutate: update, isPending } = useUpdateProperty();
+  // 창이 보여 주는 서버 값이다. 저장하려다 창을 연 뒤 바뀐 것을 확인하면 다시 읽은 최신 값으로 바꾼다.
+  const [shown, setShown] = useState<PropertyInfo | undefined>(initialValues && { name: initialValues.name, address: initialValues.address });
+  const [changedAfterOpen, setChangedAfterOpen] = useState(false);
   const closeConfirmation = useRef<{ destroy: () => void } | null>(null);
   useEffect(() => () => { closeConfirmation.current?.destroy(); }, [property?.propertyId]);
   const clearAddress = Form.useWatch("clearAddress", form);
 
   const hasUnsavedInput = useCallback(() => {
-    if (!property || !initialValues || !form.isFieldsTouched()) return false;
+    if (!property || !shown || !form.isFieldsTouched()) return false;
     const values = form.getFieldsValue();
-    return values.name?.trim() !== initialValues.name.trim() || Boolean(values.clearAddress) || (values.address?.trim() || null) !== (initialValues.address?.trim() || null);
-  }, [form, property, initialValues]);
+    return values.name?.trim() !== shown.name.trim() || Boolean(values.clearAddress) || !samePropertyAddress(values.address, shown.address);
+  }, [form, property, shown]);
   const clearUnsavedChanges = useUnsavedChanges(false, hasUnsavedInput);
 
   function handleClose() {
@@ -73,11 +77,15 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
   }
 
   function handleSubmit(values: UpdatePropertyRequest) {
-    if (!property || isPending) return;
+    if (!property || !shown || isPending) return;
+    setChangedAfterOpen(false);
+    const name = values.name.trim();
+    // 바꾸지 않은 주소는 보내지 않아 서버 값을 그대로 둔다. 비운 주소도 기존 주소를 유지한다.
+    const body: UpdatePropertyRequest = values.clearAddress
+      ? { name, clearAddress: true }
+      : { name, address: samePropertyAddress(values.address, shown.address) ? null : values.address?.trim() || null };
     update(
-      { propertyId: property.propertyId, body: values.clearAddress
-        ? { name: values.name.trim(), clearAddress: true }
-        : { name: values.name.trim(), address: values.address?.trim() || null } },
+      { propertyId: property.propertyId, userId: property.userId, shown, body },
       {
         onSuccess: () => {
           notification.success({ title: "건물 정보가 수정되었습니다." });
@@ -85,6 +93,10 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
           onClose();
         },
         onError: (error) => {
+          if (error instanceof PropertyEditCheckError) {
+            handleCheckFailure(error, shown);
+            return;
+          }
           const problem = parseProblemDetail(error);
           notification.error({ title: "수정 실패", description: problem?.detail });
         },
@@ -92,9 +104,30 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
     );
   }
 
+  // 창을 연 뒤 바뀐 건물이면 보여 주는 값을 최신 값으로 바꾸고, 관리자가 고치지 않은 항목도 최신 값으로 채운다.
+  // 고친 항목은 그대로 두고 경고로 알려 다시 저장하기 전에 최신 값과 비교하게 한다.
+  function handleCheckFailure(error: PropertyEditCheckError, checked: PropertyInfo) {
+    if (error.lookupError !== undefined) {
+      notification.error({ title: "건물 정보를 확인하지 못해 저장하지 않았습니다.", description: parseProblemDetail(error.lookupError)?.detail });
+      return;
+    }
+    const latest = error.latest;
+    if (!latest) {
+      notification.error({ title: "건물을 찾을 수 없어 저장하지 않았습니다.", description: "삭제된 건물일 수 있으니 목록을 다시 확인해 주세요." });
+      return;
+    }
+    const values = form.getFieldsValue();
+    form.setFieldsValue({
+      ...(values.name?.trim() === checked.name.trim() ? { name: latest.name } : {}),
+      ...(!values.clearAddress && samePropertyAddress(values.address, checked.address) ? { address: latest.address ?? undefined } : {}),
+    });
+    setShown({ name: latest.name, address: latest.address });
+    setChangedAfterOpen(true);
+  }
+
   return (
     <Modal
-      title={`건물 수정${property ? ` · ${property.name}` : ""}`}
+      title={`건물 수정${property ? ` · ${shown?.name ?? property.name}` : ""}`}
       open={property !== null}
       okText="저장"
       cancelText="취소"
@@ -109,7 +142,9 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
       onOk={() => form.submit()}
       destroyOnHidden
     >
-      {property && <div className="admin-context-panel" style={{ marginBottom: 20 }}><PropertyIdentity property={property} /></div>}
+      {property && shown && <div className="admin-context-panel" style={{ marginBottom: 20 }}><PropertyIdentity property={{ propertyId: property.propertyId, ...shown }} /></div>}
+      {changedAfterOpen && <Alert type="warning" showIcon style={{ marginBottom: 20 }} title="건물 정보가 바뀌어 저장하지 않았습니다."
+        description="이 창을 연 뒤 다른 화면에서 건물 정보가 바뀌었습니다. 고치지 않은 항목은 최신 값으로 바꿨으니 확인한 뒤 다시 저장해 주세요." />}
       <Form form={form} initialValues={initialValues} layout="vertical" onFinish={handleSubmit} scrollToFirstError={{ focus: true }} preserve={false} disabled={isPending}>
         <Form.Item label="건물명" name="name" rules={[{ required: true, whitespace: true, message: "건물명을 입력하세요." }, { validator: maxCodePoints }]}>
           <Input />

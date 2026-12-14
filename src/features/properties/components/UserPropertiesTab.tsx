@@ -42,7 +42,7 @@ export function UserPropertiesTab({ userId, navigation, readOnly = false }: { us
   const { notification } = App.useApp();
   const { data, isLoading, error, isFetching, refetch } = useUserProperties(userId);
   const { mutateAsync: remove, isPending: isDeleting, variables: deletingId } = useDeleteProperty();
-  const [editing, setEditing] = useState<UserPropertySummary | null>(null);
+  const [editing, setEditing] = useState<(UserPropertySummary & { userId: number }) | null>(null);
   const [retainedProperty, setRetainedProperty] = useState<UserPropertySummary | null>(null);
   const [filterForm] = Form.useForm();
   const { params, page, size, update } = useScopedListState(navigation, "property");
@@ -88,7 +88,7 @@ export function UserPropertiesTab({ userId, navigation, readOnly = false }: { us
       primary={<Button size={mobile ? "large" : "small"} disabled={isDeleting && deletingId === property.propertyId} onClick={() => openTenants(property.propertyId)}>임차인 보기</Button>}
       items={[
         { key: "payments", label: "납부 내역 보기", href: relatedListPath("/payments", { userId, propertyId: property.propertyId }, returnPath) },
-        { key: "edit", label: "건물 정보 수정", onClick: () => setEditing(property) },
+        { key: "edit", label: "건물 정보 수정", onClick: () => setEditing({ ...property, userId }) },
         { type: "divider" },
         { key: "delete", label: property.activeTenantCount > 0 ? "건물 삭제 · 등록 계약 있음" : data?.properties.length === 1 ? "건물 삭제 · 마지막 건물" : "건물 삭제",
           danger: true, disabled: isDeleting || property.activeTenantCount > 0 || data?.properties.length === 1,

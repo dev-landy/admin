@@ -15,11 +15,13 @@ jest.mock("antd", () => {
 });
 jest.mock("@/features/properties/hooks", () => ({ useUpdateProperty: () => ({ mutate: jest.fn(), isPending: false }) }));
 
-const firstProperty: UserPropertySummary = { propertyId: 3, name: "테스트 건물", address: "기존 주소", activeTenantCount: 0, createdAt: "2026-01-01", updatedAt: "2026-01-01" };
-const secondProperty: UserPropertySummary = { propertyId: 4, name: "다음 건물", address: null, activeTenantCount: 0, createdAt: "2026-01-01", updatedAt: "2026-01-01" };
+// 사용자 상세의 건물 목록은 소유 유저 ID 없이 오므로 화면이 그 유저 ID를 붙여 수정 창에 넘긴다.
+type EditingProperty = UserPropertySummary & { userId: number };
+const firstProperty: EditingProperty = { propertyId: 3, userId: 1, name: "테스트 건물", address: "기존 주소", activeTenantCount: 0, createdAt: "2026-01-01", updatedAt: "2026-01-01" };
+const secondProperty: EditingProperty = { propertyId: 4, userId: 1, name: "다음 건물", address: null, activeTenantCount: 0, createdAt: "2026-01-01", updatedAt: "2026-01-01" };
 
 function Host() {
-  const [property, setProperty] = useState<UserPropertySummary | null>(null);
+  const [property, setProperty] = useState<EditingProperty | null>(null);
   return <ConfigProvider theme={{ token: { motion: false } }}><App>
     <button onClick={() => setProperty(firstProperty)}>첫 건물 수정</button>
     <button onClick={() => setProperty(secondProperty)}>다음 건물 수정</button>

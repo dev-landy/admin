@@ -9,7 +9,7 @@ import { deleteUser, updateUserRole } from "@/features/users/api";
 import { userKeys, useDeleteUser, useUpdateUserRole } from "@/features/users/hooks";
 import { deleteTenant, updateTenant } from "@/features/tenants/api";
 import { tenantKeys, useDeleteTenant, useUpdateTenant } from "@/features/tenants/hooks";
-import { deleteProperty, updateProperty } from "@/features/properties/api";
+import { deleteProperty, fetchUserProperties, updateProperty } from "@/features/properties/api";
 import { useDeleteProperty, useUpdateProperty } from "@/features/properties/hooks";
 import { fetchAlimtalkTemplates, sendTestAlimtalk, updateAlimtalkTemplate, syncAlimtalkTemplate } from "@/features/alimtalk/api";
 import { alimtalkKeys, useUpdateAlimtalkTemplate, useSyncAlimtalkTemplate } from "@/features/alimtalk/hooks";
@@ -20,7 +20,7 @@ import { VALUES } from "@/test-utils/contractDocumentFixtures";
 
 jest.mock("@/features/users/api", () => ({ deleteUser: jest.fn(), updateUserRole: jest.fn() }));
 jest.mock("@/features/tenants/api", () => ({ updateTenant: jest.fn(), deleteTenant: jest.fn() }));
-jest.mock("@/features/properties/api", () => ({ updateProperty: jest.fn(), deleteProperty: jest.fn() }));
+jest.mock("@/features/properties/api", () => ({ fetchUserProperties: jest.fn(), updateProperty: jest.fn(), deleteProperty: jest.fn() }));
 jest.mock("@/features/contract-documents/api", () => ({ registerContractDocument: jest.fn() }));
 jest.mock("@/features/alimtalk/api", () => ({
   fetchAlimtalkTemplates: jest.fn(), sendTestAlimtalk: jest.fn(),
@@ -190,7 +190,7 @@ type Wrapper = ({ children }: { children: ReactNode }) => ReactNode;
 const identityChanges: [string, (wrapper: Wrapper) => Promise<void>][] = [
   ["건물 수정", async (wrapper) => {
     const { result, unmount } = renderHook(() => useUpdateProperty(), { wrapper });
-    await act(() => result.current.mutateAsync({ propertyId: 1, body: { name: "새 이름" } }));
+    await act(() => result.current.mutateAsync({ propertyId: 1, userId: 1, shown: { name: "이전 이름" }, body: { name: "새 이름" } }));
     unmount();
   }],
   ["건물 삭제", async (wrapper) => {
@@ -211,6 +211,9 @@ const identityChanges: [string, (wrapper: Wrapper) => Promise<void>][] = [
 ];
 
 test.each(identityChanges)("%s는 건물·임차인 식별정보를 표시하는 다른 도메인 캐시도 무효화한다", async (_label, change) => {
+  jest.mocked(fetchUserProperties).mockResolvedValue({ properties: [
+    { propertyId: 1, name: "이전 이름", activeTenantCount: 0, createdAt: "2026-01-01", updatedAt: "2026-01-01" },
+  ] });
   jest.mocked(updateProperty).mockResolvedValue({ propertyId: 1, userId: 1, name: "새 이름" });
   jest.mocked(deleteProperty).mockResolvedValue(undefined);
   jest.mocked(deleteTenant).mockResolvedValue(undefined);

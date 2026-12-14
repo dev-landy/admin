@@ -7,7 +7,7 @@ import {
   fetchUserProperties,
   updateProperty,
 } from "./api";
-import type { PropertiesListParams, PropertyTenantsParams, UpdatePropertyRequest } from "./types";
+import type { PropertiesListParams, PropertyInfo, PropertyTenantsParams, UpdatePropertyRequest, UserPropertySummary } from "./types";
 
 export const propertyKeys = {
   all: ["properties"] as const,
@@ -34,13 +34,50 @@ export function usePropertyTenants(propertyId: number | null, page: number, size
   });
 }
 
+/**
+ * 저장 직전에 다시 읽은 건물 정보로 수정을 확인하지 못해 요청을 보내지 않았다. 조회에 실패했으면 그 오류를 담고,
+ * 읽었으면 지금 서버 값을 담는다. 건물이 없어졌으면 둘 다 없다.
+ */
+export class PropertyEditCheckError extends Error {
+  constructor(readonly latest?: UserPropertySummary, readonly lookupError?: unknown) {
+    super("건물 정보를 확인하지 못해 저장하지 않았습니다.");
+  }
+}
+
+// 입력은 앞뒤 공백을 지우고 빈 주소를 null로 저장한다. 서버 값도 같은 방식으로 맞춰 비교해야
+// 생략된 주소나 앞뒤 공백 차이만 있는 주소를 바뀐 것으로 보지 않는다.
+export function samePropertyAddress(left?: string | null, right?: string | null) {
+  return (left?.trim() || null) === (right?.trim() || null);
+}
+
+function sameProperty(left: PropertyInfo, right: PropertyInfo) {
+  return left.name.trim() === right.name.trim() && samePropertyAddress(left.address, right.address);
+}
+
 export function useUpdateProperty() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ propertyId, body }: { propertyId: number; body: UpdatePropertyRequest }) =>
-      updateProperty(propertyId, body),
+    // 수정 창은 연 때의 건물 정보를 보여 준다. 그 뒤 다른 화면이 고친 이름·주소를 창에 남은 이전 값으로 되돌리지 않도록
+    // 보내기 직전에 그 유저의 건물 목록을 쿼리 캐시를 거치지 않고 다시 읽어, 창이 보여 준 값(`shown`)과 같을 때만 보낸다.
+    // 다시 읽은 뒤 서버가 처리하기 전의 동시 수정까지 막으려면 서버의 조건부 갱신이 필요해 감수한다.
+    mutationFn: async ({ propertyId, userId, shown, body }: { propertyId: number; userId: number; shown: PropertyInfo; body: UpdatePropertyRequest }) => {
+      let latest: UserPropertySummary | undefined;
+      try {
+        latest = (await fetchUserProperties(userId)).properties.find((property) => property.propertyId === propertyId);
+      } catch (error) {
+        throw new PropertyEditCheckError(undefined, error);
+      }
+      if (!latest || !sameProperty(latest, shown)) throw new PropertyEditCheckError(latest);
+      return updateProperty(propertyId, body);
+    },
     // 건물명·주소는 임차인·사용자·납부·알림·계약서·알림톡 화면에도 표시된다.
     onSuccess: () => invalidateRentalIdentityQueries(queryClient),
+    // 바뀌었거나 없어진 건물을 확인했으면 이전 값을 보여 주는 건물 목록도 다시 불러온다.
+    onError: (error) => {
+      if (error instanceof PropertyEditCheckError && error.lookupError === undefined) {
+        void queryClient.invalidateQueries({ queryKey: propertyKeys.all });
+      }
+    },
   });
 }
 
