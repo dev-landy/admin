@@ -101,6 +101,14 @@ test("수정 모달은 현재 정책 값으로 채워지고 플랫폼·채널은
   );
 });
 
+test.each([
+  ["PRODUCTION", "앱은 다음 실행 때 저장한 값을 확인합니다."],
+  ["PREVIEW", "이 채널의 값은 저장해도 앱 동작을 바꾸지 않습니다."],
+] as const)("%s 정책은 앱이 저장한 값을 언제 쓰는지 안내한다", async (channel, notice) => {
+  const dialog = await openModal({ ...policy, channel });
+  expect(within(dialog).getByText(notice, { exact: false })).toBeInTheDocument();
+});
+
 test("수정한 값 전체를 정책 ID와 함께 보낸다", async () => {
   const dialog = await openModal();
 

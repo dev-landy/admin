@@ -174,7 +174,10 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
           <Alert
             type="warning"
             showIcon
-            title="실제 사용자 앱의 강제·소프트 업데이트 동작을 결정하는 값입니다. 저장하면 바로 반영됩니다."
+            // 서버는 앱 시작 때 플랫폼의 PRODUCTION 정책 하나로 업데이트 수준을 정한다.
+            title={policy.channel === "PRODUCTION"
+              ? "실제 사용자 앱의 강제·소프트 업데이트 동작을 결정하는 값입니다. 앱은 다음 실행 때 저장한 값을 확인합니다."
+              : "앱은 PRODUCTION 정책으로만 업데이트를 판단합니다. 이 채널의 값은 저장해도 앱 동작을 바꾸지 않습니다."}
             style={{ marginBottom: 16 }}
           />
           {/* 플랫폼·채널은 정책의 식별자다. 어떤 정책을 고치는 중인지 항상 보이게 둔다. */}
