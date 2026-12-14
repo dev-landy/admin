@@ -17,7 +17,7 @@ const mockTenant = {
   userId: 2,
   propertyId: 3,
   name: "홍길동",
-  roomNumber: 101,
+  roomNumber: "101",
   phone: "010-0000-0000",
   contractType: "ROOM",
   parkingEnabled: true,
@@ -36,7 +36,7 @@ const mockTenant = {
 jest.mock("@/features/properties/hooks", () => ({
   usePropertyTenants: (...args: unknown[]) => {
     mockTenantQuery(...args);
-    return { data: { tenants: [mockTenant], page: 1, size: 20, totalElements: 1 }, isLoading: false };
+    return { data: { tenants: [mockTenant], page: 0, size: 20, totalElements: 1 }, isLoading: false };
   },
 }));
 
