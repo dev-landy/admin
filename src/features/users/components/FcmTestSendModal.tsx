@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Alert, App, Form, Input, Modal } from "antd";
 
-import { FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "@/features/fcm/api";
+import { FCM_FAILED_PROBLEM_TYPE, FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "@/features/fcm/api";
 import { useSendToToken } from "@/features/fcm/hooks";
 import { parseProblemDetail } from "@/lib/api/problem";
 import { maxTextLengthRule } from "@/lib/form/rules";
@@ -59,7 +59,12 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
               onClose();
               return;
             }
-            notification.error({ title: p?.title ?? "테스트 발송 실패", description: p?.detail });
+            if (p?.type === FCM_FAILED_PROBLEM_TYPE) {
+              // 인앱 알림은 이미 저장됐고 푸시만 실패했다. 초안은 남기되 다시 보내면 알림이 중복된다는 점을 알린다.
+              notification.error({ title: "테스트 푸시 발송 실패", description: `${p.detail} 인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.` });
+              return;
+            }
+            notification.error({ title: "테스트 발송 실패", description: p?.detail });
           },
           onSettled: () => { if (requestGeneration === generation.current) sending.current = false; },
         },

@@ -106,3 +106,21 @@ test("FCM 테스트 발송 내용이 서버 컬럼 길이를 넘으면 발송하
   expect(await screen.findByText("255자 이하로 입력하세요.")).toBeInTheDocument();
   expect(mockSend).not.toHaveBeenCalled();
 });
+
+test("푸시 발송만 실패하면 인앱 알림이 이미 저장돼 재발송 시 중복된다고 알리고 초안을 유지한다", async () => {
+  const fcmFailed = new AxiosError("server error", undefined, undefined, undefined, {
+    data: { type: "/problems/fcm-failed", title: "Internal Server Error", status: 500, detail: "FCM 메시지 발송에 실패했습니다." },
+    status: 500, statusText: "Internal Server Error", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  });
+  render(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={3} onClose={onClose} /></TestApp>);
+  await sendValidMessage();
+  await act(async () => {
+    mockSend.mock.calls[0][1].onError(fcmFailed);
+    mockSend.mock.calls[0][1].onSettled();
+  });
+  expect(await screen.findByText("테스트 푸시 발송 실패")).toBeInTheDocument();
+  expect(screen.getByText(/인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다\.$/)).toBeInTheDocument();
+  expect(screen.queryByText("Internal Server Error")).not.toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("제목")).toHaveValue("테스트 제목");
+});

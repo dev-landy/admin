@@ -211,3 +211,23 @@ test("등록 기기 테스트 발송 제목이 서버 컬럼 길이를 넘으면
   expect(screen.queryByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" })).not.toBeInTheDocument();
   expect(mockSend).not.toHaveBeenCalled();
 });
+
+test("푸시 발송만 실패하면 확인을 닫고 인앱 알림이 이미 저장돼 재발송 시 중복된다고 알린다", async () => {
+  mockSend.mockRejectedValueOnce(new AxiosError("server error", undefined, undefined, undefined, {
+    data: { type: "/problems/fcm-failed", title: "Internal Server Error", status: 500, detail: "FCM 메시지 발송에 실패했습니다." },
+    status: 500, statusText: "Internal Server Error", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  }));
+  renderFcmPage();
+  await chooseUser(); await chooseDevice();
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "테스트" } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "본문" } });
+  await act(async () => { fireEvent.submit(screen.getByLabelText("제목").closest("form")!); });
+  const dialog = await screen.findByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" });
+  await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "발송" })); });
+
+  expect(await screen.findByText("등록 토큰 테스트 푸시 발송 실패")).toBeInTheDocument();
+  expect(screen.getByText(/인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다\.$/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" })).not.toBeInTheDocument());
+  expect(screen.getByLabelText("제목")).toHaveValue("테스트");
+  expect(mockSend).toHaveBeenCalledTimes(1);
+});

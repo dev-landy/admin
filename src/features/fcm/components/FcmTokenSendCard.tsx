@@ -16,7 +16,7 @@ import { formatDateTime } from "@/lib/format/date";
 import { optionalPositiveInteger } from "@/lib/navigation/listParams";
 import { parseProblemDetail } from "@/lib/api/problem";
 import { maxTextLengthRule } from "@/lib/form/rules";
-import { FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "../api";
+import { FCM_FAILED_PROBLEM_TYPE, FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "../api";
 import { useSendToToken } from "../hooks";
 import styles from "./FcmTokenSendCard.module.css";
 
@@ -120,7 +120,13 @@ export function FcmTokenSendCard() {
         notification.error({ title: "등록 토큰 테스트 발송 실패", description: `${problem.detail} 인앱 알림도 저장하지 않았습니다. 등록 기기 목록을 다시 불러오니 발송 대상을 다시 확인하세요.` });
         return;
       }
-      notification.error({ title: problem?.title ?? "등록 토큰 테스트 발송 실패", description: problem?.detail });
+      if (problem?.type === FCM_FAILED_PROBLEM_TYPE) {
+        // 인앱 알림은 이미 저장됐고 푸시만 실패했다. 확인 창을 닫아 중복 저장을 알고 다시 확인한 뒤에만 재발송하게 한다.
+        setConfirmation(null);
+        notification.error({ title: "등록 토큰 테스트 푸시 발송 실패", description: `${problem.detail} 인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.` });
+        return;
+      }
+      notification.error({ title: "등록 토큰 테스트 발송 실패", description: problem?.detail });
     } finally {
       busy.current = false;
       setSending(false);
