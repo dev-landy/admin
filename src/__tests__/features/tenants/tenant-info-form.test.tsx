@@ -1277,12 +1277,15 @@ describe("서버 입력 규칙", () => {
     expect(onFinish).not.toHaveBeenCalled();
   });
 
-  // 브라우저는 한 줄 입력란에 붙여 넣은 줄바꿈을 공백으로 바꾼다.
+  // 브라우저는 한 줄 입력란에 붙여 넣은 줄바꿈을 공백으로 바꾸고, 숫자 입력 컴포넌트는 지수·16진수 표기도 숫자로 읽는다.
   test.each([
     ["월 임대료", "12 34", "50", "rentPrice", 500_000],
     ["월 관리비", "1 5", "5", "maintenanceFee", 50_000],
     ["보증금", "10,000,000원", "1,000", "depositAmount", 10_000_000],
-  ] as const)("%s에 붙여 넣은 %s처럼 금액으로 읽을 수 없는 원문은 숫자만 모아 다른 금액으로 저장하지 않는다", async (label, pasted, shown, key, saved) => {
+    ["월 임대료", "1e2", "50", "rentPrice", 500_000],
+    ["월 관리비", "+1e1", "5", "maintenanceFee", 50_000],
+    ["보증금", "0x1e", "1,000", "depositAmount", 10_000_000],
+  ] as const)("%s에 붙여 넣은 %s처럼 십진 금액이 아닌 원문은 다른 금액으로 읽어 저장하지 않는다", async (label, pasted, shown, key, saved) => {
     const onFinish = jest.fn();
     render(<TestForm onFinish={onFinish} />);
     const input = screen.getByLabelText(label);

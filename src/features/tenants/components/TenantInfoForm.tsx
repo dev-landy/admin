@@ -173,20 +173,24 @@ function groupMoneyDigits(text: string): string {
   return text.replaceAll(",", "").replace(/^[+-]?\d+/, (integer) => integer.replace(/\B(?=(\d{3})+$)/g, ","));
 }
 
-// 쉼표만 천 단위 구분자로 지운다. 숫자 입력 컴포넌트의 기본 해석은 공백·한글·기호까지 지워, 줄바꿈이 공백으로 바뀐
-// 여러 줄 붙여넣기(12 34)나 단위를 붙인 금액(1,000원)을 다른 금액(1,234, 1,000만원)으로 읽는다. 금액으로 읽을 수 없는
-// 원문은 다른 잘못된 입력처럼 값으로 받지 않으며, 입력란을 벗어나면 마지막 금액으로 돌아간다.
-const parseMoneyInput: NonNullable<InputNumberProps<number>["parser"]> = (text) =>
-  // 입력 컴포넌트는 돌려받은 문자열을 숫자로 바꿔 쓰므로 타입만 맞춘다.
-  (text ?? "").trim().replaceAll(",", "") as unknown as number;
+// 쉼표만 천 단위 구분자로 지우고 십진수 표기만 금액으로 읽는다. 숫자 입력 컴포넌트의 기본 해석은 공백·한글·기호까지
+// 지워 줄바꿈이 공백으로 바뀐 여러 줄 붙여넣기(12 34)나 단위를 붙인 금액(1,000원)을 다른 금액(1,234, 1,000만원)으로
+// 읽고, 지수·16진수 표기(1e2, 0x1e)도 숫자로 바꾼다. 금액으로 읽을 수 없는 원문은 다른 잘못된 입력처럼 값으로 받지
+// 않으며, 입력란을 벗어나면 마지막 금액으로 돌아간다.
+const DECIMAL_AMOUNT = /^-?(?:\d+\.?\d*|\.\d+)$/;
+const parseMoneyInput: NonNullable<InputNumberProps<number>["parser"]> = (text) => {
+  const amount = (text ?? "").trim().replaceAll(",", "");
+  // 빈 값은 금액을 지운다. 입력 컴포넌트는 돌려받은 문자열을 숫자로 바꿔 쓰므로 타입만 맞춘다.
+  return (amount === "" || DECIMAL_AMOUNT.test(amount) ? amount : Number.NaN) as unknown as number;
+};
 
 const formatMoneyInput: NonNullable<InputNumberProps<number>["formatter"]> = (amount, { userTyping, input }) => {
   // 입력 중인 소수점과 끝자리 0을 보존하고 정수 부분에만 쉼표를 붙인다.
   return groupMoneyDigits(userTyping ? input : String(amount ?? ""));
 };
 
-// 숫자 입력 컴포넌트는 숫자·쉼표·소수점·빼기 기호 밖의 문자를 지운다. 붙여 넣은 유니코드 빼기·대시 기호(−, －, – 등)가
-// 지워지면 음수가 양수로 저장되므로 빼기 기호로 바꿔 0 이상 규칙에 걸리게 한다.
+// 붙여 넣은 유니코드 빼기·대시 기호(−, －, – 등)는 빼기 기호로 바꿔 음수 금액을 0 이상 규칙으로 알린다. 그대로 두면
+// 금액으로 읽지 못해 아무 안내 없이 이전 금액으로 돌아간다.
 const MINUS_SIGNS = /[\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]/g;
 
 // 같은 금액을 다시 붙여넣거나 쉼표만 지우면 InputNumber는 formatter를 다시 호출하지 않는다.
