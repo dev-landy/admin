@@ -3,6 +3,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { registerContractDocument, rejectContractDocument, retryContractStorage } from "@/features/contract-documents/api";
 import { contractDocumentKeys, useRegisterContractDocument, useRejectContractDocument, useRetryContractStorage } from "@/features/contract-documents/hooks";
+import { alimtalkKeys } from "@/features/alimtalk/hooks";
+import { notificationKeys } from "@/features/notifications/hooks";
+import { paymentKeys } from "@/features/payments/hooks";
+import { propertyKeys } from "@/features/properties/hooks";
 import { tenantKeys } from "@/features/tenants/hooks";
 import { userKeys } from "@/features/users/hooks";
 import { VALUES } from "@/test-utils/contractDocumentFixtures";
@@ -25,14 +29,18 @@ const DOCUMENT_QUERY_KEYS = [
   contractDocumentKeys.list("PENDING", 1, 20), contractDocumentKeys.detail("document-1"), contractDocumentKeys.draft("document-1"),
 ];
 const FILES_KEY = contractDocumentKeys.files("document-1");
+// 화면이 실제로 조회하는 조건이 붙은 알림·발송 대기열 키다.
+const NOTIFICATION_QUERY_KEYS = [
+  notificationKeys.list({ page: 1, size: 20, userId: 1 }), notificationKeys.outbox({ page: 1, size: 20, notificationId: 5 }),
+];
 
 test.each([false, true])("등록은 응답 유실=%s여도 원본 파일을 빼고 계약서와 건물·임차인 식별정보 캐시를 무효화한다", async (fails) => {
   const { client, wrapper } = setup();
   const affectedKeys = [
-    ...DOCUMENT_QUERY_KEYS, tenantKeys.detail(9), userKeys.detail(1), userKeys.fcmTokenPage(1, 1, 20), ["properties", "user", 1],
-    ["payments", "list"], ["notifications", "list"], ["notifications", "outbox"], ["alimtalks", "list", { userId: 1 }],
+    ...DOCUMENT_QUERY_KEYS, tenantKeys.detail(9), userKeys.detail(1), userKeys.fcmTokenPage(1, 1, 20), propertyKeys.user(1),
+    paymentKeys.list({ page: 1, size: 20, userId: 1 }), ...NOTIFICATION_QUERY_KEYS, alimtalkKeys.list({ page: 1, size: 20, userId: 1 }),
   ];
-  const keptKeys = [FILES_KEY, ["alimtalks", "templates"]];
+  const keptKeys = [FILES_KEY, alimtalkKeys.templates];
   for (const key of [...affectedKeys, ...keptKeys]) client.setQueryData(key, { before: true });
   const values = { ...VALUES, propertyId: 2, propertyUpdate: { name: "새 건물 이름", address: null } };
   if (fails) mockRegister.mockRejectedValue(new Error("response lost"));
@@ -55,7 +63,7 @@ test.each([
   [true, true],
 ])("반려는 notifyUser=%s를 전송하고 응답 유실=%s여도 원본 파일을 빼고 계약서·알림·사용자 캐시를 무효화한다", async (notifyUser, fails) => {
   const { client, wrapper } = setup();
-  const affectedKeys = [...DOCUMENT_QUERY_KEYS, ["notifications", "list"], ["notifications", "outbox"], userKeys.detail(1), userKeys.fcmTokenPage(1, 1, 20)];
+  const affectedKeys = [...DOCUMENT_QUERY_KEYS, ...NOTIFICATION_QUERY_KEYS, userKeys.detail(1), userKeys.fcmTokenPage(1, 1, 20)];
   const keptKeys = [FILES_KEY, tenantKeys.detail(9)];
   for (const key of [...affectedKeys, ...keptKeys]) client.setQueryData(key, { before: true });
   if (fails) mockReject.mockRejectedValue(new Error("response lost"));

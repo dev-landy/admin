@@ -434,14 +434,24 @@ test("좁은 화면의 플로팅 원본 Drawer는 열기·새로고침·닫기 �
   expect(toggle).toHaveAttribute("aria-expanded", "false");
 });
 
-test("네트워크가 다시 연결돼도 원본을 다시 조회하지 않아 보던 이미지를 유지한다", async () => {
+test("네트워크가 다시 연결돼도 원본을 다시 조회하지 않아 보던 이미지의 확대와 회전을 유지한다", async () => {
   renderReview();
-  await openOriginal();
+  const image = await openOriginal();
+  Object.defineProperties(image, { naturalWidth: { value: 800 }, naturalHeight: { value: 1200 } });
+  fireEvent.load(image);
+  const region = screen.getByRole("region", { name: "계약서 1페이지 확대 원본" });
+  fireEvent.keyDown(region, { key: "+" });
+  fireEvent.click(screen.getByRole("button", { name: "계약서 1페이지 시계 방향으로 90도 회전" }));
+  expect(region.firstElementChild).toHaveStyle({ width: "125%" });
+  expect(screen.getByText("계약서 1페이지 회전 90도")).toBeInTheDocument();
   const calls = mockFiles.mock.calls.length;
   try {
     await act(async () => { onlineManager.setOnline(false); });
     await act(async () => { onlineManager.setOnline(true); await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(mockFiles).toHaveBeenCalledTimes(calls);
+    expect(screen.getByRole("img", { name: "계약서 1페이지" })).toBe(image);
+    expect(screen.getByRole("region", { name: "계약서 1페이지 확대 원본" }).firstElementChild).toHaveStyle({ width: "125%" });
+    expect(screen.getByText("계약서 1페이지 회전 90도")).toBeInTheDocument();
   } finally {
     onlineManager.setOnline(true);
   }
