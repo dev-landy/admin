@@ -136,3 +136,33 @@ test("발송 중에는 입력·재발송·취소와 Escape 닫기를 막는다",
   expect(onClose).not.toHaveBeenCalled();
   expect(mockSend).not.toHaveBeenCalled();
 });
+
+test.each(["0", "-1", "12.6"])(
+  "유저 ID %s는 blur 뒤에도 다른 ID로 바꾸지 않고 발송 전에 거절한다",
+  async (value) => {
+    renderModal();
+    const input = screen.getByLabelText("유저 ID");
+    fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+    fireEvent.change(screen.getByLabelText("제목"), { target: { value: "점검 안내" } });
+    fireEvent.change(screen.getByLabelText("내용"), { target: { value: "오후 2시 점검" } });
+    fireEvent.click(screen.getByRole("button", { name: "발송" }));
+
+    expect(await screen.findByText("1 이상의 정수 ID를 입력하세요.")).toBeInTheDocument();
+    expect(input).toHaveValue(value);
+    expect(mockSend).not.toHaveBeenCalled();
+  },
+);
+
+test("정밀도를 잃는 큰 유저 ID는 가까운 ID로 발송하지 않고 거절한다", async () => {
+  renderModal();
+  const input = screen.getByLabelText("유저 ID");
+  fireEvent.change(input, { target: { value: "9007199254740993" } });
+  fireEvent.blur(input);
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "점검 안내" } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "오후 2시 점검" } });
+  fireEvent.click(screen.getByRole("button", { name: "발송" }));
+
+  expect(await screen.findByText("1 이상의 정수 ID를 입력하세요.")).toBeInTheDocument();
+  expect(mockSend).not.toHaveBeenCalled();
+});

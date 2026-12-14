@@ -135,12 +135,16 @@ export function SendNotificationModal({ open, onClose }: Props) {
     >
       <Typography.Paragraph type="secondary">입력한 유저에게 인앱 알림을 저장하고 활성 기기로 푸시를 발송합니다.</Typography.Paragraph>
       <Form name="send-custom-notification" form={form} layout="vertical" disabled={isPending} style={{ marginTop: 16 }}>
+        {/* 입력한 ID를 그대로 두고 발송 전에 확인한다. blur 때 값을 다듬으면 0은 1, 12.6은 13이 되어 다른 유저에게 발송된다. */}
         <Form.Item
           label="유저 ID"
           name="userId"
-          rules={[{ required: true, message: "유저 ID를 입력하세요." }, { type: "integer", min: 1, message: "1 이상의 정수 ID를 입력하세요." }]}
+          rules={[
+            { required: true, message: "유저 ID를 입력하세요." },
+            { type: "integer", min: 1, max: Number.MAX_SAFE_INTEGER, message: "1 이상의 정수 ID를 입력하세요." },
+          ]}
         >
-          <InputNumber min={1} precision={0} style={{ width: "100%" }} placeholder="12" />
+          <InputNumber style={{ width: "100%" }} placeholder="12" />
         </Form.Item>
         <Form.Item
           label="제목"
