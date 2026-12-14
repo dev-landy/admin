@@ -31,15 +31,15 @@ export type BatchExecutionSummary = {
   executionId: number;
   jobName: string;
   jobInstanceId: number;
-  targetDate: string | null;
+  targetDate?: string | null;
   status: BatchExecutionStatus;
-  exitCode: string | null;
-  exitMessage: string | null;
+  exitCode?: string | null;
+  exitMessage?: string | null;
   createTime: string;
-  startTime: string | null;
-  endTime: string | null;
-  durationMillis: number | null;
-  jobVersion: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  durationMillis?: number | null;
+  jobVersion?: string | null;
   // 종료 신호 없이 오래 실행 중으로 남은 이력의 운영 경고다.
   stale: boolean;
 };
@@ -49,14 +49,14 @@ export type BatchStepExecution = {
   stepName: string;
   kind: BatchStepKind;
   status: BatchExecutionStatus;
-  exitCode: string | null;
-  exitMessage: string | null;
+  exitCode?: string | null;
+  exitMessage?: string | null;
   readCount: number;
   writeCount: number;
   commitCount: number;
   rollbackCount: number;
-  startTime: string | null;
-  endTime: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
 };
 
 export type BatchExecutionDetail = BatchExecutionSummary & {

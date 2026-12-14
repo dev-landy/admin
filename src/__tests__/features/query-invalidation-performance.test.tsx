@@ -25,7 +25,7 @@ jest.mock("@/features/alimtalk/api", () => ({
 import { approvedAlimtalkTemplate as template } from "@/test-utils/alimtalk";
 
 test("권한·임차인 변경은 영향받은 상세와 목록을 한 번씩 재조회하고 비활성 캐시도 무효화한다", async () => {
-  jest.mocked(updateUserRole).mockResolvedValue({ userId: 1, role: "ADMIN" });
+  jest.mocked(updateUserRole).mockResolvedValue(undefined);
   jest.mocked(updateTenant).mockResolvedValue(undefined);
 
   const client = new QueryClient({

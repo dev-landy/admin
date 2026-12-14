@@ -32,9 +32,8 @@ export async function fetchUserFcmTokens(userId: number, params: UserFcmTokensPa
   return data;
 }
 
-export async function updateUserRole(userId: number, role: UserRole): Promise<{ userId: number; role: UserRole }> {
-  const { data } = await apiClient.patch(`/v1/admin/users/${userId}/role`, { role });
-  return data;
+export async function updateUserRole(userId: number, role: UserRole): Promise<void> {
+  await apiClient.patch(`/v1/admin/users/${userId}/role`, { role });
 }
 
 export async function updateUserNotifySettings(userId: number, settings: UpdateUserNotifySettingsRequest): Promise<void> {

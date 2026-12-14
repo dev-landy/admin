@@ -4,19 +4,19 @@ export type SubscriptionGrant = {
   grantId: number;
   entitlementKey: string;
   startsAt: string;
-  expiresAt: string | null;
+  expiresAt?: string | null;
   permanent: boolean;
   active: boolean;
   createdByKind: string;
-  createdByAdminId: number | null;
-  createdByOperator: string | null;
+  createdByAdminId?: number | null;
+  createdByOperator?: string | null;
   reason: string;
-  requestKey: string | null;
-  revokedAt: string | null;
-  revokedByAdminId: number | null;
-  revokeReason: string | null;
+  requestKey?: string | null;
+  revokedAt?: string | null;
+  revokedByAdminId?: number | null;
+  revokeReason?: string | null;
   createdAt: string;
-  deletedAt: string | null;
+  deletedAt?: string | null;
 };
 
 export type SubscriptionSync = {
@@ -53,7 +53,7 @@ export type StoreSubscription = {
 export type SubscriptionDetail = {
   userId: number;
   appUserId: string;
-  withdrawnAt: string | null;
+  withdrawnAt?: string | null;
   effectiveAccess: {
     tier: string;
     active: boolean;

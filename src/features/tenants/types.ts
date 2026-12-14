@@ -30,7 +30,7 @@ export type TenantSummary = {
   // MONTHLY면 rentPrice는 월액, ONE_TIME이면 계약 기간 전체 총액이다.
   rentChargeFrequency: RentChargeFrequency;
   startDate: string;
-  endDate: string | null;
+  endDate?: string | null;
   notifyEnabled: boolean;
   // 이 임차인이 납부일 알림톡을 받을지. 임대인이 받는 notifyEnabled와는 수신자도 채널도 다르다.
   dueAlimtalkEnabled: boolean;

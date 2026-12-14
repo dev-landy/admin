@@ -48,10 +48,10 @@ export type OutboxEvent = {
   tokenValue: string;
   status: OutboxStatus;
   attempts: number;
-  lastAttemptedAt: string | null;
-  sentAt: string | null;
-  lastErrorCode: string | null;
-  lastErrorMessage: string | null;
+  lastAttemptedAt?: string | null;
+  sentAt?: string | null;
+  lastErrorCode?: string | null;
+  lastErrorMessage?: string | null;
 };
 
 export type NotificationsListResponse = {
