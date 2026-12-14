@@ -68,7 +68,7 @@ export type AdminUserTenant = {
   phone?: string | null;
   contractType?: import("@/features/tenants/types").ContractType;
   name: string;
-  roomNumber: number | string | null;
+  roomNumber?: number | string | null;
   rentPrice: number;
   depositAmount?: number | null;
   paymentDay: number;
@@ -77,7 +77,7 @@ export type AdminUserTenant = {
   billingTiming: BillingTiming;
   rentChargeFrequency: RentChargeFrequency;
   startDate: string;
-  endDate: string | null;
+  endDate?: string | null;
   notifyEnabled: boolean;
 };
 

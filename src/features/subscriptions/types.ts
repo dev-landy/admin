@@ -24,10 +24,10 @@ export type SubscriptionSync = {
   state: "PENDING" | "PROCESSING" | "RETRY" | "DEAD" | "SUCCEEDED" | "STOPPED";
   requestedGeneration: number;
   appliedGeneration: number;
-  nextAttemptAt: string | null;
+  nextAttemptAt?: string | null;
   attempts: number;
-  lastErrorCode: string | null;
-  lastSuccessAt: string | null;
+  lastErrorCode?: string | null;
+  lastSuccessAt?: string | null;
 };
 
 export type StoreSubscription = {
@@ -35,19 +35,19 @@ export type StoreSubscription = {
   environment: SubscriptionEnvironment;
   revenuecatSubscriptionId: string;
   productId: string;
-  productIdentifier: string | null;
-  plan: string | null;
+  productIdentifier?: string | null;
+  plan?: string | null;
   store: string;
   status: string;
   givesAccess: boolean;
   active: boolean;
   autoRenewalStatus: string;
-  currentPeriodEnd: string | null;
-  accessEnd: string | null;
-  verifiedAccessUntil: string | null;
-  managementUrl: string | null;
-  fetchedAt: string | null;
-  deletedAt: string | null;
+  currentPeriodEnd?: string | null;
+  accessEnd?: string | null;
+  verifiedAccessUntil?: string | null;
+  managementUrl?: string | null;
+  fetchedAt?: string | null;
+  deletedAt?: string | null;
 };
 
 export type SubscriptionDetail = {
@@ -58,8 +58,8 @@ export type SubscriptionDetail = {
     tier: string;
     active: boolean;
     permanent: boolean;
-    validUntil: string | null;
-    verificationRequiredAt: string | null;
+    validUntil?: string | null;
+    verificationRequiredAt?: string | null;
     verificationState: string;
     sources: string[];
   };

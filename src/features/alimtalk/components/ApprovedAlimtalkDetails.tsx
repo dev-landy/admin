@@ -5,7 +5,7 @@ import type { AlimtalkTemplate } from "../types";
 
 const { Paragraph, Text } = Typography;
 
-function text(value: string | null) {
+function text(value?: string | null) {
   return value ? <Paragraph style={{ marginBottom: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{value}</Paragraph> : "-";
 }
 

@@ -14,7 +14,7 @@ import type { TenantSummary } from "../types";
 type TenantRecord = Omit<Pick<TenantSummary,
   "tenantId" | "userId" | "name" | "roomNumber" | "rentPrice" | "paymentDay" |
   "billingTiming" | "rentChargeFrequency" | "startDate" | "endDate" | "notifyEnabled"
->, "roomNumber"> & { roomNumber: number | string | null } & Partial<Pick<TenantSummary,
+>, "roomNumber"> & { roomNumber?: number | string | null } & Partial<Pick<TenantSummary,
   "phone" | "propertyId" | "propertyName" | "userEmail" | "maintenanceFee" |
   "depositAmount" | "contractType" | "dueAlimtalkEnabled" | "parkingEnabled" | "vehicleNumber"
 >>;

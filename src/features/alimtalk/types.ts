@@ -32,9 +32,9 @@ export type AlimtalkSummary = {
   status: AlimtalkStatus;
   billingMonth: string;
   targetDate: string;
-  amount: number | null;
-  messageId: string | null;
-  providerCode: string | null;
+  amount?: number | null;
+  messageId?: string | null;
+  providerCode?: string | null;
   requestedAt: string;
   updatedAt: string;
 };
@@ -70,22 +70,22 @@ export type AlimtalksListResponse = {
 /** 설정 ID와 일치하는 승인 정보를 보관한다. 발송과 미리보기는 같은 저장 정보를 사용한다. */
 export type AlimtalkTemplate = {
   type: AlimtalkType;
-  pfId: string | null;
-  templateId: string | null;
-  body: string | null;
+  pfId?: string | null;
+  templateId?: string | null;
+  body?: string | null;
   enabled: boolean;
   sendable: boolean;
   updatedAt: string;
-  form: "NONE" | "TEXT" | null;
-  content: string | null;
-  title: string | null;
-  subtitle: string | null;
-  extra: string | null;
-  ad: string | null;
+  form?: "NONE" | "TEXT" | null;
+  content?: string | null;
+  title?: string | null;
+  subtitle?: string | null;
+  extra?: string | null;
+  ad?: string | null;
   variableNames: string[];
-  status: string | null;
-  syncedAt: string | null;
-  messageType: string | null;
+  status?: string | null;
+  syncedAt?: string | null;
+  messageType?: string | null;
   buttons: Record<string, unknown>[];
   quickReplies: Record<string, unknown>[];
   syncRequired: boolean;
@@ -109,8 +109,8 @@ export type SendTestAlimtalkRequest = {
 /** 실제로 과금되는 발송이며 세입자 발송 이력에는 남지 않는다. */
 export type SendTestAlimtalkResponse = {
   status: AlimtalkStatus;
-  messageId: string | null;
-  providerCode: string | null;
+  messageId?: string | null;
+  providerCode?: string | null;
   renderedContent: string;
   renderedTitle?: string | null;
 };
