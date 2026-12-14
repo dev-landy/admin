@@ -50,6 +50,7 @@ function notificationTypeColor(type: NotificationType): string {
   if (type === "CUSTOM") return "purple";
   if (type === "PAYMENT_RECORDED" || type === "CONTRACT_REGISTERED") return "green";
   if (type === "CONTRACT_EXPIRING") return "orange";
+  if (type === "CONTRACT_STARTING") return "cyan";
   return "blue";
 }
 

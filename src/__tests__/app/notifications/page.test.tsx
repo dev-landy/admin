@@ -57,6 +57,12 @@ test("사용자 상세에서 전달한 ID로 알림을 조회하고 필터 변�
   expect(mockPush).toHaveBeenCalledWith("?page=1&size=50&userId=12");
 });
 
+test("주소의 계약 시작 알림 유형을 무시하지 않고 서버 필터로 전달한다", () => {
+  mockSearchParams = new URLSearchParams("type=CONTRACT_STARTING");
+  renderPage("notifications");
+  expect(useNotifications).toHaveBeenCalledWith(expect.objectContaining({ type: "CONTRACT_STARTING" }));
+});
+
 test("Outbox 사용자·오류 코드 필터를 서버에 전달하며 다른 조건을 유지한다", () => {
   mockSearchParams.set("status", "FAILED");
   mockSearchParams.set("errorCode", "INTERNAL");

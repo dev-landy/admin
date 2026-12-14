@@ -2,6 +2,7 @@ export type NotificationType =
   | "DUE"
   | "OVERDUE"
   | "CONTRACT_EXPIRING"
+  | "CONTRACT_STARTING"
   | "CUSTOM"
   | "PAYMENT_RECORDED"
   | "CONTRACT_REGISTERED"

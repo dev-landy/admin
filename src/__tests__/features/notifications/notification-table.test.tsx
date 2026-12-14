@@ -93,6 +93,7 @@ test("현재 백엔드 목록 응답에서도 생성일과 본문 누락 상태�
 
 test.each([
   ["CONTRACT_EXPIRING", "계약 만료 예정"],
+  ["CONTRACT_STARTING", "계약 시작 예정"],
   ["CONTRACT_REGISTERED", "계약 등록 완료"],
   ["CONTRACT_FAILED", "계약 등록 실패"],
 ] as const)("%s 알림도 유형 필터에서 선택한다", async (type, label) => {
