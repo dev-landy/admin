@@ -1,10 +1,13 @@
 import "@/test-utils/antd";
 
+import type { ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AxiosError, AxiosHeaders } from "axios";
 import FcmPage from "@/app/(admin)/fcm/page";
+import { SessionRecordsProvider } from "@/components/SessionRecords";
+import { FcmTestSendModal } from "@/features/users/components/FcmTestSendModal";
 
 const mockSend = jest.fn();
 const mockPush = jest.fn();
@@ -14,14 +17,19 @@ const mockFetchTokens = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: mockPush, replace: mockReplace }), useSearchParams: () => new URLSearchParams(mockSearch) }));
 jest.mock("@/features/users/api", () => ({ fetchUserFcmTokens: (id: number, params: unknown) => mockFetchTokens(id, params),  fetchUser: jest.fn(async (userId: number) => ({ userId, email: `user${userId}@example.com` })), fetchUsers: jest.fn(async (params: { keyword?: string; userId?: number }) => ({ users: params.keyword === "77" || params.userId === 77 ? [{ userId: 77, email: "user77@example.com", phone: "010-****-1234" }] : [] })) }));
 
+// 화면을 옮겨도 로그인한 동안 남는 기록은 관리자 영역이 제공한다.
+function adminPage(client: QueryClient, page: ReactNode) {
+  return <QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><App><SessionRecordsProvider>{page}</SessionRecordsProvider></App></ConfigProvider></QueryClientProvider>;
+}
+
 function renderFcmPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return { ...render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><App><FcmPage /></App></ConfigProvider></QueryClientProvider>), client };
+  return { ...render(adminPage(client, <FcmPage />)), client };
 }
 
 // 바뀐 주소를 Next가 화면에 반영하는 과정을 흉내 낸다.
 function rerenderFcmPage(view: ReturnType<typeof renderFcmPage>) {
-  view.rerender(<QueryClientProvider client={view.client}><ConfigProvider theme={{ token: { motion: false } }}><App><FcmPage /></App></ConfigProvider></QueryClientProvider>);
+  view.rerender(adminPage(view.client, <FcmPage />));
 }
 
 // 실제 발송 훅을 거쳐 거절 뒤 등록 기기 목록 재조회까지 화면에서 확인한다.
@@ -331,10 +339,34 @@ test("발송 결과 안내는 보낸 유저·기기에만 남고 요청 중 다�
   expect(within(composer).getByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
   mockSearch = "userId=77&fcmTokenId=12";
   rerenderFcmPage(view);
-  expect(await within(composer).findByText("발송을 완료했습니다.")).toBeInTheDocument();
+  expect(await within(composer).findByText("이전 발송을 완료했습니다.")).toBeInTheDocument();
   expect(within(composer).getByText("messageId: late-message")).toBeInTheDocument();
   expect(within(composer).queryByText("발송 결과를 확인하지 못했습니다.")).not.toBeInTheDocument();
   expect(screen.getByLabelText("제목")).toHaveValue("테스트");
   expect(mockSend).toHaveBeenCalledTimes(3);
   expect(mockSend.mock.calls.map(([request]) => request.fcmTokenId)).toEqual([12, 13, 12]);
+});
+
+test("FCM 테스트 화면에서 푸시만 실패한 결과는 유저 상세의 같은 기기 발송 창에서도 다시 보내기 전에 안내한다", async () => {
+  mockSend.mockRejectedValueOnce(new AxiosError("server error", undefined, undefined, undefined, {
+    data: { type: "/problems/fcm-failed", title: "Internal Server Error", status: 500, detail: "FCM 메시지 발송에 실패했습니다." },
+    status: 500, statusText: "Internal Server Error", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  }));
+  mockSearch = "userId=77&fcmTokenId=12";
+  const view = renderFcmPage();
+  await waitFor(() => expect(screen.getByRole("button", { name: "발송 내용 확인" })).toBeEnabled());
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "테스트" } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "본문" } });
+  await act(async () => { fireEvent.submit(screen.getByLabelText("제목").closest("form")!); });
+  const confirm = await screen.findByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" });
+  await act(async () => { fireEvent.click(within(confirm).getByRole("button", { name: "발송" })); });
+  expect(await within(screen.getByRole("region", { name: "테스트 메시지 작성" })).findByText("푸시를 보내지 못했습니다.")).toBeInTheDocument();
+
+  // 유저 상세의 등록 기기 탭으로 옮겨 같은 기기의 테스트 발송 창을 연다.
+  view.rerender(adminPage(view.client, <FcmTestSendModal open userId={77} fcmTokenId={12} onClose={jest.fn()} />));
+  const dialog = await screen.findByRole("dialog", { name: "FCM 테스트 발송 (토큰 #12)" });
+  expect(await within(dialog).findByText("푸시를 보내지 못했습니다.")).toBeInTheDocument();
+  expect(within(dialog).getByText("인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.")).toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "다시 발송" })).toBeInTheDocument();
+  expect(mockSend).toHaveBeenCalledTimes(1);
 });

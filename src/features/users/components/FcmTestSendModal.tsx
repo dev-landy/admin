@@ -17,9 +17,10 @@ type FormValues = { title: string; body: string };
 
 export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
   const { notification } = App.useApp();
-  const { mutate: send, isPending } = useSendToToken();
+  const { mutateAsync: send, isPending } = useSendToToken();
   const [form] = Form.useForm<FormValues>();
-  // 인앱 알림이 저장됐거나 저장됐을 수 있는 결과는 창을 닫았다 열어도 같은 토큰으로 다시 보내기 전에 창 안에 안내한다.
+  // 인앱 알림이 저장됐거나 저장됐을 수 있는 결과는 창을 닫았다 열거나 FCM 테스트 화면에서 보냈어도 같은 토큰으로
+  // 다시 보내기 전에 창 안에 안내한다.
   const { outcomeOf, recordOutcome } = useFcmSendOutcomes();
   const outcome = open ? outcomeOf(userId, fcmTokenId) : undefined;
 
@@ -37,48 +38,45 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
     form.submit();
   }
 
-  function handleFinish(values: FormValues) {
+  // 응답은 창을 닫거나 화면을 떠나도 기다린다. 발송 결과는 그 뒤에 도착해도 보낸 토큰에 남긴다.
+  async function handleFinish(values: FormValues) {
     if (!open || fcmTokenId === null || isPending || sending.current) return;
     sending.current = true;
     const requestGeneration = generation.current;
-    send(
-      { fcmTokenId, expectedUserId: userId, ...values },
-      {
-        onSuccess: (res) => {
-          // 다른 토큰의 창으로 바뀐 뒤 도착한 완료는 지금 창을 닫지 않고 보낸 토큰에 남긴다.
-          if (requestGeneration !== generation.current) {
-            recordOutcome(userId, fcmTokenId, { kind: "sent", messageId: res.messageId });
-            return;
-          }
-          notification.success({
-            title: "테스트 발송 완료",
-            description: `messageId: ${res.messageId}`,
-          });
-          recordOutcome(userId, fcmTokenId, undefined);
-          form.resetFields();
-          onClose();
-        },
-        onError: (err) => {
-          // 인앱 알림이 저장됐거나 저장됐을 수 있으면 초안을 남기고 창 안에 안내한다. 다른 토큰의 창으로 바뀐 뒤
-          // 도착해도 보낸 토큰에 남긴다.
-          const failure = toFcmSendFailure(err);
-          if (failure) recordOutcome(userId, fcmTokenId, failure);
-          if (failure || requestGeneration !== generation.current) return;
-          const p = parseProblemDetail(err);
-          if (p?.type === FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE) {
-            // 창을 연 뒤 토큰이 비활성화됐거나 다른 유저의 기기가 되어 서버가 아무것도 만들지 않았다. 같은 토큰으로
-            // 다시 보내지 않도록 창을 닫고, 발송 훅이 다시 불러오는 토큰 목록에서 대상을 고르게 한다.
-            notification.error({ title: "테스트 발송 실패", description: <><div>{p.detail}</div>
-              <div>인앱 알림도 저장하지 않았습니다. 토큰 목록을 다시 불러오니 발송할 토큰을 다시 확인하세요.</div></> });
-            form.resetFields();
-            onClose();
-            return;
-          }
-          notification.error({ title: "테스트 발송 실패", description: p?.detail ?? "요청을 처리하지 못했습니다." });
-        },
-        onSettled: () => { if (requestGeneration === generation.current) sending.current = false; },
-      },
-    );
+    try {
+      const res = await send({ fcmTokenId, expectedUserId: userId, ...values });
+      // 다른 토큰의 창으로 바뀌었거나 화면을 떠난 뒤 도착한 완료는 지금 창을 닫지 않고 보낸 토큰에 남긴다.
+      if (requestGeneration !== generation.current) {
+        recordOutcome(userId, fcmTokenId, { kind: "sent", messageId: res.messageId });
+        return;
+      }
+      notification.success({
+        title: "테스트 발송 완료",
+        description: `messageId: ${res.messageId}`,
+      });
+      recordOutcome(userId, fcmTokenId, undefined);
+      form.resetFields();
+      onClose();
+    } catch (err) {
+      // 인앱 알림이 저장됐거나 저장됐을 수 있으면 초안을 남기고 창 안에 안내한다. 다른 토큰의 창으로 바뀌었거나
+      // 화면을 떠난 뒤 도착해도 보낸 토큰에 남긴다.
+      const failure = toFcmSendFailure(err);
+      if (failure) recordOutcome(userId, fcmTokenId, failure);
+      if (failure || requestGeneration !== generation.current) return;
+      const p = parseProblemDetail(err);
+      if (p?.type === FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE) {
+        // 창을 연 뒤 토큰이 비활성화됐거나 다른 유저의 기기가 되어 서버가 아무것도 만들지 않았다. 같은 토큰으로
+        // 다시 보내지 않도록 창을 닫고, 발송 훅이 다시 불러오는 토큰 목록에서 대상을 고르게 한다.
+        notification.error({ title: "테스트 발송 실패", description: <><div>{p.detail}</div>
+          <div>인앱 알림도 저장하지 않았습니다. 토큰 목록을 다시 불러오니 발송할 토큰을 다시 확인하세요.</div></> });
+        form.resetFields();
+        onClose();
+        return;
+      }
+      notification.error({ title: "테스트 발송 실패", description: p?.detail ?? "요청을 처리하지 못했습니다." });
+    } finally {
+      if (requestGeneration === generation.current) sending.current = false;
+    }
   }
 
   function handleCancel() {

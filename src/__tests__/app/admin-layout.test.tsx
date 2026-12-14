@@ -10,8 +10,9 @@ jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn(), prefetch: mockPrefetch }),
 }));
 
+let mockAuthenticated = true;
 jest.mock("@/features/auth/guard", () => ({
-  AuthGuard: ({ children }: { children: ReactNode }) => children,
+  AuthGuard: ({ children }: { children: ReactNode }) => mockAuthenticated ? children : null,
 }));
 
 const mockLogout = jest.fn();
@@ -25,6 +26,7 @@ let mockViewport: "mobile" | "compact" | "wide" = "wide";
 import AdminLayout from "@/app/(admin)/layout";
 import { appEnvMeta } from "@/config/app-env";
 import { useUnsavedChanges } from "@/components/NavigationGuard";
+import { useSessionRecords } from "@/components/SessionRecords";
 
 function GuardedContent({ dirty }: { dirty: boolean }) {
   useUnsavedChanges(dirty);
@@ -46,6 +48,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(Grid, "useBreakpoint").mockImplementation(() => ({ xl: mockViewport === "wide" }));
   mockIsLoggingOut = false;
+  mockAuthenticated = true;
   jest.spyOn(window, "confirm").mockReturnValue(false);
   mockLogout.mockResolvedValue(undefined);
 });
@@ -143,4 +146,24 @@ test("메뉴 그룹은 서비스·알림·시스템 관리 화면을 순서대�
   expect(items("서비스 관리")).toEqual(["유저 관리", "건물 관리", "임차인 관리", "계약서 관리", "납부 목록", "납부 중복"]);
   expect(items("알림 관리")).toEqual(["인앱 알림", "알림 Outbox", "FCM 테스트", "알림톡"]);
   expect(items("시스템 관리")).toEqual(["릴리즈 정책", "배치 설정", "배치 실행 이력"]);
+});
+
+function RecordingPage() {
+  const records = useSessionRecords();
+  return <button onClick={() => records.set("page-record", "남긴 기록")}>{String(records.get("page-record") ?? "기록 없음")}</button>;
+}
+
+test("화면 사이에 남긴 기록은 다른 화면에 갔다 와도 유지하고 로그아웃하면 버린다", async () => {
+  let view!: ReturnType<typeof render>;
+  await act(async () => { view = render(<AdminLayout><RecordingPage /></AdminLayout>); });
+  fireEvent.click(screen.getByRole("button", { name: "기록 없음" }));
+  expect(screen.getByRole("button", { name: "남긴 기록" })).toBeInTheDocument();
+  view.rerender(<AdminLayout><GuardedContent dirty={false} /></AdminLayout>);
+  view.rerender(<AdminLayout><RecordingPage /></AdminLayout>);
+  expect(screen.getByRole("button", { name: "남긴 기록" })).toBeInTheDocument();
+  mockAuthenticated = false;
+  view.rerender(<AdminLayout><RecordingPage /></AdminLayout>);
+  mockAuthenticated = true;
+  await act(async () => { view.rerender(<AdminLayout><RecordingPage /></AdminLayout>); });
+  expect(screen.getByRole("button", { name: "기록 없음" })).toBeInTheDocument();
 });

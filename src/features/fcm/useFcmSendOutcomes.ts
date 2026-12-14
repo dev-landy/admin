@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-
+import { useSessionRecords } from "@/components/SessionRecords";
 import { isOutcomeUnknown, parseProblemDetail } from "@/lib/api/problem";
 import { FCM_FAILED_PROBLEM_TYPE } from "./api";
 
@@ -21,20 +20,19 @@ export function toFcmSendFailure(error: unknown): FcmSendOutcome | undefined {
   return undefined;
 }
 
+const outcomeKey = (userId: number, fcmTokenId: number) => `fcm-send/${userId}/${fcmTokenId}`;
+
 /**
- * 발송 결과를 유저·토큰별로 남긴다. 다른 대상으로 옮긴 뒤 도착한 결과도 보낸 대상에 남겨, 그 대상으로 돌아와 다시
- * 보내기 전에 알린다. 같은 대상으로 보낸 발송의 완료를 화면에서 알리면 지운다.
+ * 발송 결과를 유저·토큰별로 로그인한 동안 남긴다. 다른 대상이나 화면으로 옮긴 뒤 도착한 결과도 보낸 대상에 남겨,
+ * FCM 테스트 화면과 유저 상세 중 어디서든 그 대상으로 다시 보내기 전에 알린다. 같은 대상으로 보낸 발송의 완료를
+ * 화면에서 알리면 지운다.
  */
 export function useFcmSendOutcomes() {
-  const [outcomes, setOutcomes] = useState<ReadonlyMap<string, FcmSendOutcome>>(() => new Map());
+  const records = useSessionRecords();
   return {
     outcomeOf: (userId: number | undefined, fcmTokenId: number | null | undefined) =>
-      userId === undefined || fcmTokenId == null ? undefined : outcomes.get(`${userId}/${fcmTokenId}`),
-    recordOutcome: (userId: number, fcmTokenId: number, outcome: FcmSendOutcome | undefined) => setOutcomes((previous) => {
-      const next = new Map(previous);
-      if (outcome) next.set(`${userId}/${fcmTokenId}`, outcome);
-      else next.delete(`${userId}/${fcmTokenId}`);
-      return next;
-    }),
+      userId === undefined || fcmTokenId == null ? undefined : records.get(outcomeKey(userId, fcmTokenId)) as FcmSendOutcome | undefined,
+    recordOutcome: (userId: number, fcmTokenId: number, outcome: FcmSendOutcome | undefined) =>
+      records.set(outcomeKey(userId, fcmTokenId), outcome),
   };
 }

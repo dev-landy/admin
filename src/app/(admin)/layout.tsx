@@ -31,6 +31,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { ReceiptIcon } from "@/components/ReceiptIcon";
 import { useTheme } from "@/components/ThemeProvider";
 import { NavigationGuardProvider, useNavigationGuard } from "@/components/NavigationGuard";
+import { SessionRecordsProvider } from "@/components/SessionRecords";
 import { useSidebarPreference } from "@/components/SidebarPreference";
 
 const { Sider, Header, Content } = Layout;
@@ -209,7 +210,8 @@ function AdminLayoutContent({ children }: { children: ReactNode }) {
               />
             )}</div>
           </Header>
-          <Content id="admin-content" className="admin-content" tabIndex={-1} style={{ margin: isDesktop ? 24 : 12 }}>{children}</Content>
+          {/* 로그인 확인 안쪽에 두어 로그아웃하면 화면 사이에 남긴 기록도 함께 버린다. */}
+          <Content id="admin-content" className="admin-content" tabIndex={-1} style={{ margin: isDesktop ? 24 : 12 }}><SessionRecordsProvider>{children}</SessionRecordsProvider></Content>
         </Layout>
         {isDesktop ? null : (
           <Drawer

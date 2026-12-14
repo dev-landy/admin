@@ -1,25 +1,19 @@
 import "@/test-utils/antd";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
 import { AxiosError, AxiosHeaders } from "axios";
 
+import { SessionRecordsProvider } from "@/components/SessionRecords";
 import { SendNotificationModal } from "@/features/notifications/components/SendNotificationModal";
-import type {
-  SendCustomNotificationRequest,
-  SendCustomNotificationResponse,
-} from "@/features/notifications/types";
-
-type SendOptions = {
-  onSuccess: (result: SendCustomNotificationResponse) => void;
-  onError: (error: unknown) => void;
-};
+import type { SendCustomNotificationResponse } from "@/features/notifications/types";
 
 const mockSend = jest.fn();
 const onClose = jest.fn();
 let mockPending = false;
 
 jest.mock("@/features/notifications/hooks", () => ({
-  useSendCustomNotification: () => ({ mutate: mockSend, isPending: mockPending }),
+  useSendCustomNotification: () => ({ mutateAsync: mockSend, isPending: mockPending }),
 }));
 
 const RESULT: SendCustomNotificationResponse = {
@@ -32,18 +26,17 @@ const RESULT: SendCustomNotificationResponse = {
 
 // 발송 결과를 정해두고 폼을 채워 발송까지 진행한다.
 async function send(result: SendCustomNotificationResponse) {
-  mockSend.mockImplementation((_request: SendCustomNotificationRequest, options: SendOptions) => {
-    options.onSuccess(result);
-  });
-
+  mockSend.mockResolvedValue(result);
   renderModal();
+  fillAndSend();
+  await waitFor(() => expect(mockSend).toHaveBeenCalled());
+}
 
-  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
+function fillAndSend(userId = "12") {
+  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: userId } });
   fireEvent.change(screen.getByLabelText("제목"), { target: { value: "점검 안내" } });
   fireEvent.change(screen.getByLabelText("내용"), { target: { value: "오후 2시 점검" } });
   fireEvent.click(screen.getByRole("button", { name: "발송" }));
-
-  await waitFor(() => expect(mockSend).toHaveBeenCalled());
 }
 
 beforeEach(() => {
@@ -52,19 +45,20 @@ beforeEach(() => {
   mockPending = false;
 });
 
+let rerenderPage: (modal: ReactNode) => void;
+// 발송 창이 닫히거나 화면을 옮겨도 로그인한 동안 남는 기록은 관리자 영역이 제공한다.
+function adminPage(modal: ReactNode) {
+  return <ConfigProvider theme={{ token: { motion: false } }}><App><SessionRecordsProvider>{modal}</SessionRecordsProvider></App></ConfigProvider>;
+}
 function renderModal() {
-  render(<ConfigProvider theme={{ token: { motion: false } }}><App>
-    <SendNotificationModal open onClose={onClose} />
-  </App></ConfigProvider>);
+  const view = render(adminPage(<SendNotificationModal open onClose={onClose} />));
+  rerenderPage = (modal) => view.rerender(adminPage(modal));
 }
 
 test("발송된 건이 있으면 전송·실패·건너뜀 건수를 그대로 알린다", async () => {
   await send({ ...RESULT, sent: 2, failed: 1, skipped: 3 });
 
-  expect(mockSend).toHaveBeenCalledWith(
-    { userId: 12, title: "점검 안내", body: "오후 2시 점검" },
-    expect.any(Object),
-  );
+  expect(mockSend).toHaveBeenCalledWith({ userId: 12, title: "점검 안내", body: "오후 2시 점검" });
   expect(await screen.findByText("알림 발송 완료")).toBeInTheDocument();
   expect(screen.getByText("알림 ID 101 — 전송 2 / 실패 1 / 건너뜀 3")).toBeInTheDocument();
   expect(screen.queryByText(/다른 발송 경로/)).not.toBeInTheDocument();
@@ -200,12 +194,9 @@ test.each([
     status: 400, statusText: "Bad Request", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
   }), "요청을 처리하지 못했습니다.", false],
 ])("%s이면 저장 여부에 맞춰 다시 보내기 전 확인할 일을 알린다", async (_label, error, detail, maybeSaved) => {
-  mockSend.mockImplementation((_request: SendCustomNotificationRequest, options: SendOptions) => options.onError(error));
+  mockSend.mockRejectedValue(error);
   renderModal();
-  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
-  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "점검 안내" } });
-  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "오후 2시 점검" } });
-  fireEvent.click(screen.getByRole("button", { name: "발송" }));
+  fillAndSend();
 
   if (maybeSaved) {
     // 저장됐을 수 있는 동안에는 몇 초 뒤 사라지는 알림 대신 창 안에 안내를 남기고 다시 보내는 버튼임을 밝힌다.
@@ -224,12 +215,9 @@ test.each([
 });
 
 test("응답을 잃은 발송 안내는 그 유저 ID에만 보이고 다른 유저로 바꾸거나 창을 닫았다 열어도 유지한다", async () => {
-  mockSend.mockImplementation((_request: SendCustomNotificationRequest, options: SendOptions) => options.onError(new Error("network")));
+  mockSend.mockRejectedValue(new Error("network"));
   renderModal();
-  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
-  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "점검 안내" } });
-  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "오후 2시 점검" } });
-  fireEvent.click(screen.getByRole("button", { name: "발송" }));
+  fillAndSend();
   const dialog = screen.getByRole("dialog");
   expect(await within(dialog).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
 
@@ -243,8 +231,51 @@ test("응답을 잃은 발송 안내는 그 유저 ID에만 보이고 다른 유
 
   fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
   expect(onClose).toHaveBeenCalledTimes(1);
-  expect(screen.getByLabelText("유저 ID")).toHaveValue("");
+  rerenderPage(<SendNotificationModal open={false} onClose={onClose} />);
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  rerenderPage(<SendNotificationModal open onClose={onClose} />);
+  const reopened = await screen.findByRole("dialog");
+  expect(within(reopened).getByLabelText("유저 ID")).toHaveValue("");
+  fireEvent.change(within(reopened).getByLabelText("유저 ID"), { target: { value: "12" } });
+  expect(await within(reopened).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  expect(within(reopened).getByText(MAYBE_SAVED)).toBeInTheDocument();
+});
+
+test("응답을 잃은 발송 안내는 발송 대기열을 확인하러 다른 화면에 갔다 와서 창을 새로 열어도 유지한다", async () => {
+  mockSend.mockRejectedValue(new Error("network"));
+  renderModal();
+  fillAndSend();
+  expect(await screen.findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  rerenderPage(null);
+  rerenderPage(<SendNotificationModal open onClose={onClose} />);
   fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
+  const dialog = screen.getByRole("dialog");
   expect(await within(dialog).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
-  expect(within(dialog).getByText(MAYBE_SAVED)).toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "다시 발송" })).toBeInTheDocument();
+});
+
+test("발송 중 화면을 떠나면 응답을 잃은 결과는 돌아와 같은 유저에게 보내기 전에 안내하고 성공은 다른 화면에 알리지 않는다", async () => {
+  let settle!: { resolve: (result: SendCustomNotificationResponse) => void; reject: (error: unknown) => void };
+  mockSend.mockImplementation(() => new Promise((resolve, reject) => { settle = { resolve, reject }; }));
+  renderModal();
+  fillAndSend();
+  await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
+  rerenderPage(null);
+  await act(async () => settle.reject(new Error("network")));
+  rerenderPage(<SendNotificationModal open onClose={onClose} />);
+  fillAndSend();
+  const dialog = screen.getByRole("dialog");
+  expect(await within(dialog).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+
+  // 다시 보낸 발송이 화면을 떠난 뒤 성공하면 안내를 지우고 다른 화면에는 결과를 띄우지 않는다.
+  fireEvent.click(within(dialog).getByRole("button", { name: "다시 발송" }));
+  await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(2));
+  rerenderPage(null);
+  await act(async () => settle.resolve({ ...RESULT, sent: 1 }));
+  expect(screen.queryByText("알림 발송 완료")).not.toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+  rerenderPage(<SendNotificationModal open onClose={onClose} />);
+  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "발송" })).toBeInTheDocument());
+  expect(screen.queryByText("발송 결과를 확인하지 못했습니다.")).not.toBeInTheDocument();
 });

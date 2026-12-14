@@ -50,7 +50,8 @@ export function FcmTokenSendCard() {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   if (confirmation && (confirmation.userId !== selection.userId || confirmation.token.fcmTokenId !== selection.tokenId)) setConfirmation(null);
   const [sending, setSending] = useState(false);
-  // 인앱 알림이 저장됐거나 저장됐을 수 있는 결과는 다른 대상을 골랐다 돌아와도 같은 대상으로 다시 보내기 전에 안내한다.
+  // 인앱 알림이 저장됐거나 저장됐을 수 있는 결과는 다른 대상이나 화면에 갔다 돌아오거나 유저 상세에서 보냈어도
+  // 같은 대상으로 다시 보내기 전에 안내한다.
   const { outcomeOf, recordOutcome } = useFcmSendOutcomes();
   const outcome = outcomeOf(selection.userId, selection.tokenId);
   const busy = useRef(false);
@@ -113,7 +114,7 @@ export function FcmTokenSendCard() {
     const { userId, token: { fcmTokenId }, values } = confirmation;
     try {
       const result = await send({ fcmTokenId, expectedUserId: userId, ...values });
-      // 다른 대상으로 바뀐 뒤 도착한 완료는 지금 화면을 바꾸지 않고 보낸 대상에 남긴다.
+      // 다른 대상으로 바뀌었거나 화면을 떠난 뒤 도착한 완료는 지금 화면을 바꾸지 않고 보낸 대상에 남긴다.
       if (requestGeneration !== generation.current) {
         recordOutcome(userId, fcmTokenId, { kind: "sent", messageId: result.messageId });
         return;
@@ -124,7 +125,7 @@ export function FcmTokenSendCard() {
       setConfirmation(null);
     } catch (error) {
       // 인앱 알림이 저장됐거나 저장됐을 수 있으면 확인을 닫고 메시지 작성 영역에 안내를 남겨, 알림 목록을 확인한 뒤
-      // 다시 확인해야 보내게 한다. 다른 대상으로 바뀐 뒤 도착해도 보낸 대상에 남긴다.
+      // 다시 확인해야 보내게 한다. 다른 대상으로 바뀌었거나 화면을 떠난 뒤 도착해도 보낸 대상에 남긴다.
       const failure = toFcmSendFailure(error);
       if (failure) recordOutcome(userId, fcmTokenId, failure);
       if (requestGeneration !== generation.current) return;

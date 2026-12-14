@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef } from "react";
 import { Alert, App, Form, Input, Modal, Typography } from "antd";
 
+import { useSessionRecords } from "@/components/SessionRecords";
 import { isOutcomeUnknown, parseProblemDetail } from "@/lib/api/problem";
 import { integerTextRule, maxTextLengthRule, parseIntegerText } from "@/lib/form/rules";
 import { useSendCustomNotification } from "../hooks";
@@ -15,6 +16,8 @@ type Props = { open: boolean; onClose: () => void };
 const MAYBE_SAVED_GUIDANCE = "알림이 이미 저장됐을 수 있으니 알림 목록과 발송 대기열을 확인한 뒤 다시 보내세요.";
 
 type FormValues = { userId: string; title: string; body: string };
+
+const uncertainKey = (userId: number) => `custom-notification-send/${userId}`;
 
 type SendFeedback = {
   level: "success" | "warning";
@@ -94,46 +97,57 @@ function toFeedback(result: SendCustomNotificationResponse): SendFeedback {
 
 export function SendNotificationModal({ open, onClose }: Props) {
   const { notification } = App.useApp();
-  const { mutate: send, isPending } = useSendCustomNotification();
+  const { mutateAsync: send, isPending } = useSendCustomNotification();
   const [form] = Form.useForm<FormValues>();
-  // 응답을 받지 못한 발송의 서버 설명을 유저별로 남긴다. 그 유저에게 알림이 저장됐을 수 있으므로 창을 닫았다 열어도
-  // 같은 유저에게 다시 보내 성공하기 전까지 창 안에 안내한다.
-  const [uncertainByUser, setUncertainByUser] = useState<ReadonlyMap<number, string>>(() => new Map());
+  // 응답을 받지 못한 발송의 서버 설명을 유저별로 로그인한 동안 남긴다. 그 유저에게 알림이 저장됐을 수 있으므로 창을
+  // 닫았다 열거나 발송 대기열을 확인하러 다른 화면에 갔다 와도 같은 유저에게 다시 보내 성공하기 전까지 창 안에 안내한다.
+  const records = useSessionRecords();
   const targetUserId = parseIntegerText(Form.useWatch("userId", form), 1, Number.MAX_SAFE_INTEGER);
-  const uncertainDetail = targetUserId === undefined ? undefined : uncertainByUser.get(targetUserId);
+  const uncertainDetail = targetUserId === undefined ? undefined : records.get(uncertainKey(targetUserId)) as string | undefined;
+  const sending = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
-  function handleOk() {
-    if (isPending) return;
-    form.validateFields().then((values) => {
+  // 응답은 화면을 떠나도 기다려 결과를 유저별 기록에 남긴다. 떠난 뒤 도착한 결과로 다른 화면에 알리지 않는다.
+  async function handleOk() {
+    if (isPending || sending.current) return;
+    sending.current = true;
+    try {
+      let values: FormValues;
+      try {
+        values = await form.validateFields();
+      } catch {
+        return;
+      }
       const userId = parseIntegerText(values.userId, 1, Number.MAX_SAFE_INTEGER);
       if (userId === undefined) return;
-      send({ ...values, userId }, {
-        onSuccess: (res: SendCustomNotificationResponse) => {
-          const { level, ...args } = toFeedback(res);
-          notification[level](args);
-          setUncertainByUser((previous) => {
-            const next = new Map(previous);
-            next.delete(userId);
-            return next;
-          });
-          form.resetFields();
-          onClose();
-        },
-        onError: (err) => {
-          const p = parseProblemDetail(err);
-          // 4xx는 저장 전에 거절된 요청이다. 서버 오류나 응답 유실이면 알림과 outbox가 이미 저장됐을 수 있다.
-          if (isOutcomeUnknown(err)) {
-            setUncertainByUser((previous) => new Map(previous).set(userId, p?.detail ?? "응답을 받지 못했습니다."));
-            return;
-          }
-          notification.error({ title: "발송 실패", description: p?.detail ?? "요청을 처리하지 못했습니다." });
-        },
-      });
-    }).catch(() => undefined);
+      try {
+        const res = await send({ ...values, userId });
+        records.set(uncertainKey(userId), undefined);
+        if (!mounted.current) return;
+        const { level, ...args } = toFeedback(res);
+        notification[level](args);
+        form.resetFields();
+        onClose();
+      } catch (err) {
+        const p = parseProblemDetail(err);
+        // 4xx는 저장 전에 거절된 요청이다. 서버 오류나 응답 유실이면 알림과 outbox가 이미 저장됐을 수 있다.
+        if (isOutcomeUnknown(err)) {
+          records.set(uncertainKey(userId), p?.detail ?? "응답을 받지 못했습니다.");
+          return;
+        }
+        if (mounted.current) notification.error({ title: "발송 실패", description: p?.detail ?? "요청을 처리하지 못했습니다." });
+      }
+    } finally {
+      sending.current = false;
+    }
   }
 
   function handleCancel() {
-    if (isPending) return;
+    if (isPending || sending.current) return;
     form.resetFields();
     onClose();
   }
@@ -143,7 +157,7 @@ export function SendNotificationModal({ open, onClose }: Props) {
       title="커스텀 알림 발송"
       classNames={{ root: "admin-sheet-modal" }}
       open={open}
-      onOk={handleOk}
+      onOk={() => void handleOk()}
       onCancel={handleCancel}
       okText={uncertainDetail === undefined ? "발송" : "다시 발송"}
       cancelText="취소"
