@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { invalidateRentalIdentityQueries } from "@/lib/query/rental-identity";
 import {
   deleteProperty,
   fetchProperties,
@@ -38,7 +39,8 @@ export function useUpdateProperty() {
   return useMutation({
     mutationFn: ({ propertyId, body }: { propertyId: number; body: UpdatePropertyRequest }) =>
       updateProperty(propertyId, body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: propertyKeys.all }),
+    // 건물명·주소는 임차인·사용자·납부·알림·계약서·알림톡 화면에도 표시된다.
+    onSuccess: () => invalidateRentalIdentityQueries(queryClient),
   });
 }
 
@@ -46,6 +48,7 @@ export function useDeleteProperty() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deleteProperty,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: propertyKeys.all }),
+    // 삭제한 건물의 이름은 사용자·계약서 같은 다른 화면에서도 빠진다.
+    onSuccess: () => invalidateRentalIdentityQueries(queryClient),
   });
 }

@@ -59,10 +59,11 @@ export function useRejectContractDocument() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ documentId, ...request }: { documentId: string } & RejectContractDocumentRequest) => rejectContractDocument(documentId, request),
-    // 반려 결과에 따라 서버가 결과 알림과 발송 대기열도 함께 만든다.
+    // 반려 결과에 따라 서버가 결과 알림과 발송 대기열도 함께 만든다. 발송이 무효 토큰을 지우므로 사용자 캐시도 갱신한다.
     onSuccess: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: contractDocumentKeys.all }),
       queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+      queryClient.invalidateQueries({ queryKey: ["users"] }),
     ]),
   });
 }

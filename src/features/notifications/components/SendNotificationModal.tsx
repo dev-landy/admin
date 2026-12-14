@@ -106,7 +106,14 @@ export function SendNotificationModal({ open, onClose }: Props) {
         },
         onError: (err) => {
           const p = parseProblemDetail(err);
-          notification.error({ title: p?.title ?? "발송 실패", description: p?.detail });
+          // 4xx는 저장 전에 거절된 요청이다. 서버 오류나 응답 유실이면 알림과 outbox가 이미 저장됐을 수 있다.
+          const maybeSaved = p == null || p.status >= 500;
+          notification.error({
+            title: "발송 실패",
+            description: maybeSaved
+              ? `${p?.detail ?? "응답을 받지 못했습니다."} 알림이 이미 저장됐을 수 있으니 알림 목록과 발송 대기열을 확인한 뒤 다시 보내세요.`
+              : p.detail,
+          });
         },
       });
     }).catch(() => undefined);

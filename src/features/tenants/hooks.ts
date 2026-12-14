@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { propertyKeys } from "@/features/properties/hooks";
 import { userKeys } from "@/features/users/hooks";
+import { invalidateRentalIdentityQueries } from "@/lib/query/rental-identity";
 import { correctTenantContractType, fetchTenants, fetchTenant, updateTenant, deleteTenant } from "./api";
 import type { CorrectableContractType, TenantDetail, TenantsListParams, UpdateTenantRequest } from "./types";
 
@@ -36,12 +37,8 @@ export function useUpdateTenant(tenantId: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: UpdateTenantRequest) => updateTenant(tenantId, body),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: tenantKeys.all });
-      // 임차인 목록을 포함하는 다른 도메인 화면(건물 임차인, 유저 임차인)도 함께 갱신한다.
-      qc.invalidateQueries({ queryKey: ["properties"] });
-      qc.invalidateQueries({ queryKey: ["users"] });
-    },
+    // 임차인 이름·호실은 건물·사용자의 임차인 목록과 납부·알림·계약서·알림톡 화면에도 표시된다.
+    onSuccess: () => { void invalidateRentalIdentityQueries(qc); },
   });
 }
 
@@ -49,10 +46,7 @@ export function useDeleteTenant() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteTenant(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: tenantKeys.all });
-      qc.invalidateQueries({ queryKey: ["properties"] });
-      qc.invalidateQueries({ queryKey: ["users"] });
-    },
+    // 납부 이력은 남지만 삭제한 임차인의 이름·호실은 다른 화면에서도 빠진다.
+    onSuccess: () => { void invalidateRentalIdentityQueries(qc); },
   });
 }

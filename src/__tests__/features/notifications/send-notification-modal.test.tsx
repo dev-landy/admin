@@ -1,6 +1,7 @@
 import "@/test-utils/antd";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
+import { AxiosError, AxiosHeaders } from "axios";
 
 import { SendNotificationModal } from "@/features/notifications/components/SendNotificationModal";
 import type {
@@ -179,4 +180,27 @@ test("제목과 내용은 서버 컬럼처럼 255자까지 받고 이모지도 �
   fireEvent.change(screen.getByLabelText("제목"), { target: { value: "😀".repeat(255) } });
   fireEvent.click(screen.getByRole("button", { name: "발송" }));
   await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
+});
+
+test.each([
+  ["응답 유실", new Error("network"), "응답을 받지 못했습니다. 알림이 이미 저장됐을 수 있으니 알림 목록과 발송 대기열을 확인한 뒤 다시 보내세요."],
+  ["서버 오류", new AxiosError("server error", undefined, undefined, undefined, {
+    data: { type: "/problems/internal-error", title: "Internal Server Error", status: 500, detail: "서버 내부 오류가 발생했습니다." },
+    status: 500, statusText: "Internal Server Error", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  }), "서버 내부 오류가 발생했습니다. 알림이 이미 저장됐을 수 있으니 알림 목록과 발송 대기열을 확인한 뒤 다시 보내세요."],
+  ["입력 거절", new AxiosError("bad request", undefined, undefined, undefined, {
+    data: { type: "/problems/request-body-invalid", title: "Bad Request", status: 400, detail: "요청 본문이 올바르지 않습니다." },
+    status: 400, statusText: "Bad Request", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  }), "요청 본문이 올바르지 않습니다."],
+])("%s이면 저장 여부에 맞춰 다시 보내기 전 확인할 일을 알린다", async (_label, error, description) => {
+  mockSend.mockImplementation((_request: SendCustomNotificationRequest, options: SendOptions) => options.onError(error));
+  renderModal();
+  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "점검 안내" } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "오후 2시 점검" } });
+  fireEvent.click(screen.getByRole("button", { name: "발송" }));
+
+  expect(await screen.findByText("발송 실패")).toBeInTheDocument();
+  expect(screen.getByText(description)).toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
 });

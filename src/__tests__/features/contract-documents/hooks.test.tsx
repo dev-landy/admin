@@ -32,7 +32,7 @@ test("등록 후 계약서와 임차인·유저·건물·납부·알림 캐시�
   client.clear();
 });
 
-test.each([true, false])("반려는 notifyUser=%s를 전송하고 계약서·알림 캐시를 무효화한다", async (notifyUser) => {
+test.each([true, false])("반려는 notifyUser=%s를 전송하고 계약서·알림·사용자 캐시를 무효화한다", async (notifyUser) => {
   const { client, wrapper } = setup();
   const invalidate = jest.spyOn(client, "invalidateQueries");
   mockReject.mockResolvedValue({ documentId: "document-1", status: "REJECTED", uploadStatus: "COMPLETED" });
@@ -41,6 +41,7 @@ test.each([true, false])("반려는 notifyUser=%s를 전송하고 계약서·알
   expect(mockReject).toHaveBeenCalledWith("document-1", { reason: "DUPLICATE", notifyUser });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: contractDocumentKeys.all });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["notifications"] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["users"] });
   client.clear();
 });
 

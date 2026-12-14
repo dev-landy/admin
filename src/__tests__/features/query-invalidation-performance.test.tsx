@@ -7,14 +7,17 @@ import { App, ConfigProvider } from "antd";
 
 import { deleteUser, updateUserRole } from "@/features/users/api";
 import { userKeys, useDeleteUser, useUpdateUserRole } from "@/features/users/hooks";
-import { updateTenant } from "@/features/tenants/api";
-import { tenantKeys, useUpdateTenant } from "@/features/tenants/hooks";
+import { deleteTenant, updateTenant } from "@/features/tenants/api";
+import { tenantKeys, useDeleteTenant, useUpdateTenant } from "@/features/tenants/hooks";
+import { deleteProperty, updateProperty } from "@/features/properties/api";
+import { useDeleteProperty, useUpdateProperty } from "@/features/properties/hooks";
 import { fetchAlimtalkTemplates, sendTestAlimtalk, updateAlimtalkTemplate, syncAlimtalkTemplate } from "@/features/alimtalk/api";
 import { alimtalkKeys, useUpdateAlimtalkTemplate, useSyncAlimtalkTemplate } from "@/features/alimtalk/hooks";
 import { AlimtalkTestSendModal } from "@/features/alimtalk/components/AlimtalkTestSendModal";
 
 jest.mock("@/features/users/api", () => ({ deleteUser: jest.fn(), updateUserRole: jest.fn() }));
-jest.mock("@/features/tenants/api", () => ({ updateTenant: jest.fn() }));
+jest.mock("@/features/tenants/api", () => ({ updateTenant: jest.fn(), deleteTenant: jest.fn() }));
+jest.mock("@/features/properties/api", () => ({ updateProperty: jest.fn(), deleteProperty: jest.fn() }));
 jest.mock("@/features/alimtalk/api", () => ({
   fetchAlimtalkTemplates: jest.fn(), sendTestAlimtalk: jest.fn(),
   updateAlimtalkTemplate: jest.fn(), syncAlimtalkTemplate: jest.fn(),
@@ -30,8 +33,11 @@ test("권한·임차인 변경은 영향받은 상세와 목록을 한 번씩 �
   });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   const activeKeys = [userKeys.detail(1), userKeys.list({ page: 1, size: 20 }), tenantKeys.detail(2), tenantKeys.list({ page: 1, size: 20 }), ["properties", "user", 1]];
-  const inactiveKeys = [userKeys.detail(3), tenantKeys.detail(4), ["properties", "user", 5]];
-  const unrelatedKey = ["payments", "list"];
+  const inactiveKeys = [
+    userKeys.detail(3), tenantKeys.detail(4), ["properties", "user", 5], ["payments", "list"],
+    ["notifications", "list"], ["contract-documents", "list"], alimtalkKeys.list({ userId: 1 }),
+  ];
+  const unrelatedKey = alimtalkKeys.templates;
   const fetches = activeKeys.map(() => jest.fn(async () => ({ refreshed: true })));
   const observers = activeKeys.map((queryKey, index) => new QueryObserver(client, {
     queryKey,
@@ -144,6 +150,47 @@ test("유저 삭제는 함께 삭제된 도메인 캐시를 무효화하고 공�
     for (const key of independentKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
   } finally {
     hook.unmount();
+    client.clear();
+  }
+});
+
+type Wrapper = ({ children }: { children: ReactNode }) => ReactNode;
+const identityChanges: [string, (wrapper: Wrapper) => Promise<void>][] = [
+  ["건물 수정", async (wrapper) => {
+    const { result, unmount } = renderHook(() => useUpdateProperty(), { wrapper });
+    await act(() => result.current.mutateAsync({ propertyId: 1, body: { name: "새 이름" } }));
+    unmount();
+  }],
+  ["건물 삭제", async (wrapper) => {
+    const { result, unmount } = renderHook(() => useDeleteProperty(), { wrapper });
+    await act(() => result.current.mutateAsync(1));
+    unmount();
+  }],
+  ["임차인 삭제", async (wrapper) => {
+    const { result, unmount } = renderHook(() => useDeleteTenant(), { wrapper });
+    await act(() => result.current.mutateAsync(2));
+    unmount();
+  }],
+];
+
+test.each(identityChanges)("%s는 건물·임차인 식별정보를 표시하는 다른 도메인 캐시도 무효화한다", async (_label, change) => {
+  jest.mocked(updateProperty).mockResolvedValue({ propertyId: 1, userId: 1, name: "새 이름" });
+  jest.mocked(deleteProperty).mockResolvedValue(undefined);
+  jest.mocked(deleteTenant).mockResolvedValue(undefined);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const affectedKeys = [
+    ["properties", "list", {}], tenantKeys.detail(2), userKeys.detail(1), ["payments", "list"],
+    ["notifications", "list"], ["contract-documents", "list"], alimtalkKeys.list({ userId: 1 }),
+  ];
+  const independentKeys = [alimtalkKeys.templates, ["batch", "schedules"]];
+  for (const key of [...affectedKeys, ...independentKeys]) client.setQueryData(key, { before: true });
+
+  try {
+    await change(wrapper);
+    for (const key of affectedKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    for (const key of independentKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+  } finally {
     client.clear();
   }
 });
