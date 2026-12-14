@@ -111,7 +111,7 @@ export function TenantEditDrawer({ tenant, open, onClose, queryError }: Props) {
   async function handleFinish(values: TenantInfoFormValues) {
     if (!open || correctionFrom !== null) return;
     try {
-      if (!await submit(toUpdateTenantRequest(values), update, "수정")) return;
+      if (!await submit(toUpdateTenantRequest(values), (request) => update(request), "수정")) return;
       notification.success({ title: "임차인 정보가 수정됐습니다." });
       clearUnsavedChanges();
       onClose();

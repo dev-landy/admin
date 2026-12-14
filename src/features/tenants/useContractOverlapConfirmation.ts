@@ -27,20 +27,23 @@ export function useContractOverlapConfirmation(scope: string) {
     }
   }, [scope]);
 
+  // `isCurrent`는 이번 저장이 아직 이 화면의 것인지 알려 준다. 문서·임차인이 바뀌거나 화면을 떠나면 false가 되므로
+  // 요청 전에 다른 조회를 기다리는 저장은 보내기 직전에 확인한다.
   async function submit<T extends { allowContractOverlap?: boolean }>(
     request: T,
-    save: (request: T) => Promise<unknown>,
+    save: (request: T, isCurrent: () => boolean) => Promise<unknown>,
     action: "등록" | "수정",
   ): Promise<boolean> {
     if (attemptRef.current) return false;
     const attempt: Attempt = { cancelled: false };
+    const isCurrent = () => !attempt.cancelled;
     attemptRef.current = attempt;
     setProgress({ scope, busy: true });
     const snapshot = { ...request };
     delete snapshot.allowContractOverlap;
     try {
       try {
-        await save(snapshot);
+        await save(snapshot, isCurrent);
       } catch (error) {
         if (attempt.cancelled) return false;
         if (!isContractOverlap(error)) throw error;
@@ -61,7 +64,7 @@ export function useContractOverlapConfirmation(scope: string) {
         attempt.dismiss = undefined;
         if (!confirmed || attempt.cancelled) return false;
         // 승인한 스냅샷으로 한 번만 재시도한다. 재시도 오류는 확인창을 다시 띄우지 않는다.
-        await save({ ...snapshot, allowContractOverlap: true });
+        await save({ ...snapshot, allowContractOverlap: true }, isCurrent);
       }
       return !attempt.cancelled;
     } catch (error) {

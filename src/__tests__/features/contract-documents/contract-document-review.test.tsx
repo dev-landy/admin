@@ -1,4 +1,5 @@
 import "@/test-utils/antd";
+import type { ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App, ConfigProvider, Grid } from "antd";
@@ -42,11 +43,20 @@ const PROPERTIES = [
 ];
 const onBack = jest.fn();
 let client: QueryClient;
+let rerenderPage: (page: ReactNode) => void;
+// jsdom은 CSS motion 완료 이벤트를 발생시키지 않는다. 공개 테마 설정으로 모션만 끈다.
+function adminPage(content?: ReactNode) {
+  return <QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><App><NavigationGuardProvider>{content}</NavigationGuardProvider></App></ConfigProvider></QueryClientProvider>;
+}
 function renderReview(cachedTenant?: typeof TENANT, continuation?: { returnPath: string; position: number; onNavigate: (path: string) => void }) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   if (cachedTenant) client.setQueryData(tenantKeys.detail(cachedTenant.tenantId), cachedTenant);
-  // jsdom은 CSS motion 완료 이벤트를 발생시키지 않는다. 공개 테마 설정으로 모션만 끈다.
-  render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><App><NavigationGuardProvider><ContractDocumentReview documentId={DOCUMENT.documentId} onBack={onBack} continuation={continuation} /></NavigationGuardProvider></App></ConfigProvider></QueryClientProvider>);
+  const { rerender } = render(adminPage(<ContractDocumentReview documentId={DOCUMENT.documentId} onBack={onBack} continuation={continuation} />));
+  rerenderPage = (page) => rerender(adminPage(page));
+}
+// 목록이나 다른 계약서로 이동해 검수 화면만 사라진 상태다. 알림을 띄우는 앱 영역은 그대로 남는다.
+function leaveReview() {
+  rerenderPage(null);
 }
 async function applyDraft() {
   fireEvent.click(await screen.findByRole("button", { name: "이전 검수 입력 불러오기" }));
@@ -1365,6 +1375,74 @@ test("기간 중복 확인창을 연 동안 건물 정보가 바뀌면 승인해
   expect(mockRegister).toHaveBeenCalledTimes(1);
   expect(onBack).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "계약 등록" })).toBeDisabled();
+});
+
+test("건물을 확인하는 동안 다른 화면이 같은 건물 목록 조회를 취소해도 이전 목록으로 확인을 통과하지 않는다", async () => {
+  mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
+  await prepareRegistration();
+  await applyProperty("바뀐 이름", "");
+  // 등록 직전 확인 조회가 진행되는 동안 다른 곳에서 주소를 입력했다.
+  let resolveCheck: (() => void) | undefined;
+  mockProperties.mockImplementationOnce(() => new Promise((resolve) => {
+    resolveCheck = () => resolve({ properties: [{ ...PROPERTIES[0], address: "서울시 새 주소" }, PROPERTIES[1]] });
+  }));
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(resolveCheck).toBeDefined());
+  // 같은 유저의 다른 계약서를 등록하는 화면이 건물 목록 조회를 취소한다.
+  await act(async () => {
+    await client.cancelQueries({ queryKey: propertyKeys.user(DOCUMENT.userId) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(mockRegister).not.toHaveBeenCalled();
+  await act(async () => { resolveCheck!(); });
+  expect(await screen.findByText("건물 정보가 바뀌어 등록하지 않았습니다.")).toBeInTheDocument();
+  expect(mockRegister).not.toHaveBeenCalled();
+});
+
+test("건물을 확인하는 동안 검수 화면을 떠나면 확인을 마쳐도 등록하지 않는다", async () => {
+  mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
+  await prepareRegistration();
+  await applyProperty("바뀐 이름", "");
+  let resolveCheck: (() => void) | undefined;
+  mockProperties.mockImplementationOnce(() => new Promise((resolve) => {
+    resolveCheck = () => resolve({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
+  }));
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(resolveCheck).toBeDefined());
+  leaveReview();
+  await act(async () => {
+    resolveCheck!();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(mockRegister).not.toHaveBeenCalled();
+  expect(onBack).not.toHaveBeenCalled();
+});
+
+test.each(["등록", "반려"] as const)("%s 응답을 기다리는 동안 검수 화면을 떠나면 늦게 받은 완료를 다른 화면에 알리거나 목록으로 옮기지 않는다", async (action) => {
+  let finish: (() => void) | undefined;
+  mockRegister.mockImplementationOnce(() => new Promise((resolve) => {
+    finish = () => resolve({ documentId: DOCUMENT.documentId, status: "REGISTERED", tenantId: TENANT.tenantId, uploadStatus: "SUBMITTED" });
+  }));
+  mockReject.mockImplementationOnce(() => new Promise((resolve) => {
+    finish = () => resolve({ documentId: DOCUMENT.documentId, status: "REJECTED", uploadStatus: "SUBMITTED" });
+  }));
+  await prepareRegistration();
+  if (action === "등록") fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  else {
+    fireEvent.click(screen.getByRole("button", { name: "반려" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.mouseDown(within(dialog).getByLabelText("반려 사유"));
+    fireEvent.click(await screen.findByText("중복 제출"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "반려 확정" }));
+  }
+  await waitFor(() => expect(action === "등록" ? mockRegister : mockReject).toHaveBeenCalledTimes(1));
+  leaveReview();
+  await act(async () => {
+    finish!();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(onBack).not.toHaveBeenCalled();
+  expect(screen.queryByText(action === "등록" ? "임차인 등록이 완료되었습니다." : "계약서를 반려했습니다.")).not.toBeInTheDocument();
 });
 
 test("중복 확인을 취소하면 건물 초안과 입력을 유지하고 다음 저장을 새로 확인한다", async () => {

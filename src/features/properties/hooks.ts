@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateRentalIdentityQueries } from "@/lib/query/rental-identity";
 import {
   deleteProperty,
@@ -22,12 +22,8 @@ export function useProperties(params: PropertiesListParams, enabled = true) {
   return useQuery({ queryKey: propertyKeys.list(params), queryFn: () => fetchProperties(params), enabled });
 }
 
-export function userPropertiesQueryOptions(userId: number) {
-  return queryOptions({ queryKey: propertyKeys.user(userId), queryFn: () => fetchUserProperties(userId) });
-}
-
 export function useUserProperties(userId: number) {
-  return useQuery(userPropertiesQueryOptions(userId));
+  return useQuery({ queryKey: propertyKeys.user(userId), queryFn: () => fetchUserProperties(userId) });
 }
 
 export function usePropertyTenants(propertyId: number | null, page: number, size: number, filters: PropertyTenantsParams = {}) {

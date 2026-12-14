@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, type RefObject, useCallback, useId, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App, Button, Card, Flex, Form, Input, Modal, Popconfirm, Select, Space, Spin, Switch, Tag, Tooltip, Typography } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
@@ -9,7 +9,8 @@ import {
   useContractDocument, useContractDocumentDraft, useContractDocumentFiles, useRegisterContractDocument, useRejectContractDocument,
 } from "../hooks";
 import type { ContractDocument, ContractDocumentRejectionReason, ContractDraftValues, RegisterContractDocumentRequest } from "../types";
-import { userPropertiesQueryOptions } from "@/features/properties/hooks";
+import { fetchUserProperties } from "@/features/properties/api";
+import { propertyKeys } from "@/features/properties/hooks";
 import { fetchTenant } from "@/features/tenants/api";
 import {
   TenantInfoFormFields, type TenantInfoFormValues, fromTenantDetail, fromTenantValues,
@@ -176,19 +177,23 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   }
 
   // 건물 수정은 이름·주소 전체 교체다. 보낼 때마다 건물 목록을 다시 읽어 관리자가 보고 고친 서버 값과 같을 때만 보낸다.
-  // 다시 조회하던 목록이나 기간 중복 확인창을 연 동안 바뀐 주소를 이전 화면 값으로 덮어쓰지 않는다. 이미 진행 중인
-  // 목록 조회는 그 뒤의 수정을 놓칠 수 있어 취소하고 새로 읽는다. 다시 읽은 뒤 등록이 처리되기 전의 동시 수정까지
-  // 막으려면 서버의 조건부 갱신이 필요해 감수한다.
+  // 다시 조회하던 목록이나 기간 중복 확인창을 연 동안 바뀐 주소를 이전 화면 값으로 덮어쓰지 않는다. 확인 조회는 쿼리
+  // 캐시를 거치지 않는다. 다른 화면이 같은 목록 조회를 취소하면 캐시 조회는 이전 값을 돌려줘 확인을 통과시킨다.
+  // 확인한 목록은 화면에도 반영하고, 그보다 먼저 시작한 조회가 늦게 끝나 이전 값으로 덮지 않도록 취소한다. 확인하지
+  // 못했으면 화면의 목록도 다시 조회해 지금 상태를 보여 준다. 다시 읽은 뒤 등록이 처리되기 전의 동시 수정까지 막으려면
+  // 서버의 조건부 갱신이 필요해 감수한다.
   async function confirmPropertyUpdate(selection: ContractPropertySelection) {
     if (selection.kind !== "existing" || !selection.update) return;
-    const propertiesQuery = userPropertiesQueryOptions(document.userId);
+    const queryKey = propertyKeys.user(document.userId);
     let latest;
     try {
-      await queryClient.cancelQueries({ queryKey: propertiesQuery.queryKey });
-      latest = await queryClient.fetchQuery({ ...propertiesQuery, staleTime: 0 });
+      latest = await fetchUserProperties(document.userId);
     } catch (error) {
+      void queryClient.invalidateQueries({ queryKey });
       throw new PropertyUpdateCheckError(error);
     }
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData(queryKey, latest);
     if (!isPropertyUpdateCurrent(selection, latest.properties)) throw new PropertyUpdateCheckError();
   }
 
@@ -203,17 +208,17 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
           ...toContractPropertyRequest(selection, document.propertyId),
         };
         // 완료는 등록 응답을 받은 즉시 알린다. 응답보다 먼저 끝난 상세 조회가 문서를 등록 완료로 바꿔 이 입력 화면이
-        // 사라져도 완료 안내와 다음 검수는 이어진다.
-        await submitWithOverlapConfirmation(registrationValues, async (request) => {
+        // 사라져도 완료 안내와 다음 검수는 이어진다. 건물을 확인하는 동안 화면을 떠났으면 등록을 보내지 않는다.
+        await submitWithOverlapConfirmation(registrationValues, async (request, isCurrent) => {
           await confirmPropertyUpdate(selection);
+          if (!isCurrent()) return;
           await registerMutation.mutateAsync({ documentId: document.documentId, values: request });
           clearUnsavedChanges();
-          notification.success({ title: "임차인 등록이 완료되었습니다." });
           onCompleted("REGISTERED");
         }, "등록");
       } else {
         const request = toUpdateTenantRequest(values);
-        if (!await submitWithOverlapConfirmation(request, updateTenantMutation.mutateAsync, "수정")) return;
+        if (!await submitWithOverlapConfirmation(request, (saved) => updateTenantMutation.mutateAsync(saved), "수정")) return;
         clearUnsavedChanges();
         const synchronized = await syncSavedTenant();
         if (synchronized) notification.success({ title: "임차인 정보가 수정되었습니다." });
@@ -255,7 +260,6 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
       await rejectMutation.mutateAsync({ documentId: document.documentId, reason: rejectionReason, notifyUser: rejectionNotifyUser,
         ...(notificationMessage ? { notificationMessage } : {}) });
       clearUnsavedChanges();
-      notification.success({ title: "계약서를 반려했습니다." });
       setRejectionModalOpen(false);
       onCompleted("REJECTED");
     } catch (error) {
@@ -412,9 +416,21 @@ export function ContractDocumentReview({ documentId, onBack, continuation }: {
   onBack: () => void;
   continuation?: { returnPath: string; position: number; onNavigate: (path: string) => void };
 }) {
+  const { notification } = App.useApp();
   const actionBarRef = useRef<HTMLDivElement>(null);
   const { requestNavigation } = useNavigationGuard();
   const [completed, setCompleted] = useState<"REGISTERED" | "REJECTED">();
+  // 화면을 떠난 뒤 도착한 등록·반려 응답으로 지금 보는 다른 화면에 완료를 알리거나 목록으로 이동하지 않는다.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  function handleCompleted(status: "REGISTERED" | "REJECTED") {
+    if (!mounted.current) return;
+    notification.success({ title: status === "REGISTERED" ? "임차인 등록이 완료되었습니다." : "계약서를 반려했습니다." });
+    if (continuation) setCompleted(status); else onBack();
+  }
   const documentQuery = useContractDocument(documentId);
   const filesQuery = useContractDocumentFiles(documentId);
   const sourceRefreshRef = useRef<{ documentId: string; token: symbol } | null>(null);
@@ -451,7 +467,7 @@ export function ContractDocumentReview({ documentId, onBack, continuation }: {
           {completed && continuation ? <ContractDocumentCompletion status={completed} documentId={documentId}
             returnPath={continuation.returnPath} position={continuation.position} onNavigate={continuation.onNavigate} onBack={onBack} />
             : <ContractDocumentForm key={`${document.documentId}-${document.tenantId ?? "none"}`} document={document}
-              onCompleted={(status) => { if (continuation) setCompleted(status); else onBack(); }} actionBarRef={actionBarRef} />}
+              onCompleted={handleCompleted} actionBarRef={actionBarRef} />}
         </section>
       </div>
     </>}
