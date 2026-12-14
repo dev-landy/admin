@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { userKeys } from "@/features/users/hooks";
 import { OPERATIONAL_QUERY_OPTIONS } from "@/lib/query/query-policy";
 import { fetchNotifications, fetchOutbox, requeueOutbox, dispatchNotifications, sendCustomNotification } from "./api";
@@ -39,9 +39,12 @@ export function useDispatchNotifications() {
   });
 }
 
+const customNotificationSendKey = ["notifications", "custom-send"] as const;
+
 export function useSendCustomNotification() {
   const qc = useQueryClient();
   return useMutation({
+    mutationKey: customNotificationSendKey,
     mutationFn: (req: SendCustomNotificationRequest) => sendCustomNotification(req),
     // 서버는 알림과 outbox를 먼저 저장한 뒤 발송하므로 서버 오류나 응답 유실에도 저장됐을 수 있다. 결과와 관계없이
     // 알림·outbox를 다시 불러오고, 발송이 무효 토큰을 지우므로 사용자 캐시도 갱신한다.
@@ -50,4 +53,9 @@ export function useSendCustomNotification() {
       qc.invalidateQueries({ queryKey: userKeys.all }),
     ]),
   });
+}
+
+/** 커스텀 알림 발송이 응답을 기다리는 중인지 알려 준다. 보낸 화면을 떠나도 응답 전까지 true다. */
+export function useIsSendingCustomNotification() {
+  return useIsMutating({ mutationKey: customNotificationSendKey }) > 0;
 }

@@ -5,7 +5,7 @@ import { Alert, App, Form, Input, Modal } from "antd";
 
 import { FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "@/features/fcm/api";
 import { FcmSendOutcomeAlert } from "@/features/fcm/components/FcmSendOutcomeAlert";
-import { useSendToToken } from "@/features/fcm/hooks";
+import { useIsSendingToToken, useSendToToken } from "@/features/fcm/hooks";
 import { toFcmSendFailure, useFcmSendOutcomes } from "@/features/fcm/useFcmSendOutcomes";
 import { parseProblemDetail } from "@/lib/api/problem";
 import { maxTextLengthRule } from "@/lib/form/rules";
@@ -15,9 +15,13 @@ type Props = { open: boolean; onClose: () => void; userId: number; fcmTokenId: n
 
 type FormValues = { title: string; body: string };
 
+const PENDING_ELSEWHERE_TITLE = "이전 발송의 응답을 기다리는 중입니다. 결과를 받으면 보낼 수 있습니다.";
+
 export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
   const { notification } = App.useApp();
   const { mutateAsync: send, isPending } = useSendToToken();
+  // 화면을 떠나기 전에 보낸 발송도 응답을 받아 결과를 남기기 전에는 다시 보내지 않는다.
+  const sendPending = useIsSendingToToken();
   const [form] = Form.useForm<FormValues>();
   // 인앱 알림이 저장됐거나 저장됐을 수 있는 결과는 창을 닫았다 열거나 FCM 테스트 화면에서 보냈어도 같은 토큰으로
   // 다시 보내기 전에 창 안에 안내한다.
@@ -34,13 +38,13 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
   }, [open, userId, fcmTokenId, form]);
 
   function handleOk() {
-    if (!open || fcmTokenId === null || isPending || sending.current) return;
+    if (!open || fcmTokenId === null || sendPending || sending.current) return;
     form.submit();
   }
 
   // 응답은 창을 닫거나 화면을 떠나도 기다린다. 발송 결과는 그 뒤에 도착해도 보낸 토큰에 남긴다.
   async function handleFinish(values: FormValues) {
-    if (!open || fcmTokenId === null || isPending || sending.current) return;
+    if (!open || fcmTokenId === null || sendPending || sending.current) return;
     sending.current = true;
     const requestGeneration = generation.current;
     try {
@@ -94,6 +98,7 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
       okText={outcome ? "다시 발송" : "발송"}
       cancelText="취소"
       confirmLoading={isPending}
+      okButtonProps={{ loading: sendPending }}
       cancelButtonProps={{ disabled: isPending }}
       closable={!isPending}
       keyboard={!isPending}
@@ -104,6 +109,7 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
         showIcon
         title="CUSTOM 인앱 알림으로 저장되며, outbox 없이 선택한 토큰에 직접 발송됩니다."
       />
+      {sendPending && !isPending && <Alert type="info" showIcon style={{ marginTop: 16 }} title={PENDING_ELSEWHERE_TITLE} />}
       {outcome && <FcmSendOutcomeAlert outcome={outcome} style={{ marginTop: 16 }} />}
       <Form form={form} layout="vertical" style={{ marginTop: 16 }} onFinish={handleFinish} disabled={isPending} scrollToFirstError={{ focus: true }}>
         <Form.Item

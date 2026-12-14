@@ -347,6 +347,64 @@ test("발송 결과 안내는 보낸 유저·기기에만 남고 요청 중 다�
   expect(mockSend.mock.calls.map(([request]) => request.fcmTokenId)).toEqual([12, 13, 12]);
 });
 
+// 응답을 기다리는 발송을 하나 만들고 그 응답을 정할 함수를 돌려준다.
+function holdNextSend() {
+  let finish!: () => void;
+  mockSend.mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve({ messageId: "projects/demo/messages/1" }); }));
+  return () => finish();
+}
+
+test("FCM 테스트 화면에서 보낸 발송의 응답 전에 유저 상세로 옮기면 같은 기기 창에서 결과를 받기 전에는 다시 보내지 않는다", async () => {
+  const finishSend = holdNextSend();
+  mockSearch = "userId=77&fcmTokenId=12";
+  const view = renderFcmPage();
+  await waitFor(() => expect(screen.getByRole("button", { name: "발송 내용 확인" })).toBeEnabled());
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "테스트" } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "본문" } });
+  await act(async () => { fireEvent.submit(screen.getByLabelText("제목").closest("form")!); });
+  const confirm = await screen.findByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" });
+  await act(async () => { fireEvent.click(within(confirm).getByRole("button", { name: "발송" })); });
+  await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
+
+  view.rerender(adminPage(view.client, <FcmTestSendModal open userId={77} fcmTokenId={12} onClose={jest.fn()} />));
+  const dialog = await screen.findByRole("dialog", { name: "FCM 테스트 발송 (토큰 #12)" });
+  expect(within(dialog).getByText("이전 발송의 응답을 기다리는 중입니다. 결과를 받으면 보낼 수 있습니다.")).toBeInTheDocument();
+  fireEvent.change(within(dialog).getByLabelText("제목"), { target: { value: "테스트" } });
+  fireEvent.change(within(dialog).getByLabelText("내용"), { target: { value: "본문" } });
+  await act(async () => { fireEvent.submit(within(dialog).getByLabelText("제목").closest("form")!); });
+  expect(mockSend).toHaveBeenCalledTimes(1);
+  expect(within(dialog).getByRole("button", { name: "취소" })).toBeEnabled();
+
+  await act(async () => { finishSend(); });
+  expect(await within(dialog).findByText("이전 발송을 완료했습니다.")).toBeInTheDocument();
+  expect(within(dialog).queryByText("이전 발송의 응답을 기다리는 중입니다. 결과를 받으면 보낼 수 있습니다.")).not.toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "다시 발송" })).toBeEnabled();
+});
+
+test("유저 상세에서 보낸 발송의 응답 전에 FCM 테스트 화면으로 옮기면 결과를 받기 전에는 대상과 메시지를 잠근다", async () => {
+  const finishSend = holdNextSend();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(adminPage(client, <FcmTestSendModal open userId={77} fcmTokenId={12} onClose={jest.fn()} />));
+  const dialog = await screen.findByRole("dialog", { name: "FCM 테스트 발송 (토큰 #12)" });
+  fireEvent.change(within(dialog).getByLabelText("제목"), { target: { value: "테스트" } });
+  fireEvent.change(within(dialog).getByLabelText("내용"), { target: { value: "본문" } });
+  await act(async () => { fireEvent.submit(within(dialog).getByLabelText("제목").closest("form")!); });
+  await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
+
+  mockSearch = "userId=77&fcmTokenId=12";
+  view.rerender(adminPage(client, <FcmPage />));
+  await waitFor(() => expect(mockFetchTokens).toHaveBeenCalled());
+  const submit = screen.getByRole("button", { name: /발송 내용 확인/ });
+  expect(submit).toBeDisabled();
+  expect(screen.getByText("이전 발송의 응답을 기다리는 중입니다. 결과를 받으면 보낼 수 있습니다.")).toBeInTheDocument();
+  expect(screen.getByLabelText("제목")).toBeDisabled();
+
+  await act(async () => { finishSend(); });
+  expect(await within(screen.getByRole("region", { name: "테스트 메시지 작성" })).findByText("이전 발송을 완료했습니다.")).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("button", { name: "발송 내용 확인" })).toBeEnabled());
+  expect(mockSend).toHaveBeenCalledTimes(1);
+});
+
 test("FCM 테스트 화면에서 푸시만 실패한 결과는 유저 상세의 같은 기기 발송 창에서도 다시 보내기 전에 안내한다", async () => {
   mockSend.mockRejectedValueOnce(new AxiosError("server error", undefined, undefined, undefined, {
     data: { type: "/problems/fcm-failed", title: "Internal Server Error", status: 500, detail: "FCM 메시지 발송에 실패했습니다." },

@@ -11,9 +11,12 @@ import type { SendCustomNotificationResponse } from "@/features/notifications/ty
 const mockSend = jest.fn();
 const onClose = jest.fn();
 let mockPending = false;
+// 화면을 떠나기 전에 보낸 발송이 아직 응답을 기다리는 중이다.
+let mockPendingElsewhere = false;
 
 jest.mock("@/features/notifications/hooks", () => ({
   useSendCustomNotification: () => ({ mutateAsync: mockSend, isPending: mockPending }),
+  useIsSendingCustomNotification: () => mockPending || mockPendingElsewhere,
 }));
 
 const RESULT: SendCustomNotificationResponse = {
@@ -43,6 +46,7 @@ beforeEach(() => {
   mockSend.mockReset();
   onClose.mockReset();
   mockPending = false;
+  mockPendingElsewhere = false;
 });
 
 let rerenderPage: (modal: ReactNode) => void;
@@ -130,6 +134,21 @@ test("발송 중에는 입력·재발송·취소와 Escape 닫기를 막는다",
   fireEvent.keyDown(dialog, { key: "Escape" });
   expect(onClose).not.toHaveBeenCalled();
   expect(mockSend).not.toHaveBeenCalled();
+});
+
+test("화면을 떠나기 전에 보낸 발송이 응답을 기다리는 동안에는 새로 연 창에서 보내지 않고 창은 닫을 수 있다", async () => {
+  mockPendingElsewhere = true;
+  renderModal();
+  expect(screen.getByText("이전 발송의 응답을 기다리는 중입니다. 결과를 받으면 보낼 수 있습니다.")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "점검 안내" } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "오후 2시 점검" } });
+  expect(screen.getByRole("button", { name: /발송$/ })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: /발송$/ }));
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(mockSend).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "취소" }));
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 // 숫자 입력 컴포넌트는 쉼표·공백·기호를 지우거나 반올림해 다른 유저 ID를 만들 수 있다.

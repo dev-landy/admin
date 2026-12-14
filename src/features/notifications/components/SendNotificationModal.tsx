@@ -6,7 +6,7 @@ import { Alert, App, Form, Input, Modal, Typography } from "antd";
 import { useSessionRecords } from "@/components/SessionRecords";
 import { isOutcomeUnknown, parseProblemDetail } from "@/lib/api/problem";
 import { integerTextRule, maxTextLengthRule, parseIntegerText } from "@/lib/form/rules";
-import { useSendCustomNotification } from "../hooks";
+import { useIsSendingCustomNotification, useSendCustomNotification } from "../hooks";
 import type { SendCustomNotificationResponse } from "../types";
 
 const { Text } = Typography;
@@ -18,6 +18,7 @@ const MAYBE_SAVED_GUIDANCE = "알림이 이미 저장됐을 수 있으니 알림
 type FormValues = { userId: string; title: string; body: string };
 
 const uncertainKey = (userId: number) => `custom-notification-send/${userId}`;
+const PENDING_ELSEWHERE_TITLE = "이전 발송의 응답을 기다리는 중입니다. 결과를 받으면 보낼 수 있습니다.";
 
 type SendFeedback = {
   level: "success" | "warning";
@@ -98,6 +99,8 @@ function toFeedback(result: SendCustomNotificationResponse): SendFeedback {
 export function SendNotificationModal({ open, onClose }: Props) {
   const { notification } = App.useApp();
   const { mutateAsync: send, isPending } = useSendCustomNotification();
+  // 화면을 떠나기 전에 보낸 발송도 응답을 받아 결과를 남기기 전에는 다시 보내지 않는다.
+  const sendPending = useIsSendingCustomNotification();
   const [form] = Form.useForm<FormValues>();
   // 응답을 받지 못한 발송의 서버 설명을 유저별로 로그인한 동안 남긴다. 그 유저에게 알림이 저장됐을 수 있으므로 창을
   // 닫았다 열거나 발송 대기열을 확인하러 다른 화면에 갔다 와도 같은 유저에게 다시 보내 성공하기 전까지 창 안에 안내한다.
@@ -113,7 +116,7 @@ export function SendNotificationModal({ open, onClose }: Props) {
 
   // 응답은 화면을 떠나도 기다려 결과를 유저별 기록에 남긴다. 떠난 뒤 도착한 결과로 다른 화면에 알리지 않는다.
   async function handleOk() {
-    if (isPending || sending.current) return;
+    if (sendPending || sending.current) return;
     sending.current = true;
     try {
       let values: FormValues;
@@ -162,13 +165,14 @@ export function SendNotificationModal({ open, onClose }: Props) {
       okText={uncertainDetail === undefined ? "발송" : "다시 발송"}
       cancelText="취소"
       confirmLoading={isPending}
-      okButtonProps={{ disabled: isPending }}
+      okButtonProps={{ disabled: sendPending, loading: sendPending }}
       cancelButtonProps={{ disabled: isPending }}
       closable={!isPending}
       mask={{ closable: !isPending }}
       keyboard={!isPending}
     >
       <Typography.Paragraph type="secondary">입력한 유저에게 인앱 알림을 저장하고 활성 기기로 푸시를 발송합니다.</Typography.Paragraph>
+      {sendPending && !isPending && <Alert type="info" showIcon title={PENDING_ELSEWHERE_TITLE} style={{ marginBottom: 16 }} />}
       {uncertainDetail !== undefined && <Alert type="warning" showIcon title="발송 결과를 확인하지 못했습니다."
         description={<><div>{uncertainDetail}</div><div>{MAYBE_SAVED_GUIDANCE}</div></>} />}
       <Form name="send-custom-notification" form={form} layout="vertical" disabled={isPending} style={{ marginTop: 16 }}>

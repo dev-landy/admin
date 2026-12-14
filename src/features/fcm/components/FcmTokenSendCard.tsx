@@ -17,7 +17,7 @@ import { optionalPositiveInteger } from "@/lib/navigation/listParams";
 import { parseProblemDetail } from "@/lib/api/problem";
 import { integerTextRule, maxTextLengthRule, parseIntegerText } from "@/lib/form/rules";
 import { FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "../api";
-import { useSendToToken } from "../hooks";
+import { useIsSendingToToken, useSendToToken } from "../hooks";
 import { toFcmSendFailure, useFcmSendOutcomes } from "../useFcmSendOutcomes";
 import { FcmSendOutcomeAlert } from "./FcmSendOutcomeAlert";
 import styles from "./FcmTokenSendCard.module.css";
@@ -44,7 +44,9 @@ export function FcmTokenSendCard() {
       ? { ...selection, source } : restored);
   }
   const { notification } = App.useApp();
-  const { mutateAsync: send, isPending } = useSendToToken();
+  const { mutateAsync: send } = useSendToToken();
+  // 화면을 떠나기 전이나 유저 상세에서 보낸 발송도 응답을 받아 결과를 남기기 전에는 대상과 메시지를 잠근다.
+  const sendPending = useIsSendingToToken();
   const [form] = Form.useForm<FormValues>();
   const [idForm] = Form.useForm<{ fcmTokenId: string }>();
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -56,7 +58,7 @@ export function FcmTokenSendCard() {
   const outcome = outcomeOf(selection.userId, selection.tokenId);
   const busy = useRef(false);
   const generation = useRef(0);
-  const locked = isPending || sending;
+  const locked = sendPending || sending;
   const tokenFilters = { fcmTokenId: selection.exactId };
   const tokens = useQuery({
     queryKey: userKeys.fcmTokenPage(selection.userId ?? 0, selection.page, PAGE_SIZE, tokenFilters),
@@ -67,7 +69,8 @@ export function FcmTokenSendCard() {
   const target = registered.find((token) => token.fcmTokenId === selection.tokenId);
   const verified = target !== undefined && !tokens.isFetching && !tokens.isError;
   const sendReasonId = useId();
-  const sendDisabledReason = verified ? undefined : "등록 기기를 확인·선택하면 발송할 수 있습니다.";
+  const sendDisabledReason = sendPending ? "이전 발송의 응답을 기다리는 중입니다. 결과를 받으면 보낼 수 있습니다."
+    : verified ? undefined : "등록 기기를 확인·선택하면 발송할 수 있습니다.";
   useEffect(() => {
     generation.current += 1;
     return () => { generation.current += 1; };

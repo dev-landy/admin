@@ -12,7 +12,9 @@ const mockSend = jest.fn();
 const mockIssue = jest.fn();
 let mockPending = false;
 const onClose = jest.fn();
-jest.mock("@/features/fcm/hooks", () => ({ useSendToToken: () => ({ mutateAsync: mockSend, isPending: mockPending }) }));
+jest.mock("@/features/fcm/hooks", () => ({
+  useSendToToken: () => ({ mutateAsync: mockSend, isPending: mockPending }), useIsSendingToToken: () => mockPending,
+}));
 jest.mock("@/features/users/hooks", () => ({ useIssueImpersonationTokens: () => ({ mutate: mockIssue, isPending: mockPending }) }));
 
 // 보낸 순서대로 응답을 정한다.
