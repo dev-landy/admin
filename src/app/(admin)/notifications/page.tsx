@@ -26,7 +26,7 @@ import { FilterDateRange } from "@/components/FilterDateRange";
 import { FilterQuickViews } from "@/components/FilterQuickViews";
 import { FilterSummary } from "@/components/FilterSummary";
 import { parseNotificationUserId } from "@/features/notifications/filters";
-import { NOTIFICATION_TYPE_OPTIONS } from "@/features/notifications/presentation";
+import { NOTIFICATION_TYPE_OPTIONS, notificationTypeLabel } from "@/features/notifications/presentation";
 import type { NotificationsListParams } from "@/features/notifications/types";
 
 type Filters = Omit<NotificationsListParams, "isRead"> & { isRead?: string; createdRange?: [import("dayjs").Dayjs | null, import("dayjs").Dayjs | null]; targetRange?: [import("dayjs").Dayjs | null, import("dayjs").Dayjs | null] };
@@ -84,7 +84,7 @@ function NotificationsPageContent() {
 
   const labels: Record<string, string> = { userId: "수신 유저", type: "알림 유형", isRead: "읽음 상태", notificationId: "알림 ID", tenantId: "임차인", keyword: "제목", createdFrom: "생성 시작일", createdTo: "생성 종료일", targetFrom: "대상 시작일", targetTo: "대상 종료일" };
   const activeFilters = Object.entries(filters).filter(([, value]) => value !== undefined).map(([key, value]) => ({
-    label: labels[key], value: typeof value === "boolean" ? value ? "읽음" : "미읽음" : key === "type" ? NOTIFICATION_TYPE_OPTIONS.find((option) => option.value === value)?.label ?? String(value) : String(value), onRemove: () => applyParams({ [key]: undefined }),
+    label: labels[key], value: typeof value === "boolean" ? value ? "읽음" : "미읽음" : key === "type" ? notificationTypeLabel(String(value)) : String(value), onRemove: () => applyParams({ [key]: undefined }),
   }));
 
   return (

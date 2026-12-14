@@ -15,7 +15,7 @@ import { EntityCell } from "@/components/EntityCell";
 import { RowActions } from "@/components/RowActions";
 import { PagedTable } from "@/components/PagedTable";
 import { IdFilterDropdown } from "@/components/IdFilterDropdown";
-import { NOTIFICATION_TYPE_OPTIONS } from "../presentation";
+import { NOTIFICATION_TYPE_OPTIONS, notificationTypeLabel } from "../presentation";
 import type { Notification, NotificationType } from "../types";
 
 const NOTIFICATION_COLUMN_SIZING = {
@@ -76,7 +76,7 @@ export function NotificationTable({ sortControl, returnPath: sourceReturnPath,
     items={[{ key: "outbox", label: "이 알림의 발송 대기열", href: relatedListPath("/notifications/outbox", { notificationId: record.notificationId }, returnPath) }]} />;
   const renderDetails = (record: Notification) => <Descriptions size="small" column={1} layout="vertical" items={[
     { key: "id", label: "식별자", children: `알림 #${record.notificationId} · 유저 #${record.userId} · 임차인 ${record.tenantId ?? "없음"}` },
-    { key: "type", label: "알림 유형", children: NOTIFICATION_TYPE_OPTIONS.find((option) => option.value === record.type)?.label ?? record.type },
+    { key: "type", label: "알림 유형", children: notificationTypeLabel(record.type) },
     { key: "userPhone", label: "수신 유저 연락처", children: record.userPhone ?? "-" },
     { key: "tenantPhone", label: "임차인 연락처", children: record.tenantPhone ?? "-" },
     { key: "body", label: "본문", children: <div style={{ whiteSpace: "pre-wrap" }}>{record.content ?? "본문 정보가 제공되지 않았습니다."}</div> },
@@ -89,7 +89,7 @@ export function NotificationTable({ sortControl, returnPath: sourceReturnPath,
       filterDropdown: () => <div style={{ padding: 8 }}><Select allowClear aria-label="알림 유형 필터"
         placeholder="전체" value={filters.type} style={{ width: 180 }} onChange={(value) => onFilterChange("type", value)} options={NOTIFICATION_TYPE_OPTIONS} /></div>,
       render: (_, record) => <EntityCell primary={record.title}
-        secondary={<Tag color={notificationTypeColor(record.type)}>{NOTIFICATION_TYPE_OPTIONS.find((option) => option.value === record.type)?.label ?? record.type}</Tag>}
+        secondary={<Tag color={notificationTypeColor(record.type)}>{notificationTypeLabel(record.type)}</Tag>}
         meta={`알림 #${record.notificationId}`} />,
     },
     {
@@ -139,7 +139,7 @@ export function NotificationTable({ sortControl, returnPath: sourceReturnPath,
         {
           key: "type",
           label: "유형",
-          children: <Tag color={notificationTypeColor(selectedNotification.type)}>{selectedNotification.type}</Tag>,
+          children: <Tag color={notificationTypeColor(selectedNotification.type)}>{notificationTypeLabel(selectedNotification.type)}</Tag>,
         },
         {
           key: "isRead",
@@ -173,7 +173,7 @@ export function NotificationTable({ sortControl, returnPath: sourceReturnPath,
       <PagedTable sortControl={sortControl}
         columns={columns} compactColumns={compactColumns} columnSizing={NOTIFICATION_COLUMN_SIZING} renderCompactDetails={renderDetails}
         renderCard={(record) => <RecordCard title={record.title}
-          subtitle={NOTIFICATION_TYPE_OPTIONS.find((option) => option.value === record.type)?.label ?? record.type}
+          subtitle={notificationTypeLabel(record.type)}
           meta={<Tag color={record.isRead ? "green" : "default"}>{record.isRead ? "읽음" : "미읽음"}</Tag>}
           ariaLabel={`알림 #${record.notificationId}`} fields={[
             { label: "수신 유저", value: <Link href={listDetailPath("/users", record.userId, returnPath)}>{record.userEmail || `#${record.userId}`}</Link> },

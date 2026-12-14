@@ -11,6 +11,11 @@ export const NOTIFICATION_TYPE_OPTIONS: { label: string; value: NotificationType
   { label: "계약 등록 실패", value: "CONTRACT_FAILED" },
 ];
 
+/** 알림 유형의 화면 표시 이름이다. 목록에 없는 새 유형은 원문을 그대로 보여 준다. */
+export function notificationTypeLabel(type: string): string {
+  return NOTIFICATION_TYPE_OPTIONS.find((option) => option.value === type)?.label ?? type;
+}
+
 export const OUTBOX_STATUS_OPTIONS: { label: string; value: OutboxStatus }[] = [
   { label: "대기 · PENDING", value: "PENDING" },
   { label: "발송 중 · SENDING", value: "SENDING" },

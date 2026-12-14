@@ -130,7 +130,7 @@ test("재큐잉 잠금과 로딩은 해당 행에만 적용하고 실패 후 초
   fireEvent.click(busy);
   expect(mockRequeue).toHaveBeenCalledTimes(1);
   await act(async () => { reject(new Error("network")); });
-  expect(await screen.findByText("Requeue 실패")).toBeInTheDocument();
+  expect(await screen.findByText("재시도 큐에 추가하지 못했습니다.")).toBeInTheDocument();
   await waitFor(() => expect(busy).toBeEnabled());
   expect(mockRequeue).toHaveBeenCalledTimes(1);
   mockRequeue.mockResolvedValue(undefined);

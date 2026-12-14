@@ -72,6 +72,15 @@ test("알림 row를 클릭하면 본문을 포함한 상세 정보를 표시한�
   expect(within(dialog).getByText("미읽음")).toBeInTheDocument();
 });
 
+test("상세 정보도 목록과 같은 알림 유형 이름을 표시한다", () => {
+  renderTable({ ...notification, type: "CONTRACT_STARTING" });
+  fireEvent.click(screen.getByText("점검 안내").closest("tr")!);
+
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByText("계약 시작 예정")).toBeInTheDocument();
+  expect(within(dialog).queryByText("CONTRACT_STARTING")).not.toBeInTheDocument();
+});
+
 test("임차인이 생략된 커스텀 알림에는 임차인 링크를 만들지 않는다", () => {
   const withoutTenant: Notification = { ...notification };
   delete withoutTenant.tenantId;

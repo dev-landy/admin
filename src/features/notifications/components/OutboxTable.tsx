@@ -63,7 +63,7 @@ export function OutboxTable({ sortControl, returnPath: sourceReturnPath, data, l
       notification.success({ title: "재시도 큐에 추가되었습니다.", description: "즉시 발송하려면 수동 Dispatch를 실행하세요. 대상일이 지난 예약 알림은 다시 건너뜁니다." });
     } catch (error) {
       const problem = parseProblemDetail(error);
-      notification.error({ title: "Requeue 실패", description: problem?.detail });
+      notification.error({ title: "재시도 큐에 추가하지 못했습니다.", description: problem?.detail });
     } finally {
       inFlight.current.delete(id);
       setPendingIds(new Set(inFlight.current));
