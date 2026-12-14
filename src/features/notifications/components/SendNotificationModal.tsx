@@ -11,6 +11,8 @@ const { Text } = Typography;
 
 type Props = { open: boolean; onClose: () => void };
 
+const MAYBE_SAVED_GUIDANCE = "알림이 이미 저장됐을 수 있으니 알림 목록과 발송 대기열을 확인한 뒤 다시 보내세요.";
+
 type FormValues = { userId: string; title: string; body: string };
 
 type SendFeedback = {
@@ -113,7 +115,7 @@ export function SendNotificationModal({ open, onClose }: Props) {
           notification.error({
             title: "발송 실패",
             description: maybeSaved
-              ? `${p?.detail ?? "응답을 받지 못했습니다."} 알림이 이미 저장됐을 수 있으니 알림 목록과 발송 대기열을 확인한 뒤 다시 보내세요.`
+              ? <><div>{p?.detail ?? "응답을 받지 못했습니다."}</div><div>{MAYBE_SAVED_GUIDANCE}</div></>
               : p.detail,
           });
         },

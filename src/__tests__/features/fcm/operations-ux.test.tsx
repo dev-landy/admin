@@ -78,7 +78,7 @@ test("FCM 유저 검색 후 같은 화면에서 등록 기기를 선택하며 �
   expect(mockSend).not.toHaveBeenCalled();
 });
 
-test("검증된 기기·내용을 확인한 뒤 한 번 발송하고 요청 중 취소를 잠그며 실패하면 초안을 재시도한다", async () => {
+test("검증된 기기·내용을 확인한 뒤 한 번 발송하고 요청 중 취소를 잠그며 응답을 잃으면 확인을 닫고 초안으로 다시 확인해 보낸다", async () => {
   let reject!: (error: Error) => void;
   const request = new Promise<never>((_, fail) => { reject = fail; });
   mockSend.mockReturnValueOnce(request).mockResolvedValueOnce({ messageId: "mock-message" });
@@ -102,9 +102,13 @@ test("검증된 기기·내용을 확인한 뒤 한 번 발송하고 요청 중 
   expect(mockSend).toHaveBeenCalledTimes(1);
   expect(mockSend).toHaveBeenCalledWith({ fcmTokenId: 12, expectedUserId: 77, title: "테스트", body: "본문" });
   await act(async () => { reject(new Error("network")); await request.catch(() => undefined); });
-  await waitFor(() => expect(within(dialog).getByRole("button", { name: "발송" })).toBeEnabled());
+  // 응답을 잃으면 인앱 알림이 이미 저장됐을 수 있으므로 같은 확인 창에서 바로 다시 보내지 못하게 한다.
+  expect(await screen.findByText("인앱 알림이 이미 저장됐을 수 있으니 알림 목록에서 확인한 뒤 다시 보내세요.")).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" })).not.toBeInTheDocument());
   expect(screen.getByLabelText("제목")).toHaveValue("테스트");
-  await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "발송" })); });
+  await act(async () => { fireEvent.submit(screen.getByLabelText("제목").closest("form")!); });
+  const retryDialog = await screen.findByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" });
+  await act(async () => { fireEvent.click(within(retryDialog).getByRole("button", { name: "발송" })); });
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(mockSend).toHaveBeenCalledTimes(2);
   expect(screen.getByLabelText("제목")).toHaveValue("");

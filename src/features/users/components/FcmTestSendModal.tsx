@@ -13,6 +13,8 @@ type Props = { open: boolean; onClose: () => void; userId: number; fcmTokenId: n
 
 type FormValues = { title: string; body: string };
 
+const MAYBE_SAVED_GUIDANCE = "인앱 알림이 이미 저장됐을 수 있으니 알림 목록에서 확인한 뒤 다시 보내세요.";
+
 export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
   const { notification } = App.useApp();
   const { mutate: send, isPending } = useSendToToken();
@@ -64,7 +66,13 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
               notification.error({ title: "테스트 푸시 발송 실패", description: `${p.detail} 인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.` });
               return;
             }
-            notification.error({ title: "테스트 발송 실패", description: p?.detail });
+            // 4xx는 저장 전에 거절된 요청이다. 서버 오류나 응답 유실이면 인앱 알림이 이미 저장됐을 수 있다.
+            notification.error({
+              title: "테스트 발송 실패",
+              description: p == null || p.status >= 500
+                ? <><div>{p?.detail ?? "응답을 받지 못했습니다."}</div><div>{MAYBE_SAVED_GUIDANCE}</div></>
+                : p.detail,
+            });
           },
           onSettled: () => { if (requestGeneration === generation.current) sending.current = false; },
         },

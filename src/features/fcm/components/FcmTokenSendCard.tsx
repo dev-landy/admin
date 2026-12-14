@@ -24,6 +24,7 @@ type FormValues = { title: string; body: string };
 type Selection = { source: string; userId?: number; tokenId?: number; exactId?: number; page: number };
 type Confirmation = { userId: number; token: FcmToken; values: FormValues };
 const PAGE_SIZE = 20;
+const MAYBE_SAVED_GUIDANCE = "인앱 알림이 이미 저장됐을 수 있으니 알림 목록에서 확인한 뒤 다시 보내세요.";
 
 export function FcmTokenSendCard() {
   const router = useRouter();
@@ -127,7 +128,14 @@ export function FcmTokenSendCard() {
         notification.error({ title: "등록 토큰 테스트 푸시 발송 실패", description: `${problem.detail} 인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.` });
         return;
       }
-      notification.error({ title: "등록 토큰 테스트 발송 실패", description: problem?.detail });
+      if (problem == null || problem.status >= 500) {
+        // 4xx는 저장 전에 거절된 요청이다. 서버 오류나 응답 유실이면 인앱 알림이 이미 저장됐을 수 있으므로
+        // 확인을 닫아 알림 목록을 확인한 뒤에만 다시 보내게 한다.
+        setConfirmation(null);
+        notification.error({ title: "등록 토큰 테스트 발송 실패", description: <><div>{problem?.detail ?? "응답을 받지 못했습니다."}</div><div>{MAYBE_SAVED_GUIDANCE}</div></> });
+        return;
+      }
+      notification.error({ title: "등록 토큰 테스트 발송 실패", description: problem.detail });
     } finally {
       busy.current = false;
       setSending(false);
