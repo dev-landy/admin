@@ -284,3 +284,11 @@ test("정책 저장 중에는 입력·취소·중복 저장을 막는다", async
   expect(mockUpdate).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
 });
+
+test("업데이트 안내 문구가 서버 컬럼 길이를 넘으면 저장하지 않는다", async () => {
+  const dialog = await openModal();
+  fireEvent.change(within(dialog).getByLabelText("강제 업데이트 메시지"), { target: { value: "가".repeat(256) } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+  expect(await within(dialog).findByText("255자 이하로 입력하세요.")).toBeInTheDocument();
+  expect(mockUpdate).not.toHaveBeenCalled();
+});

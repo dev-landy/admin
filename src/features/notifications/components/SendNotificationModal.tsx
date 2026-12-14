@@ -3,6 +3,7 @@
 import { App, Form, Input, InputNumber, Modal, Typography } from "antd";
 
 import { parseProblemDetail } from "@/lib/api/problem";
+import { maxTextLengthRule } from "@/lib/form/rules";
 import { useSendCustomNotification } from "../hooks";
 import type { SendCustomNotificationResponse } from "../types";
 
@@ -149,14 +150,14 @@ export function SendNotificationModal({ open, onClose }: Props) {
         <Form.Item
           label="제목"
           name="title"
-          rules={[{ required: true, whitespace: true, message: "제목을 입력하세요." }]}
+          rules={[{ required: true, whitespace: true, message: "제목을 입력하세요." }, maxTextLengthRule]}
         >
           <Input placeholder="공지사항" />
         </Form.Item>
         <Form.Item
           label="내용"
           name="body"
-          rules={[{ required: true, whitespace: true, message: "내용을 입력하세요." }]}
+          rules={[{ required: true, whitespace: true, message: "내용을 입력하세요." }, maxTextLengthRule]}
         >
           <Input.TextArea rows={4} placeholder="안녕하세요, 운영팀입니다." />
         </Form.Item>

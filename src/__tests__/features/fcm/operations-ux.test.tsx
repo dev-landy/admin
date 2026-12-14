@@ -200,3 +200,14 @@ test("등록 기기 다음 페이지를 조회하고 URL을 갱신해도 선택 
   expect(new URL(mockReplace.mock.calls.at(-1)[0], "https://admin.test").searchParams.get("fcmTokenId")).toBe("32");
   expect(mockSend).not.toHaveBeenCalled();
 });
+
+test("등록 기기 테스트 발송 제목이 서버 컬럼 길이를 넘으면 확인 단계로 넘어가지 않는다", async () => {
+  renderFcmPage();
+  await chooseUser(); await chooseDevice();
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "가".repeat(256) } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "본문" } });
+  await act(async () => { fireEvent.submit(screen.getByLabelText("제목").closest("form")!); });
+  expect(await screen.findByText("255자 이하로 입력하세요.")).toBeVisible();
+  expect(screen.queryByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" })).not.toBeInTheDocument();
+  expect(mockSend).not.toHaveBeenCalled();
+});

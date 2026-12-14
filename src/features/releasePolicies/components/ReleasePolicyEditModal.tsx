@@ -7,6 +7,7 @@ import type { FormRule } from "antd";
 import { useUnsavedChanges } from "@/components/NavigationGuard";
 import { FormFieldGrid } from "@/components/FormFieldGrid";
 import { parseProblemDetail } from "@/lib/api/problem";
+import { maxTextLengthRule } from "@/lib/form/rules";
 import { CHANNEL_COLOR } from "../channel";
 import { useUpdateReleasePolicy } from "../hooks";
 import type { ReleasePolicy, UpdateReleasePolicyRequest } from "../types";
@@ -40,7 +41,7 @@ function buildNumberRules(requiredMessage: string): FormRule[] {
 }
 
 function textRules(requiredMessage: string): FormRule[] {
-  return [{ required: true, whitespace: true, message: requiredMessage }];
+  return [{ required: true, whitespace: true, message: requiredMessage }, maxTextLengthRule];
 }
 
 function toFormValues(policy: ReleasePolicy): UpdateReleasePolicyRequest {
@@ -246,6 +247,7 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
                 { required: true, whitespace: true, message: "스토어 URL을 입력하세요." },
                 { type: "url", message: STORE_URL_MESSAGE },
                 { pattern: /^https?:\/\//i, message: STORE_URL_MESSAGE },
+                maxTextLengthRule,
               ]}
             >
               <Input placeholder="https://apps.apple.com/app/id000000000" />

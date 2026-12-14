@@ -15,6 +15,7 @@ import type { FcmToken } from "@/features/users/types";
 import { formatDateTime } from "@/lib/format/date";
 import { optionalPositiveInteger } from "@/lib/navigation/listParams";
 import { parseProblemDetail } from "@/lib/api/problem";
+import { maxTextLengthRule } from "@/lib/form/rules";
 import { FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "../api";
 import { useSendToToken } from "../hooks";
 import styles from "./FcmTokenSendCard.module.css";
@@ -164,8 +165,8 @@ export function FcmTokenSendCard() {
       <section aria-label="테스트 메시지 작성">
         <Typography.Title level={2} style={{ fontSize: 16, marginTop: 0 }}>2. 메시지 작성·확인</Typography.Title>
         <Form name="fcm-token-send" form={form} layout="vertical" onFinish={prepareSend} disabled={locked} scrollToFirstError={{ focus: true }}>
-          <Form.Item label="제목" name="title" rules={[{ required: true, whitespace: true, message: "제목을 입력하세요." }]}><Input placeholder="테스트 알림" /></Form.Item>
-          <Form.Item label="내용" name="body" rules={[{ required: true, whitespace: true, message: "내용을 입력하세요." }]}><Input.TextArea rows={3} placeholder="테스트 메시지입니다." /></Form.Item>
+          <Form.Item label="제목" name="title" rules={[{ required: true, whitespace: true, message: "제목을 입력하세요." }, maxTextLengthRule]}><Input placeholder="테스트 알림" /></Form.Item>
+          <Form.Item label="내용" name="body" rules={[{ required: true, whitespace: true, message: "내용을 입력하세요." }, maxTextLengthRule]}><Input.TextArea rows={3} placeholder="테스트 메시지입니다." /></Form.Item>
           <Tooltip title={sendDisabledReason}>
             {/* 비활성 버튼은 포인터 이벤트를 받지 않으므로 감싼 요소에서 툴팁을 연다. */}
             <span className={styles.submitTrigger}>

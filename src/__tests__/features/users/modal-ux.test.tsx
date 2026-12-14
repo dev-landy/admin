@@ -97,3 +97,12 @@ test("토큰 발급 결과는 요청한 사용자 세션에만 표시한다", as
   expect(screen.queryByText("old-access-token")).not.toBeInTheDocument();
   expect(screen.queryByText("old-refresh-token")).not.toBeInTheDocument();
 });
+
+test("FCM 테스트 발송 내용이 서버 컬럼 길이를 넘으면 발송하지 않는다", async () => {
+  render(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={3} onClose={onClose} /></TestApp>);
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "테스트 제목" } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "가".repeat(256) } });
+  fireEvent.click(screen.getByRole("button", { name: "발송" }));
+  expect(await screen.findByText("255자 이하로 입력하세요.")).toBeInTheDocument();
+  expect(mockSend).not.toHaveBeenCalled();
+});

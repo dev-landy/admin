@@ -6,6 +6,7 @@ import { Alert, App, Form, Input, Modal } from "antd";
 import { FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "@/features/fcm/api";
 import { useSendToToken } from "@/features/fcm/hooks";
 import { parseProblemDetail } from "@/lib/api/problem";
+import { maxTextLengthRule } from "@/lib/form/rules";
 
 /** `userId`는 토큰 목록을 확인한 사용자 상세의 유저이며, 서버가 발송 직전에 토큰 소유자와 대조한다. */
 type Props = { open: boolean; onClose: () => void; userId: number; fcmTokenId: number | null };
@@ -94,14 +95,14 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
         <Form.Item
           label="제목"
           name="title"
-          rules={[{ required: true, whitespace: true, message: "제목을 입력하세요." }]}
+          rules={[{ required: true, whitespace: true, message: "제목을 입력하세요." }, maxTextLengthRule]}
         >
           <Input placeholder="테스트 알림" />
         </Form.Item>
         <Form.Item
           label="내용"
           name="body"
-          rules={[{ required: true, whitespace: true, message: "내용을 입력하세요." }]}
+          rules={[{ required: true, whitespace: true, message: "내용을 입력하세요." }, maxTextLengthRule]}
         >
           <Input.TextArea rows={4} placeholder="테스트 메시지입니다." />
         </Form.Item>

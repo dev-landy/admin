@@ -166,3 +166,17 @@ test("정밀도를 잃는 큰 유저 ID는 가까운 ID로 발송하지 않고 �
   expect(await screen.findByText("1 이상의 정수 ID를 입력하세요.")).toBeInTheDocument();
   expect(mockSend).not.toHaveBeenCalled();
 });
+
+test("제목과 내용은 서버 컬럼처럼 255자까지 받고 이모지도 한 글자로 센다", async () => {
+  renderModal();
+  fireEvent.change(screen.getByLabelText("유저 ID"), { target: { value: "12" } });
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "가".repeat(256) } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "오후 2시 점검" } });
+  fireEvent.click(screen.getByRole("button", { name: "발송" }));
+  expect(await screen.findByText("255자 이하로 입력하세요.")).toBeInTheDocument();
+  expect(mockSend).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "😀".repeat(255) } });
+  fireEvent.click(screen.getByRole("button", { name: "발송" }));
+  await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
+});
