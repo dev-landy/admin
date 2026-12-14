@@ -19,6 +19,11 @@ function renderFcmPage() {
   return { ...render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><App><FcmPage /></App></ConfigProvider></QueryClientProvider>), client };
 }
 
+// 바뀐 주소를 Next가 화면에 반영하는 과정을 흉내 낸다.
+function rerenderFcmPage(view: ReturnType<typeof renderFcmPage>) {
+  view.rerender(<QueryClientProvider client={view.client}><ConfigProvider theme={{ token: { motion: false } }}><App><FcmPage /></App></ConfigProvider></QueryClientProvider>);
+}
+
 // 실제 발송 훅을 거쳐 거절 뒤 등록 기기 목록 재조회까지 화면에서 확인한다.
 jest.mock("@/features/fcm/api", () => ({
   ...jest.requireActual("@/features/fcm/api"),
@@ -215,8 +220,7 @@ test("등록 기기 다음 페이지를 조회하고 URL을 갱신해도 선택 
   await waitFor(() => expect(mockFetchTokens).toHaveBeenLastCalledWith(77, expect.objectContaining({ page: 2 })));
   fireEvent.mouseDown(screen.getByRole("combobox", { name: "등록 기기" }));
   fireEvent.click(await screen.findByText(/iOS · 토큰 #32 · 최근/, { selector: ".ant-select-item-option-content" }));
-  // 대상 선택이 쓴 주소를 Next가 반영하는 과정을 흉내 낸다.
-  view.rerender(<QueryClientProvider client={view.client}><ConfigProvider theme={{ token: { motion: false } }}><App><FcmPage /></App></ConfigProvider></QueryClientProvider>);
+  rerenderFcmPage(view);
   await waitFor(() => expect(screen.getByRole("button", { name: "발송 내용 확인" })).toBeEnabled());
   expect(mockFetchTokens).toHaveBeenLastCalledWith(77, expect.objectContaining({ page: 2 }));
   expect(screen.getByLabelText("제목")).toHaveValue("두 번째 기기 초안");
@@ -235,7 +239,7 @@ test("등록 기기 테스트 발송 제목이 서버 컬럼 길이를 넘으면
   expect(mockSend).not.toHaveBeenCalled();
 });
 
-test("푸시 발송만 실패하면 확인을 닫고 인앱 알림이 이미 저장돼 재발송 시 중복된다고 알린다", async () => {
+test("푸시 발송만 실패하면 확인을 닫고 인앱 알림이 이미 저장돼 재발송 시 중복된다는 안내를 다시 보내기 전까지 남긴다", async () => {
   mockSend.mockRejectedValueOnce(new AxiosError("server error", undefined, undefined, undefined, {
     data: { type: "/problems/fcm-failed", title: "Internal Server Error", status: 500, detail: "FCM 메시지 발송에 실패했습니다." },
     status: 500, statusText: "Internal Server Error", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
@@ -248,9 +252,76 @@ test("푸시 발송만 실패하면 확인을 닫고 인앱 알림이 이미 저
   const dialog = await screen.findByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" });
   await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "발송" })); });
 
-  expect(await screen.findByText("등록 토큰 테스트 푸시 발송 실패")).toBeInTheDocument();
-  expect(screen.getByText(/인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다\.$/)).toBeInTheDocument();
+  // 몇 초 뒤 사라지는 알림이 아니라 메시지 작성 영역에 남는 안내다.
+  const composer = screen.getByRole("region", { name: "테스트 메시지 작성" });
+  expect(await within(composer).findByText("푸시를 보내지 못했습니다.")).toBeInTheDocument();
+  expect(within(composer).getByText("FCM 메시지 발송에 실패했습니다.")).toBeInTheDocument();
+  expect(within(composer).getByText("인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.")).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" })).not.toBeInTheDocument());
   expect(screen.getByLabelText("제목")).toHaveValue("테스트");
   expect(mockSend).toHaveBeenCalledTimes(1);
+  await act(async () => { fireEvent.submit(screen.getByLabelText("제목").closest("form")!); });
+  const retryDialog = await screen.findByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" });
+  expect(within(retryDialog).getByText("이전 발송의 푸시를 보내지 못했습니다.")).toBeInTheDocument();
+  expect(within(retryDialog).getByRole("button", { name: "다시 발송" })).toBeInTheDocument();
+});
+
+test("발송 결과 안내는 보낸 유저·기기에만 남고 요청 중 다른 기기로 옮겼다 돌아와도 늦은 결과를 보낸 기기에 남긴다", async () => {
+  mockFetchTokens.mockImplementation(async (id: number, params: { fcmTokenId?: number }) => {
+    const fcmTokens = [12, 13].filter((tokenId) => params.fcmTokenId === undefined || params.fcmTokenId === tokenId)
+      .map((tokenId) => ({ fcmTokenId: tokenId, userId: id, platform: "ANDROID", value: `masked***${tokenId}`, createdAt: "2026-10-01T09:00:00", updatedAt: "2026-10-04T09:00:00" }));
+    return { fcmTokens, page: 0, size: 20, totalElements: fcmTokens.length };
+  });
+  let rejectFirst!: (error: Error) => void;
+  let resolveLast!: (result: { messageId: string }) => void;
+  mockSend
+    .mockReturnValueOnce(new Promise<never>((_, fail) => { rejectFirst = fail; }))
+    .mockRejectedValueOnce(new Error("network"))
+    .mockReturnValueOnce(new Promise((resolve) => { resolveLast = resolve; }));
+  mockSearch = "userId=77&fcmTokenId=12";
+  const view = renderFcmPage();
+  const composer = screen.getByRole("region", { name: "테스트 메시지 작성" });
+  async function confirmAndSend(okLabel: string) {
+    await waitFor(() => expect(screen.getByRole("button", { name: "발송 내용 확인" })).toBeEnabled());
+    await act(async () => { fireEvent.submit(screen.getByLabelText("제목").closest("form")!); });
+    const dialog = await screen.findByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" });
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: okLabel })); });
+  }
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "테스트" } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "본문" } });
+  await confirmAndSend("발송");
+
+  // 요청 중 브라우저 기록으로 다른 기기를 봤다 돌아온 뒤 응답을 잃어도 보낸 기기에 안내를 남긴다.
+  mockSearch = "userId=77&fcmTokenId=13";
+  rerenderFcmPage(view);
+  mockSearch = "userId=77&fcmTokenId=12";
+  rerenderFcmPage(view);
+  await act(async () => { rejectFirst(new Error("network")); });
+  expect(await within(composer).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+
+  // 다른 기기에는 저장됐을 수 있는 알림이 없으므로 일반 발송이고, 그 기기의 응답 유실이 앞 기기의 안내를 지우지 않는다.
+  mockSearch = "userId=77&fcmTokenId=13";
+  rerenderFcmPage(view);
+  await waitFor(() => expect(within(composer).queryByText("발송 결과를 확인하지 못했습니다.")).not.toBeInTheDocument());
+  await confirmAndSend("발송");
+  expect(await within(composer).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  mockSearch = "userId=77&fcmTokenId=12";
+  rerenderFcmPage(view);
+  expect(await within(composer).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  await confirmAndSend("다시 발송");
+
+  // 다시 보낸 요청의 완료가 다른 기기로 옮긴 뒤 도착하면 보낸 기기로 돌아왔을 때 이미 발송했다고 알린다.
+  mockSearch = "userId=77&fcmTokenId=13";
+  rerenderFcmPage(view);
+  await act(async () => { resolveLast({ messageId: "late-message" }); });
+  expect(screen.queryByText("등록 토큰 테스트 발송 완료")).not.toBeInTheDocument();
+  expect(within(composer).getByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  mockSearch = "userId=77&fcmTokenId=12";
+  rerenderFcmPage(view);
+  expect(await within(composer).findByText("발송을 완료했습니다.")).toBeInTheDocument();
+  expect(within(composer).getByText("messageId: late-message")).toBeInTheDocument();
+  expect(within(composer).queryByText("발송 결과를 확인하지 못했습니다.")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("제목")).toHaveValue("테스트");
+  expect(mockSend).toHaveBeenCalledTimes(3);
+  expect(mockSend.mock.calls.map(([request]) => request.fcmTokenId)).toEqual([12, 13, 12]);
 });

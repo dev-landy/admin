@@ -36,7 +36,7 @@ test("FCM 입력 검증 실패는 발송하지 않고 오류를 폼에 표시한
   expect(mockSend).not.toHaveBeenCalled();
 });
 
-test("FCM 발송 도중 취소를 막고 다른 토큰 화면에 늦은 완료를 전달하지 않는다", async () => {
+test("FCM 발송 도중 취소를 막고 늦은 완료는 다른 토큰 화면을 바꾸지 않고 보낸 토큰에 남긴다", async () => {
   const view = render(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={3} onClose={onClose} /></TestApp>);
   await sendValidMessage();
   expect(mockSend).toHaveBeenCalledWith(
@@ -54,6 +54,15 @@ test("FCM 발송 도중 취소를 막고 다른 토큰 화면에 늦은 완료�
   await act(async () => mockSend.mock.calls[0][1].onSuccess({ messageId: "late" }));
   expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByRole("dialog")).toHaveTextContent("토큰 #4");
+  expect(screen.queryByText("발송을 완료했습니다.")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "발송" })).toBeInTheDocument();
+  // 보낸 토큰의 창을 다시 열면 완료 안내를 보지 못한 발송이 이미 끝났다는 것을 알린다.
+  view.rerender(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={3} onClose={onClose} /></TestApp>);
+  const dialog = screen.getByRole("dialog");
+  expect(await within(dialog).findByText("발송을 완료했습니다.")).toBeInTheDocument();
+  expect(within(dialog).getByText("messageId: late")).toBeInTheDocument();
+  expect(within(dialog).getByText("같은 내용을 다시 보내면 인앱 알림과 푸시가 한 번 더 발송됩니다.")).toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "다시 발송" })).toBeInTheDocument();
 });
 
 test("FCM 토큰이 다른 유저의 기기가 되어 거절되면 이유를 알리고 창을 닫는다", async () => {
@@ -89,6 +98,26 @@ test("응답을 잃은 FCM 발송은 인앱 알림이 저장됐을 수 있다는
   await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(2));
 });
 
+test("응답을 잃은 FCM 발송 안내는 그 토큰에만 남고 다른 토큰을 열었다 돌아오거나 창을 닫았다 열어도 유지한다", async () => {
+  const view = render(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={3} onClose={onClose} /></TestApp>);
+  await sendValidMessage();
+  await act(async () => {
+    mockSend.mock.calls[0][1].onError(new Error("network"));
+    mockSend.mock.calls[0][1].onSettled();
+  });
+  expect(await screen.findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  view.rerender(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={4} onClose={onClose} /></TestApp>);
+  expect(screen.queryByText("발송 결과를 확인하지 못했습니다.")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "발송" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "취소" }));
+  expect(onClose).toHaveBeenCalledTimes(1);
+  view.rerender(<TestApp><FcmTestSendModal open={false} userId={77} fcmTokenId={null} onClose={onClose} /></TestApp>);
+  view.rerender(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={3} onClose={onClose} /></TestApp>);
+  const dialog = screen.getByRole("dialog");
+  expect(await within(dialog).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "다시 발송" })).toBeInTheDocument();
+});
+
 test("토큰 발급 결과는 요청한 사용자 세션에만 표시한다", async () => {
   const view = render(<TestApp><ImpersonationModal open userId={12} onClose={onClose} /></TestApp>);
   fireEvent.click(screen.getByRole("button", { name: "발급" }));
@@ -113,7 +142,7 @@ test("FCM 테스트 발송 내용이 서버 컬럼 길이를 넘으면 발송하
   expect(mockSend).not.toHaveBeenCalled();
 });
 
-test("푸시 발송만 실패하면 인앱 알림이 이미 저장돼 재발송 시 중복된다고 알리고 초안을 유지한다", async () => {
+test("푸시 발송만 실패하면 인앱 알림이 이미 저장돼 재발송 시 중복된다는 안내를 창 안에 남기고 초안을 유지한다", async () => {
   const fcmFailed = new AxiosError("server error", undefined, undefined, undefined, {
     data: { type: "/problems/fcm-failed", title: "Internal Server Error", status: 500, detail: "FCM 메시지 발송에 실패했습니다." },
     status: 500, statusText: "Internal Server Error", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
@@ -124,8 +153,12 @@ test("푸시 발송만 실패하면 인앱 알림이 이미 저장돼 재발송 
     mockSend.mock.calls[0][1].onError(fcmFailed);
     mockSend.mock.calls[0][1].onSettled();
   });
-  expect(await screen.findByText("테스트 푸시 발송 실패")).toBeInTheDocument();
-  expect(screen.getByText(/인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다\.$/)).toBeInTheDocument();
+  // 몇 초 뒤 사라지는 알림이 아니라 다시 보내기 전까지 창 안에 남는 안내다.
+  const dialog = screen.getByRole("dialog");
+  expect(await within(dialog).findByText("푸시를 보내지 못했습니다.")).toBeInTheDocument();
+  expect(within(dialog).getByText("FCM 메시지 발송에 실패했습니다.")).toBeInTheDocument();
+  expect(within(dialog).getByText("인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.")).toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "다시 발송" })).toBeInTheDocument();
   expect(screen.queryByText("Internal Server Error")).not.toBeInTheDocument();
   expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByLabelText("제목")).toHaveValue("테스트 제목");

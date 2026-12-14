@@ -14,17 +14,18 @@ import { userKeys } from "@/features/users/hooks";
 import type { FcmToken } from "@/features/users/types";
 import { formatDateTime } from "@/lib/format/date";
 import { optionalPositiveInteger } from "@/lib/navigation/listParams";
-import { isOutcomeUnknown, parseProblemDetail } from "@/lib/api/problem";
+import { parseProblemDetail } from "@/lib/api/problem";
 import { integerTextRule, maxTextLengthRule, parseIntegerText } from "@/lib/form/rules";
-import { FCM_FAILED_PROBLEM_TYPE, FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "../api";
+import { FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "../api";
 import { useSendToToken } from "../hooks";
+import { toFcmSendFailure, useFcmSendOutcomes } from "../useFcmSendOutcomes";
+import { FcmSendOutcomeAlert } from "./FcmSendOutcomeAlert";
 import styles from "./FcmTokenSendCard.module.css";
 
 type FormValues = { title: string; body: string };
 type Selection = { source: string; userId?: number; tokenId?: number; exactId?: number; page: number };
 type Confirmation = { userId: number; token: FcmToken; values: FormValues };
 const PAGE_SIZE = 20;
-const MAYBE_SAVED_GUIDANCE = "인앱 알림이 이미 저장됐을 수 있으니 알림 목록에서 확인한 뒤 다시 보내세요.";
 
 export function FcmTokenSendCard() {
   const router = useRouter();
@@ -49,9 +50,9 @@ export function FcmTokenSendCard() {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   if (confirmation && (confirmation.userId !== selection.userId || confirmation.token.fcmTokenId !== selection.tokenId)) setConfirmation(null);
   const [sending, setSending] = useState(false);
-  // 응답을 받지 못한 발송의 대상과 서버 설명이다. 인앱 알림이 저장됐을 수 있으므로 같은 대상으로 다시 보내기 전까지 안내를 남긴다.
-  const [uncertain, setUncertain] = useState<{ userId: number; tokenId: number; detail: string } | null>(null);
-  const uncertainDetail = uncertain && uncertain.userId === selection.userId && uncertain.tokenId === selection.tokenId ? uncertain.detail : null;
+  // 인앱 알림이 저장됐거나 저장됐을 수 있는 결과는 다른 대상을 골랐다 돌아와도 같은 대상으로 다시 보내기 전에 안내한다.
+  const { outcomeOf, recordOutcome } = useFcmSendOutcomes();
+  const outcome = outcomeOf(selection.userId, selection.tokenId);
   const busy = useRef(false);
   const generation = useRef(0);
   const locked = isPending || sending;
@@ -109,15 +110,28 @@ export function FcmTokenSendCard() {
     busy.current = true;
     setSending(true);
     const requestGeneration = generation.current;
+    const { userId, token: { fcmTokenId }, values } = confirmation;
     try {
-      const result = await send({ fcmTokenId: confirmation.token.fcmTokenId, expectedUserId: confirmation.userId, ...confirmation.values });
-      if (requestGeneration !== generation.current) return;
+      const result = await send({ fcmTokenId, expectedUserId: userId, ...values });
+      // 다른 대상으로 바뀐 뒤 도착한 완료는 지금 화면을 바꾸지 않고 보낸 대상에 남긴다.
+      if (requestGeneration !== generation.current) {
+        recordOutcome(userId, fcmTokenId, { kind: "sent", messageId: result.messageId });
+        return;
+      }
       notification.success({ title: "등록 토큰 테스트 발송 완료", description: `messageId: ${result.messageId}` });
+      recordOutcome(userId, fcmTokenId, undefined);
       form.resetFields();
       setConfirmation(null);
-      setUncertain(null);
     } catch (error) {
+      // 인앱 알림이 저장됐거나 저장됐을 수 있으면 확인을 닫고 메시지 작성 영역에 안내를 남겨, 알림 목록을 확인한 뒤
+      // 다시 확인해야 보내게 한다. 다른 대상으로 바뀐 뒤 도착해도 보낸 대상에 남긴다.
+      const failure = toFcmSendFailure(error);
+      if (failure) recordOutcome(userId, fcmTokenId, failure);
       if (requestGeneration !== generation.current) return;
+      if (failure) {
+        setConfirmation(null);
+        return;
+      }
       const problem = parseProblemDetail(error);
       if (problem?.type === FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE) {
         // 확인한 뒤 토큰이 비활성화됐거나 다른 유저의 기기가 되어 서버가 아무것도 만들지 않았다. 같은 대상으로 다시
@@ -125,20 +139,6 @@ export function FcmTokenSendCard() {
         setConfirmation(null);
         notification.error({ title: "등록 토큰 테스트 발송 실패", description: <><div>{problem.detail}</div>
           <div>인앱 알림도 저장하지 않았습니다. 등록 기기 목록을 다시 불러오니 발송 대상을 다시 확인하세요.</div></> });
-        return;
-      }
-      if (problem?.type === FCM_FAILED_PROBLEM_TYPE) {
-        // 인앱 알림은 이미 저장됐고 푸시만 실패했다. 확인 창을 닫아 중복 저장을 알고 다시 확인한 뒤에만 재발송하게 한다.
-        setConfirmation(null);
-        notification.error({ title: "등록 토큰 테스트 푸시 발송 실패", description: <><div>{problem.detail}</div>
-          <div>인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.</div></> });
-        return;
-      }
-      if (isOutcomeUnknown(error)) {
-        // 4xx는 저장 전에 거절된 요청이다. 서버 오류나 응답 유실이면 인앱 알림이 이미 저장됐을 수 있으므로
-        // 확인을 닫고 안내를 남겨 알림 목록을 확인한 뒤에만 다시 보내게 한다.
-        setConfirmation(null);
-        setUncertain({ userId: confirmation.userId, tokenId: confirmation.token.fcmTokenId, detail: problem?.detail ?? "응답을 받지 못했습니다." });
         return;
       }
       notification.error({ title: "등록 토큰 테스트 발송 실패", description: problem?.detail ?? "요청을 처리하지 못했습니다." });
@@ -186,8 +186,7 @@ export function FcmTokenSendCard() {
       </section>
       <section aria-label="테스트 메시지 작성">
         <Typography.Title level={2} style={{ fontSize: 16, marginTop: 0 }}>2. 메시지 작성·확인</Typography.Title>
-        {uncertainDetail !== null && <Alert type="warning" showIcon style={{ marginBottom: 16 }} title="발송 결과를 확인하지 못했습니다."
-          description={<><div>{uncertainDetail}</div><div>{MAYBE_SAVED_GUIDANCE}</div></>} />}
+        {outcome && <FcmSendOutcomeAlert outcome={outcome} style={{ marginBottom: 16 }} />}
         <Form name="fcm-token-send" form={form} layout="vertical" onFinish={prepareSend} disabled={locked} scrollToFirstError={{ focus: true }}>
           <Form.Item label="제목" name="title" rules={[{ required: true, whitespace: true, message: "제목을 입력하세요." }, maxTextLengthRule]}><Input placeholder="테스트 알림" /></Form.Item>
           <Form.Item label="내용" name="body" rules={[{ required: true, whitespace: true, message: "내용을 입력하세요." }, maxTextLengthRule]}><Input.TextArea rows={3} placeholder="테스트 메시지입니다." /></Form.Item>
@@ -203,11 +202,10 @@ export function FcmTokenSendCard() {
       </section>
     </div>
     <Modal title="선택한 등록 기기로 발송할까요?" open={confirmation !== null} onOk={() => void confirmSend()} onCancel={() => { if (!locked && !busy.current) setConfirmation(null); }}
-      okText={uncertainDetail === null ? "발송" : "다시 발송"} cancelText="취소" confirmLoading={locked} cancelButtonProps={{ disabled: locked, autoFocus: true }}
-      okButtonProps={{ disabled: locked || !verified, "aria-label": uncertainDetail === null ? "발송" : "다시 발송" }}
+      okText={outcome ? "다시 발송" : "발송"} cancelText="취소" confirmLoading={locked} cancelButtonProps={{ disabled: locked, autoFocus: true }}
+      okButtonProps={{ disabled: locked || !verified, "aria-label": outcome ? "다시 발송" : "발송" }}
       closable={!locked} keyboard={!locked} mask={{ closable: !locked }}>
-      {confirmation && <>{uncertainDetail !== null && <Alert type="warning" showIcon style={{ marginBottom: 16 }} title="이전 발송 결과를 확인하지 못했습니다."
-        description={MAYBE_SAVED_GUIDANCE} />}
+      {confirmation && <>{outcome && <FcmSendOutcomeAlert outcome={outcome} previous style={{ marginBottom: 16 }} />}
         <Typography.Paragraph>유저 #{confirmation.userId} · {confirmation.token.platform === "ANDROID" ? "Android" : "iOS"} · 토큰 #{confirmation.token.fcmTokenId}</Typography.Paragraph>
         <Typography.Paragraph strong>{confirmation.values.title}</Typography.Paragraph><Typography.Paragraph style={{ whiteSpace: "pre-wrap" }}>{confirmation.values.body}</Typography.Paragraph>
         <Typography.Paragraph type="secondary">CUSTOM 인앱 알림으로도 저장됩니다.</Typography.Paragraph></>}
