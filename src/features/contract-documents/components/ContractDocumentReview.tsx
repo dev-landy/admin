@@ -18,7 +18,7 @@ import { tenantKeys, useUpdateTenant } from "@/features/tenants/hooks";
 import { useContractOverlapConfirmation } from "@/features/tenants/useContractOverlapConfirmation";
 import { RowActions } from "@/components/RowActions";
 import { QueryErrorAlert } from "@/components/QueryErrorAlert";
-import { parseProblemDetail } from "@/lib/api/problem";
+import { isOutcomeUnknown, parseProblemDetail } from "@/lib/api/problem";
 import { tenantBillingFieldErrors } from "@/features/tenants/billingValidation";
 import { toContractRegistrationValues } from "../registrationValues";
 import styles from "./ContractDocumentReview.module.css";
@@ -181,7 +181,17 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
       }
     } catch (error) {
       form.setFields(tenantBillingFieldErrors(error));
-      notification.error({ title: "저장 실패", description: errorMessage(error, "입력값과 문서 상태를 확인한 뒤 다시 시도해 주세요.") });
+      if (isOutcomeUnknown(error)) {
+        // 응답을 잃은 등록은 서버에서 끝났을 수 있다. 다시 조회한 상세가 등록 완료면 등록된 임차인 화면으로 바뀐다.
+        notification.warning({
+          title: isPendingReview ? "등록 결과를 확인하지 못했습니다." : "수정 결과를 확인하지 못했습니다.",
+          description: <><div>{parseProblemDetail(error)?.detail ?? "응답을 받지 못했습니다."}</div>
+            <div>{isPendingReview ? "이미 등록됐을 수 있으니 계약서 상태를 확인한 뒤 다시 시도해 주세요."
+              : "이미 저장됐을 수 있으니 화면을 새로 고쳐 저장된 정보를 확인한 뒤 다시 시도해 주세요."}</div></>,
+        });
+      } else {
+        notification.error({ title: "저장 실패", description: errorMessage(error, "입력값과 문서 상태를 확인한 뒤 다시 시도해 주세요.") });
+      }
     } finally {
       actionInProgress.current = false;
     }

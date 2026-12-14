@@ -302,6 +302,22 @@ test("등록 뒤 상세가 먼저 등록 완료로 바뀌고 건물 재조회가
   expect(screen.queryByText("저장 실패")).not.toBeInTheDocument();
 });
 
+test("등록 응답을 잃으면 저장 실패 대신 결과 확인을 안내하고 다시 조회한 상세로 등록 여부를 보여 준다", async () => {
+  mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
+  renderReview();
+  await applyDraft();
+  await waitFor(() => expect(screen.getByRole("button", { name: "계약 등록" })).toBeEnabled());
+  mockRegister.mockRejectedValue(new AxiosError("Network Error", AxiosError.ERR_NETWORK));
+  mockDocument.mockResolvedValue({ ...DOCUMENT, status: "REGISTERED", tenantId: TENANT.tenantId });
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  expect(await screen.findByText("등록 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  expect(screen.getByText("응답을 받지 못했습니다.")).toBeInTheDocument();
+  expect(screen.getByText("이미 등록됐을 수 있으니 계약서 상태를 확인한 뒤 다시 시도해 주세요.")).toBeInTheDocument();
+  expect(screen.queryByText("저장 실패")).not.toBeInTheDocument();
+  expect(await screen.findByText("등록된 임차인 수정")).toBeInTheDocument();
+  expect(mockRegister).toHaveBeenCalledTimes(1);
+});
+
 test("반려 성공 후에는 입력 보호를 해제하고 최신 큐의 다음 계약서로 이어간다", async () => {
   const next = { ...DOCUMENT, documentId: "document-next" };
   mockQueue.mockResolvedValue({ documents: [next], page: 0, size: 50, totalElements: 1 });
@@ -1217,7 +1233,8 @@ test.each([
   mockRegister.mockRejectedValueOnce(overlapError(status, type));
   await prepareRegistration();
   fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
-  expect(await screen.findByText("저장 실패")).toBeInTheDocument();
+  // 5xx는 서버에서 등록이 끝난 뒤 응답만 실패했을 수 있다.
+  expect(await screen.findByText(status >= 500 ? "등록 결과를 확인하지 못했습니다." : "저장 실패")).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(mockRegister).toHaveBeenCalledTimes(1);
 });
