@@ -49,6 +49,12 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
   const [changedAfterOpen, setChangedAfterOpen] = useState(false);
   const closeConfirmation = useRef<{ destroy: () => void } | null>(null);
   useEffect(() => () => { closeConfirmation.current?.destroy(); }, [property?.propertyId]);
+  // 저장 직전 확인을 기다리는 동안 화면을 떠나면 수정을 보내지 않는다.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const clearAddress = Form.useWatch("clearAddress", form);
 
   const hasUnsavedInput = useCallback(() => {
@@ -85,7 +91,7 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
       ? { name, clearAddress: true }
       : { name, address: samePropertyAddress(values.address, shown.address) ? null : values.address?.trim() || null };
     update(
-      { propertyId: property.propertyId, userId: property.userId, shown, body },
+      { propertyId: property.propertyId, userId: property.userId, shown, body, isCurrent: () => mounted.current },
       {
         onSuccess: () => {
           notification.success({ title: "건물 정보가 수정되었습니다." });
@@ -119,7 +125,8 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
     const values = form.getFieldsValue();
     form.setFieldsValue({
       ...(values.name?.trim() === checked.name.trim() ? { name: latest.name } : {}),
-      ...(!values.clearAddress && samePropertyAddress(values.address, checked.address) ? { address: latest.address ?? undefined } : {}),
+      // 주소 삭제를 선택한 동안에도 고치지 않은 주소 칸은 최신 값으로 바꿔, 선택을 해제했을 때 이전 주소를 보내지 않는다.
+      ...(samePropertyAddress(values.address, checked.address) ? { address: latest.address ?? undefined } : {}),
     });
     setShown({ name: latest.name, address: latest.address });
     setChangedAfterOpen(true);

@@ -190,7 +190,7 @@ type Wrapper = ({ children }: { children: ReactNode }) => ReactNode;
 const identityChanges: [string, (wrapper: Wrapper) => Promise<void>][] = [
   ["건물 수정", async (wrapper) => {
     const { result, unmount } = renderHook(() => useUpdateProperty(), { wrapper });
-    await act(() => result.current.mutateAsync({ propertyId: 1, userId: 1, shown: { name: "이전 이름" }, body: { name: "새 이름" } }));
+    await act(() => result.current.mutateAsync({ propertyId: 1, userId: 1, shown: { name: "이전 이름" }, body: { name: "새 이름" }, isCurrent: () => true }));
     unmount();
   }],
   ["건물 삭제", async (wrapper) => {
