@@ -10,6 +10,7 @@ import {
   formatPhone,
   fromTenantValues,
   isTenantFormComplete,
+  tenantFormSnapshot,
   toTenantValues,
   toUpdateTenantRequest,
 } from "@/features/tenants/components/TenantInfoForm";
@@ -1224,6 +1225,12 @@ test("기존 종료일과 직접 입력한 종료일에서 연장하고 시작�
   expect(screen.getByLabelText("계약 종료일")).toHaveValue("2028-12-31");
 });
 
+const VALUES_FOR_COMPLETION = {
+  contractType: "ROOM", parkingEnabled: false, vehicleNumber: null, name: "홍길동", roomNumber: "101", phone: "010-1111-2222",
+  rentPrice: 500_000, maintenanceFee: 50_000, depositAmount: 10_000_000, paymentDay: 25, billingTiming: "PREPAID",
+  rentChargeFrequency: "MONTHLY", startDate: "2026-09-01", endDate: "2027-08-31",
+} as const;
+
 describe("서버 입력 규칙", () => {
   // 숫자 입력 컴포넌트는 쉼표를 지우거나 반올림·범위 보정으로 다른 날을 만들 수 있다.
   test.each(["35", "3.5", "0", "1,5", "3.0000000000000001", "15x", " "])("납부일 %s는 다른 날로 바꾸지 않고 저장 전에 거절한다", async (value) => {
@@ -1268,6 +1275,19 @@ describe("서버 입력 규칙", () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(input).toHaveValue(`-${value.slice(1)}`);
     expect(onFinish).not.toHaveBeenCalled();
+  });
+
+  test("저장할 수 없는 납부일은 입력 완료로 보지 않고 저장하지 않은 입력으로 남긴다", () => {
+    const values = fromTenantValues({ ...VALUES_FOR_COMPLETION });
+    expect(isTenantFormComplete(values)).toBe(true);
+    for (const paymentDay of ["1e1", "35", "15x"]) {
+      expect(isTenantFormComplete({ ...values, paymentDay })).toBe(false);
+      expect(tenantFormSnapshot({ ...values, paymentDay })).not.toBe(tenantFormSnapshot({ ...values, paymentDay: null }));
+    }
+    // 서버 값과 같은 날을 다르게 적은 원문은 저장 값이 같으므로 바뀐 입력으로 보지 않는다.
+    expect(tenantFormSnapshot({ ...values, paymentDay: "0025" })).toBe(tenantFormSnapshot({ ...values, paymentDay: "25" }));
+    // 코드에서 숫자로 넣은 납부일도 오류 없이 판정한다.
+    expect(isTenantFormComplete({ ...values, paymentDay: 25 as unknown as string })).toBe(true);
   });
 
   test("임대료는 단독으로도 관리비와 합쳐서도 1,000억 원을 넘으면 저장하지 않는다", async () => {

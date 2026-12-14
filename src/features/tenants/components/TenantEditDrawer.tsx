@@ -16,7 +16,7 @@ import {
   type TenantInfoFormValues,
   fromTenantDetail,
   isTenantFormComplete,
-  toTenantValues,
+  tenantFormSnapshot,
   toUpdateTenantRequest,
 } from "./TenantInfoForm";
 
@@ -72,7 +72,7 @@ export function TenantEditDrawer({ tenant, open, onClose, queryError }: Props) {
     setSession({ identity, tenant });
     setCorrectionFrom(null);
   }
-  const initialSnapshot = JSON.stringify(toTenantValues(fromTenantDetail(session.tenant)));
+  const initialSnapshot = tenantFormSnapshot(fromTenantDetail(session.tenant));
   useEffect(() => {
     if (open) form.setFieldsValue(fromTenantDetail(session.tenant));
   }, [open, session.tenant, form]);
@@ -81,12 +81,12 @@ export function TenantEditDrawer({ tenant, open, onClose, queryError }: Props) {
 
   const watched = Form.useWatch([], form);
   const isDirty =
-    watched !== undefined && JSON.stringify(toTenantValues(watched)) !== initialSnapshot;
+    watched !== undefined && tenantFormSnapshot(watched) !== initialSnapshot;
 
   const hasUnsavedInput = useCallback(() => {
     if (!open) return false;
     const values = form.getFieldsValue(true);
-    if (JSON.stringify(toTenantValues(values)) !== initialSnapshot) return true;
+    if (tenantFormSnapshot(values) !== initialSnapshot) return true;
     return (["startDate", "endDate"] as const).some((field) => {
       const input = formRoot.current?.querySelector<HTMLInputElement>(`[data-tenant-date-field="${field}"] input`);
       return input ? input.value.replaceAll("-", "").trim() !== (values[field]?.format("YYYYMMDD") ?? "") : false;

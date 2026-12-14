@@ -12,7 +12,7 @@ import type { ContractDocument, ContractDocumentRejectionReason, ContractDraftVa
 import { fetchTenant } from "@/features/tenants/api";
 import {
   TenantInfoFormFields, type TenantInfoFormValues, fromTenantDetail, fromTenantValues,
-  isTenantFormComplete, toTenantValues, toUpdateTenantRequest,
+  isTenantFormComplete, parsePaymentDay, tenantFormSnapshot, toTenantValues, toUpdateTenantRequest,
 } from "@/features/tenants/components/TenantInfoForm";
 import { tenantKeys, useUpdateTenant } from "@/features/tenants/hooks";
 import { useContractOverlapConfirmation } from "@/features/tenants/useContractOverlapConfirmation";
@@ -70,7 +70,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   const [propertyAvailable, setPropertyAvailable] = useState(false);
   const [propertyDraftDirty, setPropertyDraftDirty] = useState(false);
   const dateInputs = useRef(new Map<"startDate" | "endDate", HTMLInputElement>());
-  const [initialSnapshot, setInitialSnapshot] = useState(() => JSON.stringify(toTenantValues(initialValues)));
+  const [initialSnapshot, setInitialSnapshot] = useState(() => tenantFormSnapshot(initialValues));
   const [rejectionReason, setRejectionReason] = useState<ContractDocumentRejectionReason>();
   const [rejectionNotifyUser, setRejectionNotifyUser] = useState(true);
   const [rejectionNotificationOverridden, setRejectionNotificationOverridden] = useState(false);
@@ -90,12 +90,12 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   const watchedValues = Form.useWatch([], form);
   const submitReasonId = useId();
   const canSubmit = isTenantFormComplete(watchedValues) && (!isPendingReview || propertyAvailable);
-  const isDirty = JSON.stringify(toTenantValues(watchedValues ?? initialValues)) !== initialSnapshot;
+  const isDirty = tenantFormSnapshot(watchedValues ?? initialValues) !== initialSnapshot;
   const hasUnsavedTenantInput = useCallback(() => {
     // useWatch 값은 바로 다음 클릭보다 늦게 반영될 수 있다. 이동하는 순간 폼 저장소의 값을 직접 읽어
     // 입력 직후 바로 이동해도 작성 중인 내용을 보호한다.
     const values = form.getFieldsValue(true);
-    if (JSON.stringify(toTenantValues(values)) !== initialSnapshot) return true;
+    if (tenantFormSnapshot(values) !== initialSnapshot) return true;
     return [...dateInputs.current].some(([field, input]) => {
       if (!input.isConnected) return false;
       const committed = values[field]?.format("YYYYMMDD") ?? "";
@@ -111,7 +111,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
     !watchedValues?.phone?.trim() ? "연락처" : undefined,
     !watchedValues?.startDate ? "계약 시작일" : undefined,
     !watchedValues?.endDate?.isValid() ? "계약 종료일" : undefined,
-    !watchedValues?.paymentDay?.trim() ? "납부일" : undefined,
+    parsePaymentDay(watchedValues?.paymentDay) === undefined ? "납부일" : undefined,
     watchedValues?.billingTiming == null ? "납부 방식" : undefined,
     watchedValues?.rentChargeFrequency == null ? "임대료 납부 유형" : undefined,
   ].filter((label): label is string => label !== undefined);
@@ -131,7 +131,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
       const savedTenant = await fetchTenant(document.tenantId!);
       const savedValues = fromTenantDetail(savedTenant);
       form.setFieldsValue(savedValues);
-      setInitialSnapshot(JSON.stringify(toTenantValues(savedValues)));
+      setInitialSnapshot(tenantFormSnapshot(savedValues));
       queryClient.setQueryData(tenantKeys.detail(savedTenant.tenantId), savedTenant);
       setSavedTenantState("idle");
       return true;

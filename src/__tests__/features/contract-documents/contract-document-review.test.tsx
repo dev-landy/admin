@@ -176,6 +176,23 @@ test("작성 중 목록 이동을 취소하면 입력을 보존하고 명시적�
   expect(onBack).toHaveBeenCalledTimes(1);
 });
 
+test("저장할 수 없는 납부일만 입력해도 목록 이동 전에 확인하고 등록 버튼을 열지 않는다", async () => {
+  mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
+  renderReview();
+  const paymentDay = await screen.findByLabelText("납부일");
+  await act(async () => { fireEvent.change(paymentDay, { target: { value: "1e1" } }); });
+  fireEvent.click(screen.getByRole("button", { name: "목록으로" }));
+  expect(window.confirm).toHaveBeenCalledTimes(1);
+  expect(onBack).not.toHaveBeenCalled();
+  expect(paymentDay).toHaveValue("1e1");
+
+  await applyDraft();
+  await waitFor(() => expect(screen.getByRole("button", { name: "계약 등록" })).toBeEnabled());
+  await act(async () => { fireEvent.change(paymentDay, { target: { value: "35" } }); });
+  expect(screen.getByRole("button", { name: "계약 등록" })).toBeDisabled();
+  expect(screen.getByText("필요: 납부일")).toBeInTheDocument();
+});
+
 test("건물 선택 변경과 적용한 초안도 이탈을 보호하며 되돌리면 보호를 해제한다", async () => {
   renderReview();
   await screen.findByLabelText("세입자 이름");

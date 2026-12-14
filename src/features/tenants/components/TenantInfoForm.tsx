@@ -141,6 +141,11 @@ const UPDATE_NAME_MAX_CODE_POINTS = 255;
 const MIN_PAYMENT_DAY = 1;
 const MAX_PAYMENT_DAY = 31;
 
+/** 납부일 원문을 저장할 날로 바꾼다. 1~31 정수가 아니면 저장할 수 없는 값이다. */
+export function parsePaymentDay(value: unknown): number | undefined {
+  return parseIntegerText(value, MIN_PAYMENT_DAY, MAX_PAYMENT_DAY);
+}
+
 const maxAmountRule: FormRule = {
   validator: (_rule, manwon: unknown) => typeof manwon !== "number" || (toWon(manwon) ?? 0) <= MAX_AMOUNT_WON
     ? Promise.resolve()
@@ -233,7 +238,7 @@ export function toTenantValues(form: TenantInfoFormValues): TenantInfoValues {
     rentPrice: toWon(form.rentManwon) ?? 0,
     maintenanceFee: toWon(form.maintenanceFeeManwon) ?? 0,
     depositAmount: toWon(form.depositManwon) ?? 0,
-    paymentDay: parseIntegerText(form.paymentDay, MIN_PAYMENT_DAY, MAX_PAYMENT_DAY) ?? null,
+    paymentDay: parsePaymentDay(form.paymentDay) ?? null,
     // 기간 일시납 후불은 서버 도메인에서 허용하지 않는다. UI 상태가 어긋나도 writer 경계에서 선불로 보정한다.
     billingTiming:
       rentChargeFrequency === "ONE_TIME" ? "PREPAID" : normalizeBillingTiming(form.billingTiming),
@@ -299,13 +304,23 @@ export function toUpdateTenantRequest(form: TenantInfoFormValues): UpdateTenantR
   };
 }
 
+/**
+ * 저장할 값이 같은지 비교하는 기준이다. 저장할 수 없는 납부일 원문은 저장 값에서 빠지므로 원문을 함께 넣어,
+ * 잘못 입력한 납부일도 저장하지 않은 입력으로 보호한다.
+ */
+export function tenantFormSnapshot(values: TenantInfoFormValues): string {
+  const tenantValues = toTenantValues(values);
+  const paymentDayText = typeof values.paymentDay === "string" ? values.paymentDay.trim() : "";
+  return JSON.stringify({ ...tenantValues, invalidPaymentDay: tenantValues.paymentDay === null && paymentDayText ? paymentDayText : null });
+}
+
 export function isTenantFormComplete(values?: TenantInfoFormValues): boolean {
   return Boolean(
     (values?.contractType === "PARKING" || values?.room?.trim()) &&
       values?.name?.trim() &&
       values?.phone?.trim() &&
       values?.startDate &&
-      Boolean(values?.paymentDay?.trim()) &&
+      parsePaymentDay(values?.paymentDay) !== undefined &&
       values?.billingTiming != null &&
       values?.rentChargeFrequency != null &&
       !(values.rentChargeFrequency === "ONE_TIME" && values.billingTiming === "POSTPAID") &&
