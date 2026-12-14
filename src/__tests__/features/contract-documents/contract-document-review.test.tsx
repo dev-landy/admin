@@ -1455,25 +1455,28 @@ test.each(["최초 등록", "중복 승인 재시도"] as const)("%s 전에 건�
   }
   await waitFor(() => expect(resolveCheck).toBeDefined());
   leaveReview();
-  // 사용자 상세에서 주소를 고친 뒤 건물 목록을 다시 읽는 중이다. 이탈한 검수 화면의 확인 결과는 이보다 오래됐으므로
-  // 그 조회를 취소하거나 결과를 덮지 않는다.
+  // 사용자 상세에서 주소를 고치고 다시 읽은 목록이 캐시에 있고, 그 화면이 목록을 한 번 더 읽는 중이다. 이탈한 검수 화면의
+  // 확인 결과는 이보다 오래됐으므로 캐시를 덮지 않고 진행 중인 조회도 취소하지 않는다.
   const newer = { properties: [{ ...PROPERTIES[0], address: "서울시 최신 주소" }, PROPERTIES[1]] };
+  const newest = { properties: [{ ...PROPERTIES[0], address: "서울시 다시 읽은 주소" }, PROPERTIES[1]] };
+  client.setQueryData(propertyKeys.user(DOCUMENT.userId), newer);
   let releaseOther: (() => void) | undefined;
-  const otherFetch = client.fetchQuery({
-    queryKey: propertyKeys.user(DOCUMENT.userId),
-    queryFn: () => new Promise<typeof newer>((resolve) => { releaseOther = () => resolve(newer); }),
+  const otherFetch = client.query({
+    queryKey: propertyKeys.user(DOCUMENT.userId), staleTime: 0,
+    queryFn: () => new Promise<typeof newest>((resolve) => { releaseOther = () => resolve(newest); }),
   });
   await act(async () => {
     resolveCheck!();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
+  expect(client.getQueryData(propertyKeys.user(DOCUMENT.userId))).toEqual(newer);
   expect(client.isFetching({ queryKey: propertyKeys.user(DOCUMENT.userId) })).toBe(1);
   await act(async () => {
     releaseOther!();
     await otherFetch;
   });
   expect(mockRegister).toHaveBeenCalledTimes(path === "최초 등록" ? 0 : 1);
-  expect(client.getQueryData(propertyKeys.user(DOCUMENT.userId))).toEqual(newer);
+  expect(client.getQueryData(propertyKeys.user(DOCUMENT.userId))).toEqual(newest);
   expect(onBack).not.toHaveBeenCalled();
 });
 
