@@ -25,7 +25,7 @@ export function ContractDocumentCompletion({ status, documentId, returnPath, pos
     setError(undefined);
     try {
       const next = await findNextPendingContract(documentId, returnPath, position);
-      // A queue lookup does not own navigation after this review has been left.
+      // 이 검수 화면을 떠난 뒤 끝난 다음 계약서 조회는 화면을 이동시키지 않는다.
       if (pendingRequest.current !== request) return;
       onNavigate(next.document ? contractReviewPath(next.document.documentId, next.returnPath, next.position) : next.returnPath);
     } catch (error) {

@@ -34,4 +34,3 @@ test("외부 반환 주소를 전달해도 계약서 목록으로만 복귀한�
   fireEvent.click(screen.getByRole("button", { name: "목록으로" }));
   expect(mockPush).toHaveBeenCalledWith("/contract-documents");
 });
-

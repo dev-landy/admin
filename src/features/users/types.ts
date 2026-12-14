@@ -8,7 +8,8 @@ export type UserAccountState = "ALL" | "ACTIVE" | "WITHDRAWN";
 export type UserSummary = {
   userId: number;
   email: string;
-  phone: string | null;
+  /** 전화번호가 없으면 서버가 생략한다. */
+  phone?: string | null;
   provider: OAuthProvider;
   role: UserRole;
   status: UserStatus;
@@ -38,7 +39,8 @@ export type UserDetail = {
   // 임대인이 설정 화면에서 켜고 끄는 값이다(기본 켜짐). 실제 발송은 임차인별 설정(기본 꺼짐)이 결정한다.
   alimtalkEnabled: boolean;
   email: string;
-  phone: string | null;
+  /** 전화번호가 없으면 서버가 생략한다. */
+  phone?: string | null;
   createdAt: string;
   updatedAt: string;
 };

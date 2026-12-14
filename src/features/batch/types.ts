@@ -91,7 +91,8 @@ export type BatchSchedule = {
   label: string;
   cronExpression: string;
   enabled: boolean;
-  nextExecutionAt: string | null;
+  /** 다음 실행 예정이 없으면 서버가 생략한다. */
+  nextExecutionAt?: string | null;
   updatedAt: string;
 };
 

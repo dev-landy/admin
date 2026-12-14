@@ -92,8 +92,8 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   const canSubmit = isTenantFormComplete(watchedValues) && (!isPendingReview || propertyAvailable);
   const isDirty = JSON.stringify(toTenantValues(watchedValues ?? initialValues)) !== initialSnapshot;
   const hasUnsavedTenantInput = useCallback(() => {
-    // useWatch can render after a following click. Read the public form store at the
-    // moment of navigation so even an immediate move after typing is protected.
+    // useWatch 값은 바로 다음 클릭보다 늦게 반영될 수 있다. 이동하는 순간 폼 저장소의 값을 직접 읽어
+    // 입력 직후 바로 이동해도 작성 중인 내용을 보호한다.
     const values = form.getFieldsValue(true);
     if (JSON.stringify(toTenantValues(values)) !== initialSnapshot) return true;
     return [...dateInputs.current].some(([field, input]) => {
