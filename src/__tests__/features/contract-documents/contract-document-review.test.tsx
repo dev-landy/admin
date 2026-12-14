@@ -1467,6 +1467,31 @@ test.each(["최초 등록", "중복 승인 재시도"] as const)("%s 전에 건�
   expect(onBack).not.toHaveBeenCalled();
 });
 
+test("다시 연 화면이 이어받은 등록이 실패하면 입력을 열고, 그 화면에서 다시 등록하는 동안에는 입력과 중복 확인을 그대로 둔다", async () => {
+  let fail: (() => void) | undefined;
+  mockRegister.mockImplementationOnce(() => new Promise((_, reject) => { fail = () => reject(conflict("등록할 수 없는 상태입니다.")); }));
+  await prepareRegistration();
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(fail).toBeDefined());
+  leaveReview();
+  rerenderPage(<ContractDocumentReview documentId={DOCUMENT.documentId} onBack={onBack} />);
+  expect(await screen.findByText("등록 결과를 확인하는 중입니다.")).toBeInTheDocument();
+  await act(async () => fail!());
+
+  await applyDraft();
+  let overlap: (() => void) | undefined;
+  mockRegister.mockImplementationOnce(() => new Promise((_, reject) => { overlap = () => reject(overlapError()); }));
+  fireEvent.click(await screen.findByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(overlap).toBeDefined());
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  expect(screen.queryByText("등록 결과를 확인하는 중입니다.")).not.toBeInTheDocument();
+  expect(screen.getByLabelText("세입자 이름")).toHaveValue("홍길동");
+  await act(async () => overlap!());
+  expect(await screen.findByRole("button", { name: "겹쳐도 등록" })).toBeInTheDocument();
+  expect(screen.getByLabelText("세입자 이름")).toHaveValue("홍길동");
+  expect(mockRegister).toHaveBeenCalledTimes(2);
+});
+
 test("등록 응답을 기다리는 동안 같은 계약서를 다시 열면 응답을 받을 때까지 입력을 열지 않고 다른 계약서는 그대로 검수한다", async () => {
   let finish: (() => void) | undefined;
   mockRegister.mockImplementationOnce(() => new Promise((resolve) => {

@@ -398,8 +398,9 @@ function ContractDocumentForm({ document, onCompleted, actionBarRef }: { documen
   const isRegistered = document.status === "REGISTERED" && document.tenantId != null;
   const registering = useIsRegisteringContractDocument(document.documentId);
   // 이 화면을 열기 전에 보낸 등록은 이 화면에서 이어받지 않는다. 응답을 받으면 상세를 다시 조회해 폼이 바뀌므로
-  // 그 응답을 기다리는 동안에는 입력을 열지 않는다.
-  const [registeringBeforeMount] = useState(registering);
+  // 그 응답을 기다리는 동안에는 입력을 열지 않는다. 그 등록이 끝난 뒤 이 화면에서 보낸 등록은 입력 화면이 응답을 받는다.
+  const [inheritedRegistration, setInheritedRegistration] = useState(registering);
+  if (inheritedRegistration && !registering) setInheritedRegistration(false);
   const [initialTenantValues, setInitialTenantValues] = useState<TenantInfoFormValues | null>(null);
   const tenantQuery = useQuery({
     queryKey: tenantKeys.detail(document.tenantId ?? 0),
@@ -408,7 +409,7 @@ function ContractDocumentForm({ document, onCompleted, actionBarRef }: { documen
   if (document.status === "REJECTED") return <Alert type="info" showIcon title="반려된 계약서입니다." />;
   // 등록 응답보다 상세 조회가 먼저 등록 완료를 받아도 응답을 받기 전에는 등록된 임차인 수정 화면을 열지 않는다.
   // 응답을 받으면 완료 안내로 바뀌어 그 사이 고친 내용이 사라진다.
-  if (registering && (document.status === "REGISTERED" || registeringBeforeMount)) {
+  if (registering && (document.status === "REGISTERED" || inheritedRegistration)) {
     return <Alert type="info" showIcon title="등록 결과를 확인하는 중입니다." />;
   }
   // 최초 진입에서는 캐시보다 이번 조회 결과를 기준으로 폼을 만든다. 이후 조회는 편집 중인 폼을 유지한다.
