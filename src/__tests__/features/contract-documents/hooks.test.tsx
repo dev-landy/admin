@@ -18,7 +18,7 @@ function setup() {
 }
 beforeEach(() => jest.resetAllMocks());
 
-test("등록 후 계약서와 임차인·유저·건물·납부 캐시를 모두 무효화한다", async () => {
+test("등록 후 계약서와 임차인·유저·건물·납부·알림 캐시를 모두 무효화한다", async () => {
   const { client, wrapper } = setup();
   const invalidate = jest.spyOn(client, "invalidateQueries");
   const values = { ...VALUES, newProperty: { name: "새 건물", address: null } };
@@ -26,13 +26,13 @@ test("등록 후 계약서와 임차인·유저·건물·납부 캐시를 모두
   const { result } = renderHook(() => useRegisterContractDocument(), { wrapper });
   await act(() => result.current.mutateAsync({ documentId: "document-1", values }));
   expect(mockRegister).toHaveBeenCalledWith("document-1", values);
-  for (const key of ["contract-documents", "tenants", "users", "properties", "payments"]) {
+  for (const key of ["contract-documents", "tenants", "users", "properties", "payments", "notifications"]) {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
   }
   client.clear();
 });
 
-test.each([true, false])("반려는 notifyUser=%s를 전송하고 계약서 캐시를 무효화한다", async (notifyUser) => {
+test.each([true, false])("반려는 notifyUser=%s를 전송하고 계약서·알림 캐시를 무효화한다", async (notifyUser) => {
   const { client, wrapper } = setup();
   const invalidate = jest.spyOn(client, "invalidateQueries");
   mockReject.mockResolvedValue({ documentId: "document-1", status: "REJECTED", uploadStatus: "COMPLETED" });
@@ -40,6 +40,7 @@ test.each([true, false])("반려는 notifyUser=%s를 전송하고 계약서 캐�
   await act(() => result.current.mutateAsync({ documentId: "document-1", reason: "DUPLICATE", notifyUser }));
   expect(mockReject).toHaveBeenCalledWith("document-1", { reason: "DUPLICATE", notifyUser });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: contractDocumentKeys.all });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["notifications"] });
   client.clear();
 });
 

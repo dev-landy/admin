@@ -43,12 +43,14 @@ export function useRegisterContractDocument() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ documentId, values }: { documentId: string; values: RegisterContractDocumentRequest }) => registerContractDocument(documentId, values),
+    // 등록 결과에 따라 서버가 결과 알림과 발송 대기열도 함께 만든다.
     onSuccess: () => Promise.all([
       queryClient.invalidateQueries({ queryKey: contractDocumentKeys.all }),
       queryClient.invalidateQueries({ queryKey: ["tenants"] }),
       queryClient.invalidateQueries({ queryKey: ["users"] }),
       queryClient.invalidateQueries({ queryKey: ["properties"] }),
       queryClient.invalidateQueries({ queryKey: ["payments"] }),
+      queryClient.invalidateQueries({ queryKey: ["notifications"] }),
     ]),
   });
 }
@@ -57,7 +59,11 @@ export function useRejectContractDocument() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ documentId, ...request }: { documentId: string } & RejectContractDocumentRequest) => rejectContractDocument(documentId, request),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: contractDocumentKeys.all }),
+    // 반려 결과에 따라 서버가 결과 알림과 발송 대기열도 함께 만든다.
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: contractDocumentKeys.all }),
+      queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+    ]),
   });
 }
 
