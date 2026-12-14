@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useCallback, useId, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, App, Button, Card, Flex, Form, Input, Modal, Popconfirm, Select, Space, Spin, Switch, Tag, Tooltip, Typography } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
@@ -95,7 +95,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   const rejectionMessageId = useId();
   const rejectionSettingsHintId = useId();
   const [rejectionModalOpen, setRejectionModalOpen] = useState(false);
-  const [rejectionError, setRejectionError] = useState<string>();
+  const [rejectionError, setRejectionError] = useState<{ type: "warning" | "error"; title: string; description: ReactNode }>();
   const actionInProgress = useRef(false);
   const [savedTenantState, setSavedTenantState] = useState<"idle" | "checking" | "failed">("idle");
   const isPendingReview = document.status === "PENDING_REVIEW";
@@ -256,7 +256,12 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
       setRejectionModalOpen(false);
       onCompleted("REJECTED");
     } catch (error) {
-      setRejectionError(errorMessage(error, "문서 상태를 확인한 뒤 다시 시도해 주세요."));
+      // 응답을 잃은 반려는 서버에서 끝났을 수 있다. 이미 반려된 문서는 다시 보내도 처음 사유와 알림 설정을 유지하므로
+      // 실패로 안내하지 않고 문서 상태부터 확인하게 한다. 다시 조회한 상세가 반려 완료면 반려된 계약서 화면으로 바뀐다.
+      setRejectionError(isOutcomeUnknown(error) ? {
+        type: "warning", title: "반려 결과를 확인하지 못했습니다.",
+        description: <><div>{errorMessage(error, "응답을 받지 못했습니다.")}</div><div>이미 반려됐을 수 있으니 계약서 상태를 확인한 뒤 다시 시도해 주세요.</div></>,
+      } : { type: "error", title: "반려 실패", description: errorMessage(error, "문서 상태를 확인한 뒤 다시 시도해 주세요.") });
     } finally {
       actionInProgress.current = false;
     }
@@ -371,7 +376,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
               </Space>
             </Card>
           </Form>
-          {rejectionError && <Alert type="error" showIcon title="반려 실패" description={rejectionError} />}
+          {rejectionError && <Alert type={rejectionError.type} showIcon title={rejectionError.title} description={rejectionError.description} />}
         </Space>
       </Modal>
     </Space>

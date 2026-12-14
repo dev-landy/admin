@@ -1134,6 +1134,22 @@ test("반려 실패는 모달과 선택한 사유 및 알림 여부를 유지해
   expect(onBack).toHaveBeenCalledTimes(1);
 });
 
+test("반려 응답을 잃으면 반려 실패 대신 이미 반려됐을 수 있다고 알리고 문서 상태부터 확인하게 한다", async () => {
+  mockReject.mockRejectedValueOnce(new AxiosError("Network Error", AxiosError.ERR_NETWORK));
+  renderReview();
+  fireEvent.click(await screen.findByRole("button", { name: "반려" }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.mouseDown(within(dialog).getByLabelText("반려 사유"));
+  fireEvent.click(await screen.findByText("계약서가 아님"));
+  fireEvent.click(within(dialog).getByRole("button", { name: "반려 확정" }));
+  expect(await within(dialog).findByText("반려 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  expect(within(dialog).getByText("응답을 받지 못했습니다.")).toBeInTheDocument();
+  expect(within(dialog).getByText("이미 반려됐을 수 있으니 계약서 상태를 확인한 뒤 다시 시도해 주세요.")).toBeInTheDocument();
+  expect(within(dialog).queryByText("반려 실패")).not.toBeInTheDocument();
+  expect(onBack).not.toHaveBeenCalled();
+  expect(mockReject).toHaveBeenCalledTimes(1);
+});
+
 test("반려 요청 중에는 취소와 다른 결정 및 중복 요청을 막는다", async () => {
   let finishRejection!: (value: Awaited<ReturnType<typeof rejectContractDocument>>) => void;
   mockReject.mockReturnValue(new Promise((resolve) => { finishRejection = resolve; }));
