@@ -237,7 +237,7 @@ function ContractDocumentsPageContent() {
             timestamps: { min: 220, preferred: 260, grow: 0.5 },
             action: { min: 120 },
           }}
-          renderCard={(record, index) => <RecordCard title={renderTarget(record)} meta={`문서 ${record.documentId.slice(0, 8)}…${record.documentId.slice(-6)}`} fields={[
+          renderCard={(record, index) => <RecordCard title={<><div className="admin-entity-meta">제출 대상</div>{renderTarget(record)}</>} meta={`문서 ${record.documentId.slice(0, 8)}…${record.documentId.slice(-6)}`} fields={[
             { label: "처리 상태", value: statusTag(record) },
             { label: listStatus === "COMPLETED" ? "완료 시각" : "요청 시각", value: formatDateTime(listStatus === "COMPLETED" ? record.updatedAt : record.createdAt) },
           ]} details={renderDetails(record)} actions={renderAction(record, index)} ariaLabel={`계약서 ${record.documentId}`} />}

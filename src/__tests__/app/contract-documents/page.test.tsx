@@ -77,6 +77,13 @@ test("작은 화면의 상세 조건도 전체·등록 완료·반려를 제공�
   expect(Object.fromEntries(new URLSearchParams(mockPush.mock.calls.at(-1)[0]))).toEqual({ status: "completed", page: "1", size: "50" });
 });
 
+test("작은 화면의 카드도 표의 열 제목처럼 건물이 제출 대상임을 밝힌다", () => {
+  jest.mocked(useAdminViewport).mockReturnValue("mobile");
+  renderPage();
+  const card = screen.getByRole("article", { name: `계약서 ${DOCUMENT.documentId}` });
+  expect(within(card).getByText("제출 대상")).toBeInTheDocument();
+});
+
 test("검수 링크에 원래 목록 페이지와 행 수를 전달한다", () => {
   renderPage();
   expect(useDocuments).toHaveBeenCalledWith("PENDING", 2, 50, emptyFilters);
