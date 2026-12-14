@@ -11,13 +11,12 @@ import { formatRentSchedule } from "../rentChargeFrequency";
 import { formatBillingSchedule } from "../billingTiming";
 import type { TenantSummary } from "../types";
 
-type TenantRecord = Omit<Pick<TenantSummary,
-  "tenantId" | "userId" | "name" | "roomNumber" | "rentPrice" | "paymentDay" |
-  "billingTiming" | "rentChargeFrequency" | "startDate" | "endDate" | "notifyEnabled"
->, "roomNumber"> & { roomNumber?: number | string | null } & Partial<Pick<TenantSummary,
-  "phone" | "propertyId" | "propertyName" | "userEmail" | "maintenanceFee" |
-  "depositAmount" | "contractType" | "dueAlimtalkEnabled" | "parkingEnabled" | "vehicleNumber"
->>;
+type TenantRecord = Omit<TenantSummary, "roomNumber" | "dueAlimtalkEnabled"> & {
+  // 탈퇴 계정의 보관 임차인은 연결 호실이 없으면 서버가 생략한다.
+  roomNumber?: number | string | null;
+  // 유저별 임차인 목록은 세입자 알림톡 수신 여부를 보내지 않는다.
+  dueAlimtalkEnabled?: boolean;
+};
 
 type Props = { tenant: TenantRecord; returnPath: string };
 
@@ -27,29 +26,29 @@ export function TenantIdentityCell({ tenant }: { tenant: TenantRecord }) {
 
 export function TenantLocationCell({ tenant, returnPath, showOwner = true, showIds = true }: Props & { showOwner?: boolean; showIds?: boolean }) {
   return <EntityCell
-    primary={tenant.propertyId ? <Link href={relatedListPath("/properties", {
+    primary={<Link href={relatedListPath("/properties", {
       propertyId: tenant.propertyId, propertyTenantsId: tenant.propertyId,
-    }, returnPath)}>{tenant.propertyName ?? `건물 #${tenant.propertyId}`}</Link> : "건물 정보 없음"}
+    }, returnPath)}>{tenant.propertyName ?? `건물 #${tenant.propertyId}`}</Link>}
     secondary={tenant.roomNumber != null && tenant.roomNumber !== "" ? `호실 ${tenant.roomNumber}` : "호실 정보 없음"}
     meta={showOwner ? <div className="admin-cell-stack"><Link href={listDetailPath("/users", tenant.userId, returnPath)}>
       임대인 {tenant.userEmail || `#${tenant.userId}`}
-    </Link>{showIds && <span>유저 #{tenant.userId}{tenant.propertyId ? ` · 건물 #${tenant.propertyId}` : ""}</span>}</div> : showIds && tenant.propertyId ? `건물 #${tenant.propertyId}` : undefined}
+    </Link>{showIds && <span>유저 #{tenant.userId} · 건물 #{tenant.propertyId}</span>}</div> : showIds ? `건물 #${tenant.propertyId}` : undefined}
   />;
 }
 
 /** Compact rows keep four task-identifying lines; exact IDs remain in expanded details. */
 export function TenantCompactIdentityCell({ tenant, returnPath, showOwner = true }: Props & { showOwner?: boolean }) {
   return <EntityCell primary={tenant.name} secondary={tenant.phone || "전화번호 없음"} meta={<div className="admin-cell-stack">
-    {tenant.propertyId ? <Link href={relatedListPath("/properties", { propertyId: tenant.propertyId, propertyTenantsId: tenant.propertyId }, returnPath)}>
+    <Link href={relatedListPath("/properties", { propertyId: tenant.propertyId, propertyTenantsId: tenant.propertyId }, returnPath)}>
       {tenant.propertyName ?? `건물 #${tenant.propertyId}`} · {tenant.roomNumber != null && tenant.roomNumber !== "" ? `호실 ${tenant.roomNumber}` : "호실 정보 없음"}
-    </Link> : <span>건물 정보 없음 · {tenant.roomNumber != null && tenant.roomNumber !== "" ? `호실 ${tenant.roomNumber}` : "호실 정보 없음"}</span>}
+    </Link>
     {showOwner && <Link href={listDetailPath("/users", tenant.userId, returnPath)}>임대인 {tenant.userEmail || `#${tenant.userId}`}</Link>}
   </div>} />;
 }
 
 export function TenantReferencesCell({ tenant, returnPath }: Props) {
   return <EntityCell primary={<Link href={listDetailPath("/tenants", tenant.tenantId, returnPath)}>임차인 #{tenant.tenantId}</Link>}
-    secondary={tenant.propertyId ? <Link href={relatedListPath("/properties", { propertyId: tenant.propertyId, propertyTenantsId: tenant.propertyId }, returnPath)}>건물 #{tenant.propertyId}</Link> : "건물 정보 없음"}
+    secondary={<Link href={relatedListPath("/properties", { propertyId: tenant.propertyId, propertyTenantsId: tenant.propertyId }, returnPath)}>건물 #{tenant.propertyId}</Link>}
     meta={<Link href={listDetailPath("/users", tenant.userId, returnPath)}>유저 #{tenant.userId}</Link>} />;
 }
 

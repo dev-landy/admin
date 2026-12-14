@@ -51,9 +51,9 @@ export function TenantDetailCard({ tenant, returnPath = "/tenants", currentPath 
       <div className="admin-detail-grid">
         <EntityCell primary={tenant.name} secondary={`임차인 전화번호 ${tenant.phone || "없음"}`} meta={`임차인 #${tenant.tenantId}`} />
         <Descriptions column={1} size="small" items={[
-          { key: "property", label: "건물·호실", children: <EntityCell primary={<span>{tenant.propertyId ? <Link href={relatedListPath("/properties", {
+          { key: "property", label: "건물·호실", children: <EntityCell primary={<span><Link href={relatedListPath("/properties", {
             propertyId: tenant.propertyId, propertyTenantsId: tenant.propertyId,
-          }, currentPath)}>{tenant.propertyName ?? `건물 #${tenant.propertyId}`}</Link> : "건물 정보 없음"} · 호실 {tenant.roomNumber}</span>} secondary={tenant.propertyAddress ?? "주소 정보 없음"} meta={tenant.propertyId ? `건물 #${tenant.propertyId}` : undefined} /> },
+          }, currentPath)}>{tenant.propertyName ?? `건물 #${tenant.propertyId}`}</Link> · 호실 {tenant.roomNumber}</span>} secondary={tenant.propertyAddress ?? "주소 정보 없음"} meta={`건물 #${tenant.propertyId}`} /> },
           { key: "owner", label: "임대인 연락처", children: <EntityCell primary={<Link href={listDetailPath("/users", tenant.userId, currentPath)}>
             {tenant.userEmail || `유저 #${tenant.userId}`}
           </Link>} secondary={`임대인 전화번호 ${tenant.userPhone || "없음"}`} meta={`유저 #${tenant.userId}`} /> },

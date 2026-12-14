@@ -1,4 +1,4 @@
-import type { RentChargeFrequency, BillingTiming, ContractType, TenantSearchParams } from "@/features/tenants/types";
+import type { TenantSearchParams, TenantSummary } from "@/features/tenants/types";
 
 export type PropertySummary = {
   propertyId: number;
@@ -49,28 +49,8 @@ export type UpdatePropertyResponse = {
   address?: string | null;
 };
 
-export type PropertyTenant = {
-  tenantId: number;
-  userId: number;
-  propertyId: number;
-  propertyName?: string | null;
-  userEmail?: string | null;
-  name: string;
-  roomNumber: number | string;
-  contractType: ContractType;
-  phone: string;
-  rentPrice: number;
-  maintenanceFee: number;
-  depositAmount: number;
-  paymentDay: number;
-  // 기존에는 paymentDay만 있었다. PREPAID/POSTPAID는 귀속월 대비 납부월을 정하고,
-  // paymentDay와 함께 dueDate를 결정한다.
-  billingTiming: BillingTiming;
-  rentChargeFrequency: RentChargeFrequency;
-  startDate: string;
-  endDate?: string | null;
-  notifyEnabled: boolean;
-};
+/** 건물의 임차인 목록은 일반 임차인 목록과 같은 응답을 쓴다. */
+export type PropertyTenant = TenantSummary;
 
 export type PropertyTenantsResponse = {
   tenants: PropertyTenant[];
