@@ -16,7 +16,7 @@ let client: QueryClient;
 
 function overlapError() {
   return new AxiosError("contract overlap", undefined, undefined, undefined, {
-    data: { type: "/problems/tenant-room-number-duplicated", title: "계약 기간 중복", detail: "기존 계약과 기간이 겹칩니다.", status: 409 },
+    data: { type: "/problems/tenant-room-number-duplicated", title: "Conflict", detail: "이미 등록된 호실입니다.", status: 409 },
     status: 409, statusText: "Conflict", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
   });
 }
@@ -41,10 +41,10 @@ beforeEach(() => {
 afterEach(() => client.clear());
 
 test("서버가 일시납 총액 정정을 거절하면 금액 오류와 나머지 입력을 보존한다", async () => {
-  const detail = "최초 납기가 지났거나 시작월 납부 기록이 있어 총액을 정정할 수 없습니다.";
+  const detail = "확정된 기간 일시납 임대료는 변경할 수 없습니다.";
   mockUpdate.mockRejectedValueOnce(new AxiosError("one-time rent locked", undefined, undefined, undefined, {
-    data: { type: "/problems/tenant-one-time-rent-change-not-allowed", title: "총액 정정 불가", detail, status: 422 },
-    status: 422, statusText: "Unprocessable Entity", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+    data: { type: "/problems/tenant-one-time-rent-change-not-allowed", title: "Unprocessable Content", detail, status: 422 },
+    status: 422, statusText: "Unprocessable Content", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
   }));
   render(<Drawer tenant={{ ...TENANT, rentChargeFrequency: "ONE_TIME", billingTiming: "PREPAID", endDate: "2027-04-19" }} />);
   fireEvent.change(await screen.findByLabelText("계약기간 임대료 총액"), { target: { value: "1,800" } });
@@ -154,7 +154,8 @@ test("승인 후 재시도 실패는 오류를 표시하며 이후 저장에는 
   await submitChangedName();
   const confirmation = (await screen.findByRole("button", { name: "겹쳐도 수정" })).closest('[role="dialog"]') as HTMLElement;
   fireEvent.click(within(confirmation).getByRole("button", { name: "겹쳐도 수정" }));
-  expect(await screen.findByText("계약 기간 중복")).toBeInTheDocument();
+  expect(await screen.findByText("수정 실패")).toBeInTheDocument();
+  expect(screen.getByText("이미 등록된 호실입니다.")).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole("button", { name: "겹쳐도 수정" })).not.toBeInTheDocument());
   expect(mockUpdate).toHaveBeenCalledTimes(2);
   expect(onClose).not.toHaveBeenCalled();

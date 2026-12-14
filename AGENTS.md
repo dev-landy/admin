@@ -103,7 +103,8 @@ src/
 - **서버 상태**: 기능별 TanStack Query 훅이 query key와 mutation을 관리한다. mutation이 여러 화면의
   데이터를 바꾸면 직접 영향받는 다른 도메인 캐시까지 함께 무효화한다.
 - **오류 처리**: 백엔드 Problem Detail은 임의 캐스팅하지 않고 `@/lib/api/problem`의
-  `parseProblemDetail`로 해석한다.
+  `parseProblemDetail`로 해석한다. `title`은 HTTP 상태의 영어 표준 문구이므로 화면에 쓰지 않고,
+  화면이 정한 한국어 제목과 서버 오류 메시지인 `detail`을 보여 준다. 분기는 `type`으로 한다.
 - **antd 정적 메서드**(message/notification/Modal)는 `App` 컨텍스트(`App.useApp()`)를 경유한다.
 - **코드 배치**: 라우트·page·layout은 `src/app`, 도메인 API·훅·타입·재사용 UI는
   `src/features/<domain>/`에 둔다. 새 도메인도 같은 구조를 따른다.

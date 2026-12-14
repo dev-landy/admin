@@ -71,8 +71,8 @@ test.each([
 test("정정을 취소하거나 실패하면 원래 호실을 보존하고 서버 오류를 확인한 뒤 재시도할 수 있다", async () => {
   const detail = "등록한 계약 유형은 변경할 수 없습니다.";
   patch.mockRejectedValueOnce(new AxiosError("rejected", undefined, undefined, undefined, {
-    data: { type: "/problems/tenant-contract-type-immutable", title: "유형 정정 불가", detail, status: 422 },
-    status: 422, statusText: "Unprocessable Entity", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+    data: { type: "/problems/tenant-contract-type-immutable", title: "Unprocessable Content", detail, status: 422 },
+    status: 422, statusText: "Unprocessable Content", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
   }));
   render(<Drawer record={tenant} />);
   const canceled = await openCorrection("상가");

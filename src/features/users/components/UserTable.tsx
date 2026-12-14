@@ -69,7 +69,7 @@ export function UserTable({ sortControl, returnPath = "/users", data, loading, p
             confirm: { title: "유저를 삭제하시겠습니까?", description: `유저 #${user.userId} · ${user.email} 계정을 삭제합니다. 삭제 후에는 되돌릴 수 없습니다.`, okText: "삭제" },
             onClick: () => deleteUser(user.userId, {
               onSuccess: () => notification.success({ title: `유저 #${user.userId}를 삭제했습니다.` }),
-              onError: (error) => { const problem = parseProblemDetail(error); notification.error({ title: problem?.title ?? "삭제 실패", description: problem?.detail }); },
+              onError: (error) => { const problem = parseProblemDetail(error); notification.error({ title: "삭제 실패", description: problem?.detail }); },
             }),
           },
         ]}

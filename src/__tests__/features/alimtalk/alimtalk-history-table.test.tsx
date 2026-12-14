@@ -157,7 +157,7 @@ test("접수 불명은 SENT·FAILED로만 확정하고 예약이 없다는 거�
   fireEvent.click(screen.getByText("SENT · 공급자 접수 확인"));
   fireEvent.click(dialog.getByRole("checkbox"));
   mockResolve.mockRejectedValue(new AxiosError("conflict", undefined, undefined, undefined, {
-    data: { type: "/problems/alimtalk-not-pending", title: "종결할 수 없습니다", detail: "예약 없음", status: 409 },
+    data: { type: "/problems/alimtalk-not-pending", title: "Conflict", detail: "결과를 기다리는 중인 알림톡만 종결할 수 있습니다.", status: 409 },
     status: 409, statusText: "Conflict", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
   }));
   fireEvent.click(dialog.getByRole("button", { name: "종결" }));
@@ -173,7 +173,7 @@ test("상태 충돌이면 재요청하지 않고 서버의 최신 상태를 다�
   fireEvent.click(dialog.getByRole("checkbox"));
   respondWith([{ ...ready, status: "SENT" }]);
   mockResolve.mockRejectedValue(new AxiosError("conflict", undefined, undefined, undefined, {
-    data: { type: "/problems/alimtalk-not-pending", title: "종결할 수 없습니다", detail: "이미 처리됨", status: 409 },
+    data: { type: "/problems/alimtalk-not-pending", title: "Conflict", detail: "결과를 기다리는 중인 알림톡만 종결할 수 있습니다.", status: 409 },
     status: 409, statusText: "Conflict", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
   }));
   fireEvent.click(dialog.getByRole("button", { name: "종결" }));

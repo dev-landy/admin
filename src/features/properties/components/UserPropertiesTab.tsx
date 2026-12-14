@@ -77,7 +77,7 @@ export function UserPropertiesTab({ userId, navigation, readOnly = false }: { us
       notification.success({ title: "건물을 삭제했습니다.", description: `${property.name} · #${property.propertyId}` });
     } catch (error) {
       const problem = parseProblemDetail(error);
-      notification.error({ title: problem?.title ?? "삭제 실패", description: problem?.detail });
+      notification.error({ title: "삭제 실패", description: problem?.detail });
       throw error;
     }
   }

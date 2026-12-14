@@ -38,7 +38,7 @@ export function ImpersonationModal({ open, onClose, userId }: Props) {
       onError: (err) => {
         if (requestGeneration !== generation.current) return;
         const p = parseProblemDetail(err);
-        notification.error({ title: p?.title ?? "토큰 발급 실패", description: p?.detail });
+        notification.error({ title: "토큰 발급 실패", description: p?.detail });
       },
       onSettled: () => { if (requestGeneration === generation.current) issuing.current = false; },
     });

@@ -39,13 +39,14 @@ const policy: ReleasePolicy = {
 const LATEST_BUILD_LABEL = "최신 빌드 번호";
 const MIN_BUILD_LABEL = "최소 지원 빌드 번호";
 
-function badRequest(): AxiosError {
+// 서버의 릴리즈 정책 거절 응답이다. title은 HTTP 표준 문구, detail은 서버 오류 메시지다.
+function releasePolicyInvalid(): AxiosError {
   return new AxiosError("unprocessable", undefined, undefined, undefined, {
     data: {
-      type: "https://landy.app/problems/release-policy-invalid",
-      title: "릴리즈 정책을 변경할 수 없습니다",
+      type: "/problems/release-policy-invalid",
+      title: "Unprocessable Content",
       status: 422,
-      detail: "최소 지원 빌드 번호가 최신 빌드 번호보다 큽니다.",
+      detail: "릴리즈 정책 값이 올바르지 않습니다.",
     },
     status: 422,
     statusText: "Unprocessable Content",
@@ -256,18 +257,17 @@ test("수정에 성공하면 어떤 정책을 바꿨는지 알리고 모달을 �
   expect(onClose).toHaveBeenCalled();
 });
 
-test("수정에 실패하면 서버가 알려준 이유를 그대로 보여준다", async () => {
+test("수정에 실패하면 한국어 제목과 서버가 알려준 이유를 보여주고 HTTP 표준 문구는 보이지 않는다", async () => {
   mockUpdate.mockImplementation((_variables: UpdateVariables, options: UpdateOptions) => {
-    options.onError(badRequest());
+    options.onError(releasePolicyInvalid());
   });
   const dialog = await openModal();
 
   fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
 
-  expect(await screen.findByText("릴리즈 정책을 변경할 수 없습니다")).toBeInTheDocument();
-  expect(
-    screen.getByText("최소 지원 빌드 번호가 최신 빌드 번호보다 큽니다."),
-  ).toBeInTheDocument();
+  expect(await screen.findByText("릴리즈 정책 수정 실패")).toBeInTheDocument();
+  expect(screen.getByText("릴리즈 정책 값이 올바르지 않습니다.")).toBeInTheDocument();
+  expect(screen.queryByText("Unprocessable Content")).not.toBeInTheDocument();
   expect(onClose).not.toHaveBeenCalled();
 });
 

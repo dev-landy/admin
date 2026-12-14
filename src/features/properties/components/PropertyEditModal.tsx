@@ -86,7 +86,7 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
         },
         onError: (error) => {
           const problem = parseProblemDetail(error);
-          notification.error({ title: problem?.title ?? "수정 실패", description: problem?.detail });
+          notification.error({ title: "수정 실패", description: problem?.detail });
         },
       },
     );

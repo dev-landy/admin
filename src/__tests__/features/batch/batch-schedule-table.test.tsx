@@ -36,16 +36,17 @@ const schedule: BatchSchedule = {
   updatedAt: "2026-09-01T12:00:00",
 };
 
-function badRequest(): AxiosError {
-  return new AxiosError("bad request", undefined, undefined, undefined, {
+// 서버가 잘못된 cron을 거절한 응답이다. title은 HTTP 표준 문구, detail은 서버 오류 메시지다.
+function cronInvalid(): AxiosError {
+  return new AxiosError("unprocessable", undefined, undefined, undefined, {
     data: {
-      type: "https://landy.app/problems/invalid-batch-schedule",
-      title: "스케줄을 변경할 수 없습니다",
-      status: 400,
-      detail: "크론 식이 올바르지 않습니다.",
+      type: "/problems/batch-cron-invalid",
+      title: "Unprocessable Content",
+      status: 422,
+      detail: "cron 표현식이 올바르지 않습니다.",
     },
-    status: 400,
-    statusText: "Bad Request",
+    status: 422,
+    statusText: "Unprocessable Content",
     headers: new AxiosHeaders(),
     config: { headers: new AxiosHeaders() },
   });
@@ -167,7 +168,7 @@ test("토글에 성공하면 어떤 스케줄을 바꿨는지 알리고 확인 �
 
 test("토글에 실패하면 오류를 알리고 스위치는 서버 값 그대로 남는다", async () => {
   mockUpdate.mockImplementation((_variables: UpdateVariables, options: UpdateOptions) => {
-    options.onError(badRequest());
+    options.onError(cronInvalid());
     options.onSettled();
   });
   renderTable();
@@ -175,7 +176,9 @@ test("토글에 실패하면 오류를 알리고 스위치는 서버 값 그대�
   const dialog = await openToggleDialog();
   fireEvent.click(within(dialog).getByRole("button", { name: "비활성화" }));
 
-  expect(await screen.findByText("스케줄을 변경할 수 없습니다")).toBeInTheDocument();
+  expect(await screen.findByText("활성 상태 변경 실패")).toBeInTheDocument();
+  expect(screen.getByText("cron 표현식이 올바르지 않습니다.")).toBeInTheDocument();
+  expect(screen.queryByText("Unprocessable Content")).not.toBeInTheDocument();
   expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
 });
 

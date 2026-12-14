@@ -48,7 +48,7 @@ export function TenantTable({ sortControl, returnPath = "/tenants", data, loadin
             confirm: { title: "임차인을 삭제하시겠습니까?", description: `임차인 #${tenant.tenantId} · ${tenant.name} 계약을 삭제합니다. 삭제 후에는 되돌릴 수 없습니다.`, okText: "삭제" },
             onClick: () => deleteTenant(tenant.tenantId, {
               onSuccess: () => notification.success({ title: `임차인 #${tenant.tenantId}를 삭제했습니다.` }),
-              onError: (error) => { const problem = parseProblemDetail(error); notification.error({ title: problem?.title ?? "삭제 실패", description: problem?.detail }); },
+              onError: (error) => { const problem = parseProblemDetail(error); notification.error({ title: "삭제 실패", description: problem?.detail }); },
             }),
           },
         ]}

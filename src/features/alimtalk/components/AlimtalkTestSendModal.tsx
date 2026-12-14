@@ -76,7 +76,7 @@ export function AlimtalkTestSendModal({ open, onClose }: Props) {
           onError: (sendError) => {
             finish();
             const problem = parseProblemDetail(sendError);
-            notification.error({ title: problem?.title ?? "테스트 발송 실패", description: problem?.detail });
+            notification.error({ title: "테스트 발송 실패", description: problem?.detail });
           },
         },
       );

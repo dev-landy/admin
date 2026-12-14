@@ -95,7 +95,7 @@ export function AlimtalkTemplateCard({ template }: { template: AlimtalkTemplate 
         onError: (error) => {
           finish();
           const problem = parseProblemDetail(error);
-          notification.error({ title: problem?.title ?? "저장 실패", description: problem?.detail });
+          notification.error({ title: "저장 실패", description: problem?.detail });
         },
       });
     }).catch(finish);

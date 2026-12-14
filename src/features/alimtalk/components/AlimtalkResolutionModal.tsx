@@ -44,7 +44,7 @@ export function AlimtalkResolutionModal({
         onError: (error) => {
           const problem = parseProblemDetail(error);
           notification.error({
-            title: problem?.title ?? "알림톡 종결 실패",
+            title: "알림톡 종결 실패",
             description: problem?.type.endsWith("alimtalk-not-pending")
               ? isUnknown
                 ? "사용량 예약이 남지 않았거나 이미 정산된 발송입니다. 갱신된 이력을 확인하세요."

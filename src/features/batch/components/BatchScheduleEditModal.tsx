@@ -232,7 +232,7 @@ function BatchScheduleEditor({ schedule, onClose, disabled = false }: Props) {
           if (!currentSession.current) return;
           const problem = parseProblemDetail(error);
           notification.error({
-            title: problem?.title ?? "배치 수정 실패",
+            title: "배치 수정 실패",
             description: problem?.detail,
           });
         },

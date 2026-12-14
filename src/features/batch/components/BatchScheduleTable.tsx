@@ -94,7 +94,7 @@ export function BatchScheduleTable({ sortControl, data, loading, disabled = fals
         onError: (error) => {
           const problem = parseProblemDetail(error);
           notification.error({
-            title: problem?.title ?? "활성 상태 변경 실패",
+            title: "활성 상태 변경 실패",
             description: problem?.detail,
           });
         },

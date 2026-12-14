@@ -6,8 +6,8 @@ import { QueryErrorAlert } from "@/components/QueryErrorAlert";
 test("서버 오류와 이전 데이터 상태를 알리고 재조회 중에는 중복 요청을 막으며 해결 후 안내를 없앤다", () => {
   const retry = jest.fn();
   const error = new AxiosError("failed", undefined, undefined, undefined, {
-    data: { type: "/problems/unavailable", title: "조회 실패", detail: "일시적인 오류입니다.", status: 503 },
-    status: 503, statusText: "Unavailable", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+    data: { type: "/problems/unavailable", title: "Service Unavailable", detail: "일시적인 오류입니다.", status: 503 },
+    status: 503, statusText: "Service Unavailable", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
   });
   const view = render(<QueryErrorAlert error={error} onRetry={retry} hasData />);
   expect(screen.getByText("일시적인 오류입니다.")).toBeInTheDocument();

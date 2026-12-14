@@ -59,7 +59,7 @@ export function UserFcmTab({ userId, navigation, readOnly = false }: { userId: n
               confirm: { title: "토큰을 비활성화하시겠습니까?", description: `토큰 #${token.fcmTokenId}를 등록 목록과 발송 대상에서 제외합니다.`, okText: "비활성화" },
               onClick: () => deactivate(token.fcmTokenId, {
                 onSuccess: () => notification.success({ title: `토큰 #${token.fcmTokenId}를 비활성화했습니다.` }),
-                onError: (error) => { const problem = parseProblemDetail(error); notification.error({ title: problem?.title ?? "비활성화 실패", description: problem?.detail }); },
+                onError: (error) => { const problem = parseProblemDetail(error); notification.error({ title: "비활성화 실패", description: problem?.detail }); },
               }),
             },
           ]}

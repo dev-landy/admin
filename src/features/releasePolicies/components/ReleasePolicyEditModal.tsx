@@ -145,7 +145,7 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
           if (!currentSession.current) return;
           const problem = parseProblemDetail(error);
           notification.error({
-            title: problem?.title ?? "릴리즈 정책 수정 실패",
+            title: "릴리즈 정책 수정 실패",
             description: problem?.detail,
           });
         },

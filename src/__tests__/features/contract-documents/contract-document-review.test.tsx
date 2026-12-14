@@ -78,7 +78,7 @@ async function applyProperty(name: string, address: string, kind: "edit" | "new"
 }
 function conflict(detail: string) {
   return new AxiosError("conflict", undefined, undefined, undefined, {
-    data: { type: "/problems/conflict", title: "요청 충돌", detail, status: 409 },
+    data: { type: "/problems/contract-registration-not-allowed", title: "Conflict", detail, status: 409 },
     status: 409, statusText: "Conflict", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
   });
 }

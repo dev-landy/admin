@@ -29,13 +29,13 @@ export function TenantDetailCard({ tenant, returnPath = "/tenants", currentPath 
   function handleDueAlimtalkChange(enabled: boolean) {
     updateTenant({ dueAlimtalkEnabled: enabled }, {
       onSuccess: () => notification.success({ title: `납부일 알림톡을 ${enabled ? "켰습니다" : "껐습니다"}.` }),
-      onError: (error) => { const problem = parseProblemDetail(error); notification.error({ title: problem?.title ?? "알림톡 설정 변경 실패", description: problem?.detail }); },
+      onError: (error) => { const problem = parseProblemDetail(error); notification.error({ title: "알림톡 설정 변경 실패", description: problem?.detail }); },
     });
   }
   function handleDelete() {
     return deleteTenant(tenant.tenantId, {
       onSuccess: () => { notification.success({ title: `임차인 #${tenant.tenantId}를 삭제했습니다.` }); router.replace(returnPath); },
-      onError: (error) => { const problem = parseProblemDetail(error); notification.error({ title: problem?.title ?? "삭제 실패", description: problem?.detail }); },
+      onError: (error) => { const problem = parseProblemDetail(error); notification.error({ title: "삭제 실패", description: problem?.detail }); },
     });
   }
 

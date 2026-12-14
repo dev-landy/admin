@@ -130,7 +130,7 @@ function OutboxPageContent() {
                 },
                 onError: (err) => {
                   const p = parseProblemDetail(err);
-                  notification.error({ title: p?.title ?? "발송 결과를 확인하지 못했습니다.",
+                  notification.error({ title: "발송 결과를 확인하지 못했습니다.",
                     description: `${p?.detail ?? "일부 발송은 처리되었을 수 있습니다."} 목록을 다시 조회해 상태를 확인해 주세요.` });
                 },
               })

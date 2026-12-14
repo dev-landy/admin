@@ -52,7 +52,7 @@ export function UserDetailCard({ user, returnPath = "/users", children }: { user
       onSuccess: () => notification.success({ title: "역할이 변경되었습니다." }),
       onError: (err) => {
         const p = parseProblemDetail(err);
-        notification.error({ title: p?.title ?? "역할 변경 실패", description: p?.detail });
+        notification.error({ title: "역할 변경 실패", description: p?.detail });
       },
     });
   }
@@ -110,7 +110,7 @@ export function UserDetailCard({ user, returnPath = "/users", children }: { user
       onSuccess: () => notification.success({ title: `${label}을 ${enabled ? "켰습니다" : "껐습니다"}.` }),
       onError: (err) => {
         const problem = parseProblemDetail(err);
-        notification.error({ title: problem?.title ?? "알림 설정 변경 실패", description: problem?.detail });
+        notification.error({ title: "알림 설정 변경 실패", description: problem?.detail });
       },
     });
   }
@@ -126,7 +126,7 @@ export function UserDetailCard({ user, returnPath = "/users", children }: { user
         }),
       onError: (err) => {
         const p = parseProblemDetail(err);
-        notification.error({ title: p?.title ?? "알림톡 설정 변경 실패", description: p?.detail });
+        notification.error({ title: "알림톡 설정 변경 실패", description: p?.detail });
       },
     });
   }
@@ -137,7 +137,7 @@ export function UserDetailCard({ user, returnPath = "/users", children }: { user
       onSuccess: () => { notification.success({ title: `유저 #${user.userId}를 삭제했습니다.` }); router.replace(returnPath); },
       onError: (err) => {
         const p = parseProblemDetail(err);
-        notification.error({ title: p?.title ?? "삭제 실패", description: p?.detail });
+        notification.error({ title: "삭제 실패", description: p?.detail });
       },
     });
   }

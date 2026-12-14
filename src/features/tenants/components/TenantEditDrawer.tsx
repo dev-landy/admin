@@ -50,7 +50,7 @@ function ContractTypeCorrectionModal({ tenant, from, onCancel, onSuccess }: {
     <p>{tenant.name} · 호실 {tenant.roomNumber} · 임차인 #{tenant.tenantId}</p>
     <p>현재 유형은 {sourceLabel}입니다. 정정하면 이전 달의 계약을 조회할 때도 {targetLabel}로 표시됩니다.</p>
     {correction.isError && <Alert type="error" showIcon
-      title={problem?.title ?? "계약 유형 정정 실패"} description={problem?.detail ?? "잠시 후 다시 시도해 주세요."} />}
+      title="계약 유형 정정 실패" description={problem?.detail ?? "잠시 후 다시 시도해 주세요."} />}
   </Modal>;
 }
 
@@ -118,7 +118,7 @@ export function TenantEditDrawer({ tenant, open, onClose, queryError }: Props) {
     } catch (err) {
       form.setFields(tenantBillingFieldErrors(err));
       const p = parseProblemDetail(err);
-      notification.error({ title: p?.title ?? "수정 실패", description: p?.detail });
+      notification.error({ title: "수정 실패", description: p?.detail });
     }
   }
 
