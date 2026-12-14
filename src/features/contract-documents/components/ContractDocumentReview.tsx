@@ -57,6 +57,13 @@ function errorMessage(error: unknown, fallback: string) {
   return parseProblemDetail(error)?.detail ?? fallback;
 }
 
+/** 조회 오류 안내의 설명이다. 서버 설명을 먼저 보여 주고 화면 안내를 다음 줄에 붙인다. */
+function loadErrorDescription(error: unknown, guidance?: string) {
+  const detail = parseProblemDetail(error)?.detail;
+  if (!guidance) return detail;
+  return <>{detail && <div>{detail}</div>}<div>{guidance}</div></>;
+}
+
 function ContractDocumentEditor({ document, initialValues, onCompleted, actionBarRef }: {
   document: ContractDocument;
   initialValues: TenantInfoFormValues;
@@ -283,8 +290,8 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
         </Space>
       </Card>
       {isPendingReview && (draftQuery.data || draftQuery.isError) && <Card title="이전 검수 입력" size="small">
-        {draftQuery.isError ? <Alert type="warning" showIcon
-          title={errorMessage(draftQuery.error, "이전 검수 입력을 불러오지 못했습니다. 원본을 확인해 직접 입력할 수 있습니다.")}
+        {draftQuery.isError ? <Alert type="warning" showIcon title="이전 검수 입력을 불러오지 못했습니다."
+          description={loadErrorDescription(draftQuery.error, "원본을 확인해 직접 입력할 수 있습니다.")}
           action={<Button size="small" onClick={() => draftQuery.refetch()}>이전 입력 다시 조회</Button>} /> : (
           <Popconfirm title="이전 검수 입력을 불러올까요?" description="현재 입력값을 이전 검수 입력으로 바꿉니다."
             okText="불러오기" cancelText="취소" disabled={isBusy} onConfirm={() => applyValues(draftQuery.data!.values)}>
@@ -346,7 +353,7 @@ function ContractDocumentForm({ document, onCompleted, actionBarRef }: { documen
   }
   if (isRegistered && initialTenantValues === null && !tenantQuery.isError) return <Spin />;
   if (isRegistered && initialTenantValues === null) return <Alert type="error" showIcon
-    title={errorMessage(tenantQuery.error, "등록된 임차인 정보를 불러오지 못했습니다.")}
+    title="등록된 임차인 정보를 불러오지 못했습니다." description={loadErrorDescription(tenantQuery.error)}
     action={<Button onClick={() => tenantQuery.refetch()}>다시 조회</Button>} />;
   if (document.status === "REGISTERED" && !isRegistered) return <Alert type="warning" title="연결된 임차인 정보가 없습니다." />;
   const initialValues = initialTenantValues ?? EMPTY_FORM;
@@ -377,7 +384,7 @@ export function ContractDocumentReview({ documentId, onBack, continuation }: {
     <Button className={styles.backButton} aria-label="목록으로" icon={<ArrowLeftOutlined />} onClick={() => requestNavigation(onBack)}>목록으로</Button>
     <Title level={1} style={{ margin: 0, fontSize: 22 }}>{document?.status === "PENDING_REVIEW" || !document ? "계약서 검수" : "계약서 열람"}</Title>
     {documentQuery.isPending ? <Spin /> : !document ? <Alert type="error" showIcon
-      title={errorMessage(documentQuery.error, "계약서를 불러오지 못했습니다.")}
+      title="계약서를 불러오지 못했습니다." description={loadErrorDescription(documentQuery.error)}
       action={<Button onClick={() => documentQuery.refetch()}>다시 조회</Button>} /> : <>
       <Text type="secondary" style={{ overflowWrap: "anywhere" }}>문서 {document.documentId} · 유저 {document.userId} · 제출 건물 {document.propertyId}</Text>
       <QueryErrorAlert error={documentQuery.error} title="최신 계약서 상태를 불러오지 못했습니다." onRetry={documentQuery.refetch} isRetrying={documentQuery.isFetching} hasData />
@@ -386,7 +393,8 @@ export function ContractDocumentReview({ documentId, onBack, continuation }: {
           isLoading={filesQuery.isPending} hasError={filesQuery.isError} isRefreshing={filesQuery.isFetching}
           onRefresh={refreshSource} actionBarRef={actionBarRef}>
           <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-            {filesQuery.isPending ? <Spin /> : filesQuery.isError ? <Alert type="error" showIcon title={errorMessage(filesQuery.error, "원본을 불러오지 못했습니다. 보관 기간이나 접근 권한을 확인해 주세요.")} /> :
+            {filesQuery.isPending ? <Spin /> : filesQuery.isError ? <Alert type="error" showIcon title="원본을 불러오지 못했습니다."
+              description={loadErrorDescription(filesQuery.error, "보관 기간이나 접근 권한을 확인해 주세요.")} /> :
               <>{filesQuery.data?.files.length === 0 && <Alert type="info" showIcon title="열람할 수 있는 계약서 원본이 없습니다." description="보관 기간이 지났거나 파일이 삭제되었을 수 있습니다." />}{filesQuery.data?.files.map((file) => <ContractDocumentSourceImage
                 key={JSON.stringify([file.fileId, file.url, filesQuery.dataUpdatedAt])} file={file}
                 isRefreshing={filesQuery.isFetching} onRefresh={refreshSource} />)}</>}

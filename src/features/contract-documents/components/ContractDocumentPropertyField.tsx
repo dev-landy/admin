@@ -196,8 +196,8 @@ export function ContractDocumentPropertyField({ userId, value, onChange, onAvail
         </div></div>} />
       <Button disabled={disabled || !building || !selectable} onClick={openEdit}>정보 수정</Button>
     </div>
-    {query.isError && <Alert style={{ marginTop: 8 }} type="error" showIcon
-      title={parseProblemDetail(query.error)?.detail ?? "건물 정보를 불러오지 못했습니다."}
+    {query.isError && <Alert style={{ marginTop: 8 }} type="error" showIcon title="건물 정보를 불러오지 못했습니다."
+      description={parseProblemDetail(query.error)?.detail}
       action={<Button size="small" loading={query.isFetching} disabled={disabled} onClick={() => { void query.refetch(); }}>건물 다시 조회</Button>} />}
     {query.isSuccess && !selectable && <Alert style={{ marginTop: 8 }} type="warning" showIcon title="등록할 건물을 선택하거나 새 건물을 추가해 주세요." />}
     {draftOutdated && <Alert style={{ marginTop: 8 }} type="warning" showIcon title="수정 예정인 건물 정보가 최신 정보와 다릅니다."

@@ -83,6 +83,12 @@ async function receiveProperties(properties: object[]) {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
+function problem(status: number, detail: string) {
+  return new AxiosError("request failed", undefined, undefined, undefined, {
+    data: { type: "/problems/request-failed", title: "Request Failed", detail, status },
+    status, statusText: "Request Failed", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  });
+}
 function conflict(detail: string) {
   return new AxiosError("conflict", undefined, undefined, undefined, {
     data: { type: "/problems/contract-registration-not-allowed", title: "Conflict", detail, status: 409 },
@@ -407,7 +413,8 @@ test("원본을 접어도 조회 실패를 헤더에 표시하고 펼치면 다�
   const toggle = await screen.findByRole("button", { name: "계약서 원본 펼치기" });
   await waitFor(() => expect(toggle).toHaveAttribute("title", "원본 조회 실패"));
   fireEvent.click(toggle);
-  expect(screen.getByText("원본을 불러오지 못했습니다. 보관 기간이나 접근 권한을 확인해 주세요.")).toBeInTheDocument();
+  expect(screen.getByText("원본을 불러오지 못했습니다.")).toBeInTheDocument();
+  expect(screen.getByText("보관 기간이나 접근 권한을 확인해 주세요.")).toBeInTheDocument();
   mockFiles.mockResolvedValue({ files: [{ fileId: "file-1", fileIndex: 0, contentType: "image/jpeg", url: "https://example.test/contract.jpg", expiresAt: "2026-09-30T10:00:00Z" }] });
   fireEvent.click(screen.getByRole("button", { name: "원본 새로고침" }));
   expect(await screen.findByRole("img", { name: "계약서 1페이지" })).toBeInTheDocument();
@@ -755,10 +762,28 @@ test("초안 재조회는 수정 중인 값을 보존하고 확인 버튼으로�
   await waitFor(() => expect(screen.getByLabelText("세입자 이름")).toHaveValue("새 초안"));
 });
 
+test.each([
+  ["계약서", "계약서를 불러오지 못했습니다.", "계약서를 찾을 수 없습니다.", () => mockDocument.mockRejectedValue(problem(404, "계약서를 찾을 수 없습니다."))],
+  ["원본", "원본을 불러오지 못했습니다.", "원본 열람 권한이 없습니다.", () => mockFiles.mockRejectedValue(problem(403, "원본 열람 권한이 없습니다."))],
+  ["이전 검수 입력", "이전 검수 입력을 불러오지 못했습니다.", "초안을 열람할 권한이 없습니다.", () => mockDraft.mockRejectedValue(problem(403, "초안을 열람할 권한이 없습니다."))],
+  ["건물", "건물 정보를 불러오지 못했습니다.", "유저를 찾을 수 없습니다.", () => mockProperties.mockRejectedValue(problem(404, "유저를 찾을 수 없습니다."))],
+  ["등록된 임차인", "등록된 임차인 정보를 불러오지 못했습니다.", "임차인을 찾을 수 없습니다.", () => {
+    mockDocument.mockResolvedValue({ ...DOCUMENT, status: "REGISTERED", tenantId: TENANT.tenantId });
+    mockTenant.mockRejectedValue(problem(404, "임차인을 찾을 수 없습니다."));
+  }],
+])("%s 조회가 서버 설명과 함께 실패하면 화면 제목 아래에 서버 설명을 보여 준다", async (label, title, detail, fail) => {
+  fail();
+  renderReview();
+  if (label === "원본") fireEvent.click(await screen.findByRole("button", { name: "계약서 원본 펼치기" }));
+  const alert = (await screen.findByText(title)).closest<HTMLElement>(".ant-alert")!;
+  expect(within(alert).getByText(detail)).toBeInTheDocument();
+});
+
 test("초안 로딩 실패는 경고하고 수동 입력을 막지 않는다", async () => {
   mockDraft.mockRejectedValue(new Error("storage unavailable"));
   renderReview();
-  expect(await screen.findByText("이전 검수 입력을 불러오지 못했습니다. 원본을 확인해 직접 입력할 수 있습니다.")).toBeInTheDocument();
+  expect(await screen.findByText("이전 검수 입력을 불러오지 못했습니다.")).toBeInTheDocument();
+  expect(screen.getByText("원본을 확인해 직접 입력할 수 있습니다.")).toBeInTheDocument();
   expect(screen.getByLabelText("세입자 이름")).toBeEnabled();
   expect(screen.getByRole("button", { name: "이전 입력 다시 조회" })).toBeInTheDocument();
 });
