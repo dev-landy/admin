@@ -199,13 +199,15 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
           ...toContractRegistrationValues(toTenantValues(values)),
           ...toContractPropertyRequest(selection, document.propertyId),
         };
-        if (!await submitWithOverlapConfirmation(registrationValues, async (request) => {
+        // 완료는 등록 응답을 받은 즉시 알린다. 응답보다 먼저 끝난 상세 조회가 문서를 등록 완료로 바꿔 이 입력 화면이
+        // 사라져도 완료 안내와 다음 검수는 이어진다.
+        await submitWithOverlapConfirmation(registrationValues, async (request) => {
           await confirmPropertyUpdate(selection);
-          return registerMutation.mutateAsync({ documentId: document.documentId, values: request });
-        }, "등록")) return;
-        clearUnsavedChanges();
-        notification.success({ title: "임차인 등록이 완료되었습니다." });
-        onCompleted("REGISTERED");
+          await registerMutation.mutateAsync({ documentId: document.documentId, values: request });
+          clearUnsavedChanges();
+          notification.success({ title: "임차인 등록이 완료되었습니다." });
+          onCompleted("REGISTERED");
+        }, "등록");
       } else {
         const request = toUpdateTenantRequest(values);
         if (!await submitWithOverlapConfirmation(request, updateTenantMutation.mutateAsync, "수정")) return;

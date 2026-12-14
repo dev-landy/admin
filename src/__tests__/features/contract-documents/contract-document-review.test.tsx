@@ -327,6 +327,31 @@ test("등록 뒤 상세가 먼저 등록 완료로 바뀌고 건물 재조회가
   expect(screen.queryByText("저장 실패")).not.toBeInTheDocument();
 });
 
+test("기간 중복 승인 뒤 재등록 응답보다 상세 조회가 먼저 등록 완료를 받아도 완료 패널과 다음 검수를 유지한다", async () => {
+  let releaseDetail!: () => void;
+  let resolveRetry!: (result: Awaited<ReturnType<typeof registerContractDocument>>) => void;
+  mockRegister.mockImplementationOnce(async () => {
+    // 거절 뒤 시작한 상세 재조회는 승인한 재등록이 서버에서 처리된 다음에 끝나 등록 완료를 받는다.
+    mockDocument.mockImplementationOnce(() => new Promise((resolve) => {
+      releaseDetail = () => resolve({ ...DOCUMENT, status: "REGISTERED", tenantId: TENANT.tenantId });
+    }));
+    throw overlapError();
+  }).mockImplementationOnce(() => new Promise((resolve) => { resolveRetry = resolve; }));
+  mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
+  renderReview(undefined, { returnPath: "/contract-documents", position: 0, onNavigate: jest.fn() });
+  await applyDraft();
+  await waitFor(() => expect(screen.getByRole("button", { name: "계약 등록" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  fireEvent.click(await screen.findByRole("button", { name: "겹쳐도 등록" }));
+  await waitFor(() => expect(mockRegister).toHaveBeenCalledTimes(2));
+  mockDocument.mockResolvedValue({ ...DOCUMENT, status: "REGISTERED", tenantId: TENANT.tenantId });
+  await act(async () => { releaseDetail(); });
+  await waitFor(() => expect(screen.getByRole("heading", { name: "계약서 열람" })).toBeInTheDocument());
+  await act(async () => { resolveRetry({ documentId: DOCUMENT.documentId, status: "REGISTERED", tenantId: TENANT.tenantId, uploadStatus: "SUBMITTED" }); });
+  expect(await screen.findByRole("button", { name: "다음 계약서 검수" })).toBeInTheDocument();
+  expect(screen.queryByText("저장 실패")).not.toBeInTheDocument();
+});
+
 test("등록 응답을 잃으면 저장 실패 대신 결과 확인을 안내하고 다시 조회한 상세로 등록 여부를 보여 준다", async () => {
   mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
   renderReview();

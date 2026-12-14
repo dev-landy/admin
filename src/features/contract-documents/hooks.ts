@@ -53,8 +53,7 @@ export function useRegisterContractDocument() {
     mutationFn: ({ documentId, values }: { documentId: string; values: RegisterContractDocumentRequest }) => registerContractDocument(documentId, values),
     // 등록은 임차인·납부 이력과 함께 건물을 만들거나 고치고, 결과 알림과 발송 대기열도 만든다.
     // 응답을 잃어도 서버에서 처리됐을 수 있으므로 실패해도 다시 조회한다. 계약서 목록·상세는 식별정보 무효화에 들어 있다.
-    // 등록 결과는 재조회를 기다리지 않고 돌려준다. 기다리면 먼저 끝난 상세 조회가 검수 화면을 등록된 임차인 화면으로 바꿔
-    // 완료 안내와 다음 검수가 사라진다.
+    // 등록 결과는 재조회를 기다리지 않고 돌려줘 완료 안내를 미루지 않는다.
     onSettled: (_data, _error, { documentId }) => {
       void invalidateRentalIdentityQueries(queryClient);
       void queryClient.invalidateQueries({ queryKey: contractDocumentKeys.draft(documentId) });
