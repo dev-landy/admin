@@ -76,6 +76,13 @@ async function applyProperty(name: string, address: string, kind: "edit" | "new"
   fireEvent.click(within(dialog).getByRole("button", { name: kind === "new" ? "추가하고 선택" : "변경 내용 적용" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 }
+// 쿼리 캐시는 다음 매크로태스크에 구독 화면으로 변경을 알린다. 이어지는 클릭이 새로 받은 서버 값을 보도록 그 알림까지 기다린다.
+async function receiveProperties(properties: object[]) {
+  await act(async () => {
+    client.setQueryData(propertyKeys.user(DOCUMENT.userId), { properties });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
 function conflict(detail: string) {
   return new AxiosError("conflict", undefined, undefined, undefined, {
     data: { type: "/problems/contract-registration-not-allowed", title: "Conflict", detail, status: 409 },
@@ -435,6 +442,50 @@ test("앞뒤 공백이 있는 서버 건물 정보를 바꾸지 않고 적용하
   fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
   await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(DOCUMENT.documentId, VALUES));
   expect(mockRegister.mock.calls[0][1]).not.toHaveProperty("propertyUpdate");
+});
+
+test("건물 목록을 다시 받기 전에 연 정보 수정 창을 그대로 적용하면 새로 받은 주소를 지우지 않는다", async () => {
+  mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
+  mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
+  renderReview();
+  await applyDraft();
+  const dialog = await openPropertyModal("edit");
+  await waitFor(() => expect(within(dialog).getByLabelText("건물명")).toHaveValue("내 건물"));
+  await receiveProperties(PROPERTIES);
+  fireEvent.click(within(dialog).getByRole("button", { name: "변경 내용 적용" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(screen.queryByText("수정 예정")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(DOCUMENT.documentId, VALUES));
+});
+
+test("편집 중이나 적용 뒤에 서버 건물 정보가 바뀌면 이전 화면 값으로 덮어쓰지 않고 최신 정보로 다시 입력하게 한다", async () => {
+  mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
+  mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
+  renderReview();
+  await applyDraft();
+  const dialog = await openPropertyModal("edit");
+  await waitFor(() => expect(within(dialog).getByLabelText("건물명")).toHaveValue("내 건물"));
+  fireEvent.change(within(dialog).getByLabelText("건물명"), { target: { value: "랜디빌라" } });
+  await receiveProperties(PROPERTIES);
+  fireEvent.click(within(dialog).getByRole("button", { name: "변경 내용 적용" }));
+  expect(await within(dialog).findByText("편집하는 동안 건물 정보가 바뀌었습니다.")).toBeInTheDocument();
+  expect(screen.queryByText("수정 예정")).not.toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: "최신 정보로 다시 입력" }));
+  await waitFor(() => expect(within(dialog).getByLabelText("주소 (선택)")).toHaveValue("서울시 원래 주소"));
+  expect(within(dialog).getByLabelText("건물명")).toHaveValue("내 건물");
+  fireEvent.change(within(dialog).getByLabelText("건물명"), { target: { value: "랜디빌라" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "변경 내용 적용" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(screen.getByText("수정 예정")).toBeInTheDocument();
+  await receiveProperties([{ ...PROPERTIES[0], address: "서울시 새 주소" }, PROPERTIES[1]]);
+  expect(await screen.findByText("수정 예정인 건물 정보가 최신 정보와 다릅니다.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "계약 등록" })).toBeDisabled();
+  await applyProperty("랜디빌라", "서울시 새 주소");
+  expect(screen.queryByText("수정 예정인 건물 정보가 최신 정보와 다릅니다.")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(DOCUMENT.documentId,
+    { ...VALUES, propertyId: 2, propertyUpdate: { name: "랜디빌라", address: "서울시 새 주소" } }));
 });
 
 test("건물 정보 수정은 초안으로 표시하고 되돌릴 수 있으며 등록할 때만 주소 비우기를 함께 전송한다", async () => {
