@@ -51,11 +51,13 @@ export function useRegisterContractDocument() {
   return useMutation({
     mutationFn: ({ documentId, values }: { documentId: string; values: RegisterContractDocumentRequest }) => registerContractDocument(documentId, values),
     // 등록은 임차인·납부 이력과 함께 건물을 만들거나 고치고, 결과 알림과 발송 대기열도 만든다.
-    // 응답을 잃어도 서버에서 처리됐을 수 있으므로 실패해도 다시 조회한다.
-    onSettled: () => Promise.all([
-      queryClient.invalidateQueries({ predicate: isContractDocumentQueryExceptFiles }),
-      invalidateRentalIdentityQueries(queryClient),
-    ]),
+    // 응답을 잃어도 서버에서 처리됐을 수 있으므로 실패해도 다시 조회한다. 계약서 목록·상세는 식별정보 무효화에 들어 있다.
+    // 등록 결과는 재조회를 기다리지 않고 돌려준다. 기다리면 먼저 끝난 상세 조회가 검수 화면을 등록된 임차인 화면으로 바꿔
+    // 완료 안내와 다음 검수가 사라진다.
+    onSettled: (_data, _error, { documentId }) => {
+      void invalidateRentalIdentityQueries(queryClient);
+      void queryClient.invalidateQueries({ queryKey: contractDocumentKeys.draft(documentId) });
+    },
   });
 }
 
@@ -64,12 +66,12 @@ export function useRejectContractDocument() {
   return useMutation({
     mutationFn: ({ documentId, ...request }: { documentId: string } & RejectContractDocumentRequest) => rejectContractDocument(documentId, request),
     // 반려 결과에 따라 서버가 결과 알림과 발송 대기열도 함께 만든다. 발송이 무효 토큰을 지우므로 사용자 캐시도 갱신한다.
-    // 응답을 잃어도 서버에서 처리됐을 수 있으므로 실패해도 다시 조회한다.
-    onSettled: () => Promise.all([
-      queryClient.invalidateQueries({ predicate: isContractDocumentQueryExceptFiles }),
-      queryClient.invalidateQueries({ queryKey: ["notifications"] }),
-      queryClient.invalidateQueries({ queryKey: ["users"] }),
-    ]),
+    // 응답을 잃어도 서버에서 처리됐을 수 있으므로 실패해도 다시 조회한다. 등록과 같은 이유로 재조회를 기다리지 않는다.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ predicate: isContractDocumentQueryExceptFiles });
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      void queryClient.invalidateQueries({ queryKey: ["users"] });
+    },
   });
 }
 

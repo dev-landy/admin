@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { registerContractDocument, rejectContractDocument, retryContractStorage } from "@/features/contract-documents/api";
 import { contractDocumentKeys, useRegisterContractDocument, useRejectContractDocument, useRetryContractStorage } from "@/features/contract-documents/hooks";
+import { tenantKeys } from "@/features/tenants/hooks";
+import { userKeys } from "@/features/users/hooks";
 import { VALUES } from "@/test-utils/contractDocumentFixtures";
 
 jest.mock("@/features/contract-documents/api", () => ({
@@ -27,8 +29,8 @@ const FILES_KEY = contractDocumentKeys.files("document-1");
 test.each([false, true])("등록은 응답 유실=%s여도 원본 파일을 빼고 계약서와 건물·임차인 식별정보 캐시를 무효화한다", async (fails) => {
   const { client, wrapper } = setup();
   const affectedKeys = [
-    ...DOCUMENT_QUERY_KEYS, ["tenants", "detail", 9], ["users", "detail", 1], ["properties", "user", 1],
-    ["payments", "list"], ["notifications", "list"], ["alimtalks", "list", { userId: 1 }],
+    ...DOCUMENT_QUERY_KEYS, tenantKeys.detail(9), userKeys.detail(1), userKeys.fcmTokenPage(1, 1, 20), ["properties", "user", 1],
+    ["payments", "list"], ["notifications", "list"], ["notifications", "outbox"], ["alimtalks", "list", { userId: 1 }],
   ];
   const keptKeys = [FILES_KEY, ["alimtalks", "templates"]];
   for (const key of [...affectedKeys, ...keptKeys]) client.setQueryData(key, { before: true });
@@ -53,8 +55,8 @@ test.each([
   [true, true],
 ])("반려는 notifyUser=%s를 전송하고 응답 유실=%s여도 원본 파일을 빼고 계약서·알림·사용자 캐시를 무효화한다", async (notifyUser, fails) => {
   const { client, wrapper } = setup();
-  const affectedKeys = [...DOCUMENT_QUERY_KEYS, ["notifications", "list"], ["users", "detail", 1]];
-  const keptKeys = [FILES_KEY, ["tenants", "detail", 9]];
+  const affectedKeys = [...DOCUMENT_QUERY_KEYS, ["notifications", "list"], ["notifications", "outbox"], userKeys.detail(1), userKeys.fcmTokenPage(1, 1, 20)];
+  const keptKeys = [FILES_KEY, tenantKeys.detail(9)];
   for (const key of [...affectedKeys, ...keptKeys]) client.setQueryData(key, { before: true });
   if (fails) mockReject.mockRejectedValue(new Error("response lost"));
   else mockReject.mockResolvedValue({ documentId: "document-1", status: "REJECTED", uploadStatus: "COMPLETED" });

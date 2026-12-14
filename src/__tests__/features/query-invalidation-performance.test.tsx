@@ -14,10 +14,14 @@ import { useDeleteProperty, useUpdateProperty } from "@/features/properties/hook
 import { fetchAlimtalkTemplates, sendTestAlimtalk, updateAlimtalkTemplate, syncAlimtalkTemplate } from "@/features/alimtalk/api";
 import { alimtalkKeys, useUpdateAlimtalkTemplate, useSyncAlimtalkTemplate } from "@/features/alimtalk/hooks";
 import { AlimtalkTestSendModal } from "@/features/alimtalk/components/AlimtalkTestSendModal";
+import { registerContractDocument } from "@/features/contract-documents/api";
+import { contractDocumentKeys, useRegisterContractDocument } from "@/features/contract-documents/hooks";
+import { VALUES } from "@/test-utils/contractDocumentFixtures";
 
 jest.mock("@/features/users/api", () => ({ deleteUser: jest.fn(), updateUserRole: jest.fn() }));
 jest.mock("@/features/tenants/api", () => ({ updateTenant: jest.fn(), deleteTenant: jest.fn() }));
 jest.mock("@/features/properties/api", () => ({ updateProperty: jest.fn(), deleteProperty: jest.fn() }));
+jest.mock("@/features/contract-documents/api", () => ({ registerContractDocument: jest.fn() }));
 jest.mock("@/features/alimtalk/api", () => ({
   fetchAlimtalkTemplates: jest.fn(), sendTestAlimtalk: jest.fn(),
   updateAlimtalkTemplate: jest.fn(), syncAlimtalkTemplate: jest.fn(),
@@ -65,6 +69,34 @@ test("권한·임차인 변경은 영향받은 상세와 목록을 한 번씩 �
     tenantHook.unmount();
     unsubscribe.forEach((stop) => stop());
     client.clear();
+  }
+});
+
+test.each([false, true])("계약서 등록은 응답 유실=%s여도 열린 목록·상세·초안·식별정보를 한 번씩 재조회하고 원본 파일은 다시 받지 않는다", async (fails) => {
+  if (fails) jest.mocked(registerContractDocument).mockRejectedValueOnce(new Error("response lost"));
+  else jest.mocked(registerContractDocument).mockResolvedValueOnce({ documentId: "document-1", status: "REGISTERED", tenantId: 9, uploadStatus: "COMPLETED" });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } },
+  });
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const activeKeys = [
+    contractDocumentKeys.list("PENDING", 1, 20), contractDocumentKeys.detail("document-1"), contractDocumentKeys.draft("document-1"),
+    ["properties", "user", 1], tenantKeys.detail(9), contractDocumentKeys.files("document-1"),
+  ];
+  const fetches = activeKeys.map(() => jest.fn(async () => ({ refreshed: true })));
+  const unsubscribe = activeKeys.map((queryKey, index) => new QueryObserver(client, {
+    queryKey, queryFn: fetches[index], initialData: { refreshed: false },
+  }).subscribe(() => {}));
+  const hook = renderHook(() => useRegisterContractDocument(), { wrapper });
+  try {
+    await act(async () => {
+      const request = hook.result.current.mutateAsync({ documentId: "document-1", values: VALUES });
+      if (fails) await expect(request).rejects.toThrow("response lost");
+      else await request;
+    });
+    expect(fetches.map((fetch) => fetch.mock.calls.length)).toEqual([1, 1, 1, 1, 1, 0]);
+  } finally {
+    hook.unmount(); unsubscribe.forEach((stop) => stop()); client.clear();
   }
 });
 

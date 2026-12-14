@@ -288,6 +288,20 @@ test("등록 성공은 완료 패널로 전환하고 다음 큐 조회 실패를
   expect(window.confirm).not.toHaveBeenCalled();
 });
 
+test("등록 뒤 상세가 먼저 등록 완료로 바뀌고 건물 재조회가 늦어도 완료 패널과 다음 검수를 유지한다", async () => {
+  mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
+  renderReview(undefined, { returnPath: "/contract-documents", position: 0, onNavigate: jest.fn() });
+  await applyDraft();
+  await waitFor(() => expect(screen.getByRole("button", { name: "계약 등록" })).toBeEnabled());
+  mockDocument.mockResolvedValue({ ...DOCUMENT, status: "REGISTERED", tenantId: TENANT.tenantId });
+  mockProperties.mockReturnValue(new Promise<never>(() => undefined));
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  expect(await screen.findByRole("button", { name: "다음 계약서 검수" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("heading", { name: "계약서 열람" })).toBeInTheDocument());
+  expect(screen.getByRole("button", { name: "다음 계약서 검수" })).toBeInTheDocument();
+  expect(screen.queryByText("저장 실패")).not.toBeInTheDocument();
+});
+
 test("반려 성공 후에는 입력 보호를 해제하고 최신 큐의 다음 계약서로 이어간다", async () => {
   const next = { ...DOCUMENT, documentId: "document-next" };
   mockQueue.mockResolvedValue({ documents: [next], page: 0, size: 50, totalElements: 1 });
