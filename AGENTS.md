@@ -46,7 +46,6 @@ src/
   app/
     layout.tsx          # 루트 레이아웃 (Pretendard 가변 서브셋 웹폰트 + EnvTopStrip + Providers 주입)
     providers.tsx       # Ant Design·QueryClient·AuthProvider 및 개발용 Query Devtools 주입
-    page.tsx            # 홈 — /users로 redirect
     icon.tsx            # 환경 색상 파비콘 (NEXT_PUBLIC_APP_ENV 기반, ImageResponse)
     globals.css         # 최소 글로벌 리셋 (antd가 자체 reset 제공)
     login/              # Kakao 로그인 페이지
@@ -54,6 +53,7 @@ src/
     api/dashboard/      # 대시보드 분석 지표를 서버에서 모아 주는 라우트 핸들러
     (admin)/
       layout.tsx        # 클라이언트 AuthGuard + 사이드바·헤더
+      page.tsx          # 홈 — 운영 대시보드(DashboardHome)
       users/ properties/ tenants/ contract-documents/
       payments/ notifications/ fcm/ alimtalk/ release-policies/ batch/
                         # 상세·운영 하위 라우트는 각 도메인 디렉터리 아래에 둔다
@@ -69,9 +69,15 @@ src/
     api/
       client.ts         # 공유 axios 인스턴스 (토큰 부착, 401 refresh, admin-forbidden 403 처리)
       problem.ts        # Problem Detail 에러 응답 파싱
+    form/
+      rules.ts          # 서버 문자열 길이 같은 공용 폼 검증 규칙
     format/             # 날짜·금액 표시용 순수 포맷 함수
+    navigation/         # 목록 주소의 필터·페이지·정렬과 상세에서 돌아갈 경로
     query/
       get-query-client.ts  # 환경별 QueryClient 팩토리 (TanStack App Router 패턴)
+      query-policy.ts      # 운영 목록의 재조회·재시도 정책
+      rental-identity.ts   # 건물·임차인 식별정보를 표시하는 화면의 캐시 무효화
+    table/              # 테이블 열 너비 배분과 화면 정렬
   __tests__/            # app/components/config/features/lib 구조를 따르는 Jest·Testing Library 테스트
 ```
 
