@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type Query, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OPERATIONAL_QUERY_OPTIONS } from "@/lib/query/query-policy";
+import { invalidateRentalIdentityQueries } from "@/lib/query/rental-identity";
 import {
   fetchContractDocument, fetchContractDocuments, fetchContractDocumentDraft, fetchContractDocumentFiles,
   registerContractDocument, rejectContractDocument, retryContractStorage,
@@ -15,6 +16,12 @@ export const contractDocumentKeys = {
   files: (id: string) => ["contract-documents", id, "files"] as const,
   draft: (id: string) => ["contract-documents", id, "draft"] as const,
 };
+
+// 원본 파일은 화면 진입과 명시적 새로고침에서만 다시 발급한다. 등록·반려 뒤에 다시 조회하면 원본 URL 발급 기록만
+// 늘고, 실패해 화면에 남을 때는 보던 이미지의 확대·회전이 초기화된다.
+function isContractDocumentQueryExceptFiles(query: Query) {
+  return query.queryKey[0] === "contract-documents" && query.queryKey[2] !== "files";
+}
 
 export function useContractDocument(documentId: string) {
   return useQuery({ queryKey: contractDocumentKeys.detail(documentId), queryFn: () => fetchContractDocument(documentId) });
@@ -43,14 +50,11 @@ export function useRegisterContractDocument() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ documentId, values }: { documentId: string; values: RegisterContractDocumentRequest }) => registerContractDocument(documentId, values),
-    // 등록 결과에 따라 서버가 결과 알림과 발송 대기열도 함께 만든다.
-    onSuccess: () => Promise.all([
-      queryClient.invalidateQueries({ queryKey: contractDocumentKeys.all }),
-      queryClient.invalidateQueries({ queryKey: ["tenants"] }),
-      queryClient.invalidateQueries({ queryKey: ["users"] }),
-      queryClient.invalidateQueries({ queryKey: ["properties"] }),
-      queryClient.invalidateQueries({ queryKey: ["payments"] }),
-      queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+    // 등록은 임차인·납부 이력과 함께 건물을 만들거나 고치고, 결과 알림과 발송 대기열도 만든다.
+    // 응답을 잃어도 서버에서 처리됐을 수 있으므로 실패해도 다시 조회한다.
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ predicate: isContractDocumentQueryExceptFiles }),
+      invalidateRentalIdentityQueries(queryClient),
     ]),
   });
 }
@@ -60,8 +64,9 @@ export function useRejectContractDocument() {
   return useMutation({
     mutationFn: ({ documentId, ...request }: { documentId: string } & RejectContractDocumentRequest) => rejectContractDocument(documentId, request),
     // 반려 결과에 따라 서버가 결과 알림과 발송 대기열도 함께 만든다. 발송이 무효 토큰을 지우므로 사용자 캐시도 갱신한다.
-    onSuccess: () => Promise.all([
-      queryClient.invalidateQueries({ queryKey: contractDocumentKeys.all }),
+    // 응답을 잃어도 서버에서 처리됐을 수 있으므로 실패해도 다시 조회한다.
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ predicate: isContractDocumentQueryExceptFiles }),
       queryClient.invalidateQueries({ queryKey: ["notifications"] }),
       queryClient.invalidateQueries({ queryKey: ["users"] }),
     ]),

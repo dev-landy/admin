@@ -166,6 +166,11 @@ const identityChanges: [string, (wrapper: Wrapper) => Promise<void>][] = [
     await act(() => result.current.mutateAsync(1));
     unmount();
   }],
+  ["임차인 수정", async (wrapper) => {
+    const { result, unmount } = renderHook(() => useUpdateTenant(2), { wrapper });
+    await act(() => result.current.mutateAsync({ name: "새 이름" }));
+    unmount();
+  }],
   ["임차인 삭제", async (wrapper) => {
     const { result, unmount } = renderHook(() => useDeleteTenant(), { wrapper });
     await act(() => result.current.mutateAsync(2));
@@ -177,13 +182,19 @@ test.each(identityChanges)("%s는 건물·임차인 식별정보를 표시하는
   jest.mocked(updateProperty).mockResolvedValue({ propertyId: 1, userId: 1, name: "새 이름" });
   jest.mocked(deleteProperty).mockResolvedValue(undefined);
   jest.mocked(deleteTenant).mockResolvedValue(undefined);
+  jest.mocked(updateTenant).mockResolvedValue(undefined);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   const affectedKeys = [
     ["properties", "list", {}], tenantKeys.detail(2), userKeys.detail(1), ["payments", "list"],
-    ["notifications", "list"], ["contract-documents", "list"], alimtalkKeys.list({ userId: 1 }),
+    ["notifications", "list"], ["contract-documents", "list"], ["contract-documents", "document-1", "detail"],
+    alimtalkKeys.list({ userId: 1 }),
   ];
-  const independentKeys = [alimtalkKeys.templates, ["batch", "schedules"]];
+  // 원본 파일을 다시 조회하면 보던 이미지의 확대·회전이 초기화되고, 검수 초안은 식별정보가 바뀌어도 그대로다.
+  const independentKeys = [
+    alimtalkKeys.templates, ["batch", "schedules"],
+    ["contract-documents", "document-1", "files"], ["contract-documents", "document-1", "draft"],
+  ];
   for (const key of [...affectedKeys, ...independentKeys]) client.setQueryData(key, { before: true });
 
   try {

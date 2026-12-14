@@ -18,30 +18,55 @@ function setup() {
 }
 beforeEach(() => jest.resetAllMocks());
 
-test("등록 후 계약서와 임차인·유저·건물·납부·알림 캐시를 모두 무효화한다", async () => {
+// 원본 파일을 다시 조회하면 원본 URL을 새로 발급하고 보던 이미지의 확대·회전이 초기화된다.
+const DOCUMENT_QUERY_KEYS = [
+  contractDocumentKeys.list("PENDING", 1, 20), contractDocumentKeys.detail("document-1"), contractDocumentKeys.draft("document-1"),
+];
+const FILES_KEY = contractDocumentKeys.files("document-1");
+
+test.each([false, true])("등록은 응답 유실=%s여도 원본 파일을 빼고 계약서와 건물·임차인 식별정보 캐시를 무효화한다", async (fails) => {
   const { client, wrapper } = setup();
-  const invalidate = jest.spyOn(client, "invalidateQueries");
-  const values = { ...VALUES, newProperty: { name: "새 건물", address: null } };
-  mockRegister.mockResolvedValue({ documentId: "document-1", status: "REGISTERED", tenantId: 9, uploadStatus: "COMPLETED" });
+  const affectedKeys = [
+    ...DOCUMENT_QUERY_KEYS, ["tenants", "detail", 9], ["users", "detail", 1], ["properties", "user", 1],
+    ["payments", "list"], ["notifications", "list"], ["alimtalks", "list", { userId: 1 }],
+  ];
+  const keptKeys = [FILES_KEY, ["alimtalks", "templates"]];
+  for (const key of [...affectedKeys, ...keptKeys]) client.setQueryData(key, { before: true });
+  const values = { ...VALUES, propertyId: 2, propertyUpdate: { name: "새 건물 이름", address: null } };
+  if (fails) mockRegister.mockRejectedValue(new Error("response lost"));
+  else mockRegister.mockResolvedValue({ documentId: "document-1", status: "REGISTERED", tenantId: 9, uploadStatus: "COMPLETED" });
   const { result } = renderHook(() => useRegisterContractDocument(), { wrapper });
-  await act(() => result.current.mutateAsync({ documentId: "document-1", values }));
+  await act(async () => {
+    const request = result.current.mutateAsync({ documentId: "document-1", values });
+    if (fails) await expect(request).rejects.toThrow("response lost");
+    else await request;
+  });
   expect(mockRegister).toHaveBeenCalledWith("document-1", values);
-  for (const key of ["contract-documents", "tenants", "users", "properties", "payments", "notifications"]) {
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
-  }
+  for (const key of affectedKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  for (const key of keptKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
   client.clear();
 });
 
-test.each([true, false])("반려는 notifyUser=%s를 전송하고 계약서·알림·사용자 캐시를 무효화한다", async (notifyUser) => {
+test.each([
+  [true, false],
+  [false, false],
+  [true, true],
+])("반려는 notifyUser=%s를 전송하고 응답 유실=%s여도 원본 파일을 빼고 계약서·알림·사용자 캐시를 무효화한다", async (notifyUser, fails) => {
   const { client, wrapper } = setup();
-  const invalidate = jest.spyOn(client, "invalidateQueries");
-  mockReject.mockResolvedValue({ documentId: "document-1", status: "REJECTED", uploadStatus: "COMPLETED" });
+  const affectedKeys = [...DOCUMENT_QUERY_KEYS, ["notifications", "list"], ["users", "detail", 1]];
+  const keptKeys = [FILES_KEY, ["tenants", "detail", 9]];
+  for (const key of [...affectedKeys, ...keptKeys]) client.setQueryData(key, { before: true });
+  if (fails) mockReject.mockRejectedValue(new Error("response lost"));
+  else mockReject.mockResolvedValue({ documentId: "document-1", status: "REJECTED", uploadStatus: "COMPLETED" });
   const { result } = renderHook(() => useRejectContractDocument(), { wrapper });
-  await act(() => result.current.mutateAsync({ documentId: "document-1", reason: "DUPLICATE", notifyUser }));
+  await act(async () => {
+    const request = result.current.mutateAsync({ documentId: "document-1", reason: "DUPLICATE", notifyUser });
+    if (fails) await expect(request).rejects.toThrow("response lost");
+    else await request;
+  });
   expect(mockReject).toHaveBeenCalledWith("document-1", { reason: "DUPLICATE", notifyUser });
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: contractDocumentKeys.all });
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["notifications"] });
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["users"] });
+  for (const key of affectedKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  for (const key of keptKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
   client.clear();
 });
 
