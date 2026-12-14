@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, App, Descriptions, Form, Input, InputNumber, Modal, Tag } from "antd";
+import { Alert, App, Descriptions, Form, Input, Modal, Tag } from "antd";
 import type { FormRule } from "antd";
 
 import { useUnsavedChanges } from "@/components/NavigationGuard";
 import { FormFieldGrid } from "@/components/FormFieldGrid";
 import { parseProblemDetail } from "@/lib/api/problem";
-import { maxTextLengthRule } from "@/lib/form/rules";
+import { integerTextRule, maxTextLengthRule, parseIntegerText } from "@/lib/form/rules";
 import { CHANNEL_COLOR } from "../channel";
 import { useUpdateReleasePolicy } from "../hooks";
 import type { ReleasePolicy, UpdateReleasePolicyRequest } from "../types";
@@ -17,26 +17,25 @@ const MIN_BUILD_NUMBER = 1;
 const MAX_BUILD_NUMBER = 2_147_483_647;
 const STORE_URL_MESSAGE = "http 또는 https로 시작하는 URL을 입력하세요.";
 
-function isNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
+// 빌드 번호는 입력한 원문 그대로 검증하고 저장할 때만 숫자로 바꾼다. 숫자 입력 컴포넌트는 40,9를 409로,
+// 40.9를 41로 바꾸므로, 최소 지원 빌드가 의도보다 높아져 기존 사용자가 강제 업데이트 대상이 될 수 있다.
+type ReleasePolicyFormValues = Omit<UpdateReleasePolicyRequest, "latestBuildNumber" | "minSupportedBuildNumber"> & {
+  latestBuildNumber: string;
+  minSupportedBuildNumber: string;
+};
+
+function parseBuildNumber(value: unknown): number | undefined {
+  return parseIntegerText(value, MIN_BUILD_NUMBER, MAX_BUILD_NUMBER);
 }
 
-// 빌드 번호 제약을 입력 아래 표시하고 같은 제약을 규칙으로도 막는다.
-// 범위를 벗어나거나 소수인 값은 입력한 그대로 두고 저장 전에 거절한다. blur 때 값을 다듬으면
-// 최소 지원 빌드 40.9가 41로 저장되어 빌드 40 사용자가 강제 업데이트 대상이 된다.
 function buildNumberRules(requiredMessage: string): FormRule[] {
   return [
     { required: true, message: requiredMessage },
-    {
-      type: "integer",
-      min: MIN_BUILD_NUMBER,
-      message: `${MIN_BUILD_NUMBER} 이상의 정수를 입력하세요.`,
-    },
-    {
-      type: "number",
-      max: MAX_BUILD_NUMBER,
-      message: `${MAX_BUILD_NUMBER.toLocaleString("ko-KR")} 이하의 정수를 입력하세요.`,
-    },
+    integerTextRule(
+      MIN_BUILD_NUMBER,
+      MAX_BUILD_NUMBER,
+      `${MIN_BUILD_NUMBER}~${MAX_BUILD_NUMBER.toLocaleString("ko-KR")} 사이의 정수를 입력하세요.`,
+    ),
   ];
 }
 
@@ -44,11 +43,11 @@ function textRules(requiredMessage: string): FormRule[] {
   return [{ required: true, whitespace: true, message: requiredMessage }, maxTextLengthRule];
 }
 
-function toFormValues(policy: ReleasePolicy): UpdateReleasePolicyRequest {
+function toFormValues(policy: ReleasePolicy): ReleasePolicyFormValues {
   return {
-    latestBuildNumber: policy.latestBuildNumber,
+    latestBuildNumber: String(policy.latestBuildNumber),
     latestVersion: policy.latestVersion,
-    minSupportedBuildNumber: policy.minSupportedBuildNumber,
+    minSupportedBuildNumber: String(policy.minSupportedBuildNumber),
     storeUrl: policy.storeUrl,
     forceUpdateTitle: policy.forceUpdateTitle,
     forceUpdateMessage: policy.forceUpdateMessage,
@@ -64,12 +63,12 @@ export function ReleasePolicyEditModal(props: Props) {
 }
 
 function ReleasePolicyEditor({ policy, onClose }: Props) {
-  const [form] = Form.useForm<UpdateReleasePolicyRequest>();
+  const [form] = Form.useForm<ReleasePolicyFormValues>();
   const { notification, modal } = App.useApp();
   const { mutate: update, isPending } = useUpdateReleasePolicy();
 
   const [initialValues] = useState(() => policy ? toFormValues(policy) : null);
-  const watched: Partial<UpdateReleasePolicyRequest> | undefined = Form.useWatch([], form);
+  const watched: Partial<ReleasePolicyFormValues> | undefined = Form.useWatch([], form);
   const closeConfirmation = useRef<{ token: object; destroy: () => void } | null>(null);
   const currentSession = useRef(false);
   useEffect(() => {
@@ -90,9 +89,9 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
   const hasUnsavedInput = useCallback(() => {
     if (!policy || !initialValues) return false;
     const draft = { ...initialValues, ...form.getFieldsValue(true) };
-    return Object.entries(initialValues).some(([key, value]) => draft[key as keyof UpdateReleasePolicyRequest] !== value);
+    return Object.entries(initialValues).some(([key, value]) => draft[key as keyof ReleasePolicyFormValues] !== value);
   }, [policy, form, initialValues]);
-  const isDirty = initialValues !== null && watched !== undefined && Object.entries(initialValues).some(([key, value]) => watched[key as keyof UpdateReleasePolicyRequest] !== value);
+  const isDirty = initialValues !== null && watched !== undefined && Object.entries(initialValues).some(([key, value]) => watched[key as keyof ReleasePolicyFormValues] !== value);
   const clearUnsavedChanges = useUnsavedChanges(policy !== null && isDirty, hasUnsavedInput);
 
   function handleClose() {
@@ -125,10 +124,12 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
     closeConfirmation.current = { token, destroy: confirmation.destroy };
   }
 
-  function handleSubmit(values: UpdateReleasePolicyRequest) {
-    if (!policy || isPending) return;
+  function handleSubmit(values: ReleasePolicyFormValues) {
+    const latestBuildNumber = parseBuildNumber(values.latestBuildNumber);
+    const minSupportedBuildNumber = parseBuildNumber(values.minSupportedBuildNumber);
+    if (!policy || isPending || latestBuildNumber === undefined || minSupportedBuildNumber === undefined) return;
     update(
-      { appReleasePolicyId: policy.appReleasePolicyId, body: values },
+      { appReleasePolicyId: policy.appReleasePolicyId, body: { ...values, latestBuildNumber, minSupportedBuildNumber } },
       {
         onSuccess: () => {
           if (!currentSession.current) return;
@@ -211,7 +212,7 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
                     name="latestBuildNumber"
                     rules={buildNumberRules("최신 빌드 번호를 입력하세요.")}
                   >
-                    <InputNumber style={{ width: "100%" }} />
+                    <Input inputMode="numeric" autoComplete="off" />
                   </Form.Item>
                   <Form.Item
                     label="최소 지원 빌드 번호"
@@ -221,9 +222,10 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
                     rules={[
                       ...buildNumberRules("최소 지원 빌드 번호를 입력하세요."),
                       ({ getFieldValue }) => ({
-                        validator: (_rule, value) => {
-                          const latest: unknown = getFieldValue("latestBuildNumber");
-                          if (!isNumber(value) || !isNumber(latest) || value <= latest) {
+                        validator: (_rule, value: unknown) => {
+                          const minimum = parseBuildNumber(value);
+                          const latest = parseBuildNumber(getFieldValue("latestBuildNumber"));
+                          if (minimum === undefined || latest === undefined || minimum <= latest) {
                             return Promise.resolve();
                           }
                           return Promise.reject(
@@ -233,7 +235,7 @@ function ReleasePolicyEditor({ policy, onClose }: Props) {
                       }),
                     ]}
                   >
-                    <InputNumber style={{ width: "100%" }} />
+                    <Input inputMode="numeric" autoComplete="off" />
                   </Form.Item>
               </FormFieldGrid>
             </div>

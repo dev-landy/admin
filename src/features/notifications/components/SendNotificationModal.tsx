@@ -1,9 +1,9 @@
 "use client";
 
-import { App, Form, Input, InputNumber, Modal, Typography } from "antd";
+import { App, Form, Input, Modal, Typography } from "antd";
 
 import { parseProblemDetail } from "@/lib/api/problem";
-import { maxTextLengthRule } from "@/lib/form/rules";
+import { integerTextRule, maxTextLengthRule, parseIntegerText } from "@/lib/form/rules";
 import { useSendCustomNotification } from "../hooks";
 import type { SendCustomNotificationResponse } from "../types";
 
@@ -11,7 +11,7 @@ const { Text } = Typography;
 
 type Props = { open: boolean; onClose: () => void };
 
-type FormValues = { userId: number; title: string; body: string };
+type FormValues = { userId: string; title: string; body: string };
 
 type SendFeedback = {
   level: "success" | "warning";
@@ -97,7 +97,9 @@ export function SendNotificationModal({ open, onClose }: Props) {
   function handleOk() {
     if (isPending) return;
     form.validateFields().then((values) => {
-      send(values, {
+      const userId = parseIntegerText(values.userId, 1, Number.MAX_SAFE_INTEGER);
+      if (userId === undefined) return;
+      send({ ...values, userId }, {
         onSuccess: (res: SendCustomNotificationResponse) => {
           const { level, ...args } = toFeedback(res);
           notification[level](args);
@@ -143,16 +145,16 @@ export function SendNotificationModal({ open, onClose }: Props) {
     >
       <Typography.Paragraph type="secondary">입력한 유저에게 인앱 알림을 저장하고 활성 기기로 푸시를 발송합니다.</Typography.Paragraph>
       <Form name="send-custom-notification" form={form} layout="vertical" disabled={isPending} style={{ marginTop: 16 }}>
-        {/* 입력한 ID를 그대로 두고 발송 전에 확인한다. blur 때 값을 다듬으면 0은 1, 12.6은 13이 되어 다른 유저에게 발송된다. */}
+        {/* 입력한 원문을 그대로 검증한다. 숫자 입력 컴포넌트는 12,6을 126으로, 12.6을 13으로 바꿔 다른 유저에게 발송되게 한다. */}
         <Form.Item
           label="유저 ID"
           name="userId"
           rules={[
             { required: true, message: "유저 ID를 입력하세요." },
-            { type: "integer", min: 1, max: Number.MAX_SAFE_INTEGER, message: "1 이상의 정수 ID를 입력하세요." },
+            integerTextRule(1, Number.MAX_SAFE_INTEGER, "1 이상의 정수 ID를 입력하세요."),
           ]}
         >
-          <InputNumber style={{ width: "100%" }} placeholder="12" />
+          <Input inputMode="numeric" autoComplete="off" placeholder="12" />
         </Form.Item>
         <Form.Item
           label="제목"

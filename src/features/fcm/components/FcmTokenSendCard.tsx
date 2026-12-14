@@ -3,7 +3,7 @@
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Pagination, Select, Space, Tooltip, Typography } from "antd";
+import { Alert, App, Button, Card, Form, Input, Modal, Pagination, Select, Space, Tooltip, Typography } from "antd";
 
 import { UserLookupSelect } from "@/components/EntityLookupSelect";
 import { EntityCell } from "@/components/EntityCell";
@@ -15,7 +15,7 @@ import type { FcmToken } from "@/features/users/types";
 import { formatDateTime } from "@/lib/format/date";
 import { optionalPositiveInteger } from "@/lib/navigation/listParams";
 import { parseProblemDetail } from "@/lib/api/problem";
-import { maxTextLengthRule } from "@/lib/form/rules";
+import { integerTextRule, maxTextLengthRule, parseIntegerText } from "@/lib/form/rules";
 import { FCM_FAILED_PROBLEM_TYPE, FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "../api";
 import { useSendToToken } from "../hooks";
 import styles from "./FcmTokenSendCard.module.css";
@@ -44,7 +44,7 @@ export function FcmTokenSendCard() {
   const { notification } = App.useApp();
   const { mutateAsync: send, isPending } = useSendToToken();
   const [form] = Form.useForm<FormValues>();
-  const [idForm] = Form.useForm<{ fcmTokenId: number }>();
+  const [idForm] = Form.useForm<{ fcmTokenId: string }>();
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   if (confirmation && (confirmation.userId !== selection.userId || confirmation.token.fcmTokenId !== selection.tokenId)) setConfirmation(null);
   const [sending, setSending] = useState(false);
@@ -84,8 +84,9 @@ export function FcmTokenSendCard() {
     setSelection({ ...selection, tokenId });
     writeTarget(selection.userId, tokenId);
   }
-  function findToken({ fcmTokenId }: { fcmTokenId: number }) {
-    if (locked || selection.userId === undefined) return;
+  function findToken(values: { fcmTokenId: string }) {
+    const fcmTokenId = parseIntegerText(values.fcmTokenId, 1, Number.MAX_SAFE_INTEGER);
+    if (locked || selection.userId === undefined || fcmTokenId === undefined) return;
     setSelection({ ...selection, tokenId: fcmTokenId, exactId: fcmTokenId, page: 1 });
     writeTarget(selection.userId, fcmTokenId);
   }
@@ -159,7 +160,8 @@ export function FcmTokenSendCard() {
             ? cloneElement(node, { "aria-label": type === "prev" ? "등록 기기 이전 페이지" : "등록 기기 다음 페이지" }) : node} onChange={(page) => { setSelection({ ...selection, page, tokenId: undefined }); writeTarget(selection.userId); }} />}
         <Form form={idForm} name="fcm-token-id-lookup" layout="vertical" onFinish={findToken} disabled={locked || selection.userId === undefined}>
           <FilterMore label="토큰 ID 직접 조회">
-            <Form.Item name="fcmTokenId" label="FCM 토큰 ID" rules={[{ required: true, message: "토큰 ID를 입력하세요." }, { type: "integer", min: 1, message: "1 이상의 정수 ID를 입력하세요." }]}><InputNumber min={1} precision={0} style={{ width: "100%" }} /></Form.Item>
+            {/* 입력한 원문을 그대로 검증한다. 숫자 입력 컴포넌트는 11.6을 12로 바꿔 다른 토큰을 조회하게 한다. */}
+            <Form.Item name="fcmTokenId" label="FCM 토큰 ID" rules={[{ required: true, message: "토큰 ID를 입력하세요." }, integerTextRule(1, Number.MAX_SAFE_INTEGER, "1 이상의 정수 ID를 입력하세요.")]}><Input inputMode="numeric" autoComplete="off" /></Form.Item>
             <FilterActions><Space wrap><Button htmlType="submit">이 유저의 토큰 확인</Button><Button onClick={showAllTokens}>전체 등록 기기</Button></Space></FilterActions>
           </FilterMore>
         </Form>

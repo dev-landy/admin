@@ -139,6 +139,21 @@ test("확인 뒤 토큰이 다른 유저의 기기가 되어 거절되면 이유
   expect(mockSend).toHaveBeenCalledTimes(1);
 });
 
+test.each(["11.6", "1,2", "1e1"])("토큰 ID %s는 다른 ID로 바꿔 조회하지 않고 거절한다", async (value) => {
+  mockSearch = "userId=77";
+  renderFcmPage();
+  await waitFor(() => expect(mockFetchTokens).toHaveBeenCalledWith(77, { fcmTokenId: undefined, page: 1, size: 20 }));
+  fireEvent.click(screen.getByText(/^토큰 ID 직접 조회 (펼치기|접기)$/, { selector: "summary" }));
+  await waitFor(() => expect(screen.getByLabelText("FCM 토큰 ID")).toBeVisible());
+  const input = screen.getByLabelText("FCM 토큰 ID");
+  fireEvent.change(input, { target: { value } });
+  fireEvent.blur(input);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "이 유저의 토큰 확인" })); });
+  expect(await screen.findByText("1 이상의 정수 ID를 입력하세요.")).toBeVisible();
+  expect(input).toHaveValue(value);
+  expect(mockFetchTokens).not.toHaveBeenCalledWith(77, expect.objectContaining({ fcmTokenId: expect.any(Number) }));
+});
+
 test("URL의 토큰 ID도 선택한 유저의 등록 목록에서 확인하고 미등록 ID는 발송하지 않는다", async () => {
   mockSearch = "userId=77&fcmTokenId=999&returnTo=%2Fusers%2F77";
   renderFcmPage();
