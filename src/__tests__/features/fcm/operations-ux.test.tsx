@@ -366,14 +366,17 @@ test("FCM 테스트 화면에서 보낸 발송의 응답 전에 유저 상세로
   await act(async () => { fireEvent.click(within(confirm).getByRole("button", { name: "발송" })); });
   await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
 
-  view.rerender(adminPage(view.client, <FcmTestSendModal open userId={77} fcmTokenId={12} onClose={jest.fn()} />));
+  const onClose = jest.fn();
+  view.rerender(adminPage(view.client, <FcmTestSendModal open userId={77} fcmTokenId={12} onClose={onClose} />));
   const dialog = await screen.findByRole("dialog", { name: "FCM 테스트 발송 (토큰 #12)" });
   expect(within(dialog).getByText("이전 발송의 응답을 기다리는 중입니다. 결과를 받으면 보낼 수 있습니다.")).toBeInTheDocument();
   fireEvent.change(within(dialog).getByLabelText("제목"), { target: { value: "테스트" } });
   fireEvent.change(within(dialog).getByLabelText("내용"), { target: { value: "본문" } });
   await act(async () => { fireEvent.submit(within(dialog).getByLabelText("제목").closest("form")!); });
   expect(mockSend).toHaveBeenCalledTimes(1);
-  expect(within(dialog).getByRole("button", { name: "취소" })).toBeEnabled();
+  // 다른 화면의 발송을 기다리는 동안에도 이 창은 닫을 수 있다.
+  fireEvent.click(within(dialog).getByRole("button", { name: "취소" }));
+  expect(onClose).toHaveBeenCalledTimes(1);
 
   await act(async () => { finishSend(); });
   expect(await within(dialog).findByText("이전 발송을 완료했습니다.")).toBeInTheDocument();

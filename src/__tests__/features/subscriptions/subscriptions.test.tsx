@@ -197,26 +197,31 @@ test("화면 조회 자체는 재확인을 요청하지 않고 명시 동작은 
   expect(fetchSubscription.mock.calls.length).toBeGreaterThan(1);
 });
 
-// 상태마다 서버가 남기는 요청·반영 차수와 실패 횟수다. 다시 처리할 예정이 없는 상태도 마지막 다음 시도 시각은 남는다.
+// 상태마다 서버가 남기는 요청·반영 차수와 실패 횟수, 최근 성공 시각이다. 성공하면 다음 시도 시각도 그 성공 시각으로
+// 남고, 다시 처리할 예정이 없는 상태도 마지막 다음 시도 시각은 남는다.
+const PREVIOUS_SUCCESS_AT = "2026-10-04T00:00:00Z";
+const NEXT_ATTEMPT_AT = "2026-10-05T00:00:00Z";
 test.each([
-  ["PENDING", { requestedGeneration: 2, appliedGeneration: 1, attempts: 0 }, true, ""],
-  ["RETRY", { requestedGeneration: 2, appliedGeneration: 1, attempts: 1 }, true, ""],
-  ["PROCESSING", { requestedGeneration: 2, appliedGeneration: 1, attempts: 1 }, false, "처리 중"],
-  ["SUCCEEDED", { requestedGeneration: 2, appliedGeneration: 2, attempts: 0 }, false, "예정 없음"],
-  ["DEAD", { requestedGeneration: 2, appliedGeneration: 1, attempts: 8 }, false, "예정 없음"],
-  ["STOPPED", { requestedGeneration: 2, appliedGeneration: 1, attempts: 1 }, false, "예정 없음"],
+  ["PENDING", { requestedGeneration: 2, appliedGeneration: 1, attempts: 0, lastSuccessAt: PREVIOUS_SUCCESS_AT }, true, ""],
+  ["RETRY", { requestedGeneration: 2, appliedGeneration: 1, attempts: 1, lastSuccessAt: PREVIOUS_SUCCESS_AT }, true, ""],
+  ["PROCESSING", { requestedGeneration: 2, appliedGeneration: 1, attempts: 1, lastSuccessAt: PREVIOUS_SUCCESS_AT }, false, "처리 중"],
+  ["SUCCEEDED", { requestedGeneration: 2, appliedGeneration: 2, attempts: 0, lastSuccessAt: NEXT_ATTEMPT_AT }, false, "예정 없음"],
+  ["DEAD", { requestedGeneration: 2, appliedGeneration: 1, attempts: 8, lastSuccessAt: PREVIOUS_SUCCESS_AT }, false, "예정 없음"],
+  ["STOPPED", { requestedGeneration: 2, appliedGeneration: 1, attempts: 1, lastSuccessAt: PREVIOUS_SUCCESS_AT }, false, "예정 없음"],
 ] as const)("스토어 동기화가 %s이면 서버가 그 시각에 다시 처리할 때만 다음 시도 시각을 보여 준다", async (state, progress, scheduled, label) => {
-  const nextAttemptAt = "2026-10-05T00:00:00Z";
-  fetchSubscription.mockResolvedValue(detail({ syncStatuses: [{ environment: "PRODUCTION", state, ...progress, nextAttemptAt }] }));
+  fetchSubscription.mockResolvedValue(detail({ syncStatuses: [{ environment: "PRODUCTION", state, ...progress, nextAttemptAt: NEXT_ATTEMPT_AT }] }));
   mountTab();
   await screen.findByText("Pro 이용 중");
   fireEvent.click(screen.getByText("스토어 동기화 상태"));
   const card = (await screen.findByText(`운영 · ${state}`)).closest(".ant-card") as HTMLElement;
-  if (scheduled) expect(within(card).getByText(formatSubscriptionTime(nextAttemptAt))).toBeInTheDocument();
+  const nextAttempt = within(card).getByText("다음 시도 (한국 시간)").closest(".ant-descriptions-item") as HTMLElement;
+  if (scheduled) expect(within(nextAttempt).getByText(formatSubscriptionTime(NEXT_ATTEMPT_AT))).toBeInTheDocument();
   else {
-    expect(within(card).getByText(label)).toBeInTheDocument();
-    expect(within(card).queryByText(formatSubscriptionTime(nextAttemptAt))).not.toBeInTheDocument();
+    expect(within(nextAttempt).getByText(label)).toBeInTheDocument();
+    expect(within(nextAttempt).queryByText(formatSubscriptionTime(NEXT_ATTEMPT_AT))).not.toBeInTheDocument();
   }
+  const lastSuccess = within(card).getByText("최근 성공 (한국 시간)").closest(".ant-descriptions-item") as HTMLElement;
+  expect(within(lastSuccess).getByText(formatSubscriptionTime(progress.lastSuccessAt))).toBeInTheDocument();
 });
 
 test("회수 이력에서도 스토어 취소 동작을 제공하지 않는다", async () => {

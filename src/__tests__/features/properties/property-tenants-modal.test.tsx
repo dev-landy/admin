@@ -4,40 +4,42 @@ import { useState } from "react";
 import { App, ConfigProvider } from "antd";
 
 import { PropertyTenantsModal } from "@/features/properties/components/PropertyTenantsModal";
+import type { PropertyTenant } from "@/features/properties/types";
 
 const mockTenantQuery = jest.fn();
 let mockViewport = "wide";
 jest.mock("@/components/useAdminViewport", () => ({ useAdminViewport: () => mockViewport }));
 beforeEach(() => { mockViewport = "wide"; mockTenantQuery.mockClear(); });
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+// 건물 임차인 목록 응답의 한 행이다. 일시납 계약이라 임대료는 계약 기간 총액이다.
+const mockTenant = {
+  tenantId: 1,
+  userId: 2,
+  propertyId: 3,
+  name: "홍길동",
+  roomNumber: 101,
+  phone: "010-0000-0000",
+  contractType: "ROOM",
+  parkingEnabled: true,
+  vehicleNumber: null,
+  rentPrice: 500_000,
+  maintenanceFee: 0,
+  depositAmount: 10_000_000,
+  paymentDay: 25,
+  billingTiming: "PREPAID",
+  rentChargeFrequency: "ONE_TIME",
+  startDate: "2026-07-01",
+  endDate: "2027-06-30",
+  notifyEnabled: true,
+  dueAlimtalkEnabled: false,
+} satisfies PropertyTenant;
 jest.mock("@/features/properties/hooks", () => ({
-  usePropertyTenants: (...args: unknown[]) => { mockTenantQuery(...args); return ({
-    data: {
-      tenants: [
-        {
-          tenantId: 1,
-          userId: 2,
-          propertyId: 3,
-          name: "홍길동",
-          roomNumber: 101,
-          phone: "010-0000-0000",
-          rentPrice: 500_000,
-          depositAmount: 10_000_000,
-          paymentDay: 25,
-          billingTiming: "PREPAID",
-          rentChargeFrequency: "ONE_TIME",
-          startDate: "2026-07-01",
-          endDate: "2027-06-30",
-          notifyEnabled: true,
-        },
-      ],
-      page: 1,
-      size: 20,
-      totalElements: 1,
-    },
-    isLoading: false,
-  }); },
+  usePropertyTenants: (...args: unknown[]) => {
+    mockTenantQuery(...args);
+    return { data: { tenants: [mockTenant], page: 1, size: 20, totalElements: 1 }, isLoading: false };
+  },
 }));
+
 
 test("건물 소속 임차인의 납부 조건과 계약 시작일을 표시한다", async () => {
   render(
@@ -51,9 +53,14 @@ test("건물 소속 임차인의 납부 조건과 계약 시작일을 표시한�
   expect(screen.getByRole("columnheader", { name: "임대료·납부 조건" })).toBeInTheDocument();
   expect(screen.getByText("선불 · 시작월 25일 기준")).toBeInTheDocument();
   expect(screen.getByText("계약기간 일시납 · 총 50만원")).toBeInTheDocument();
+  expect(screen.getByText("월 관리비 0만원")).toBeInTheDocument();
   expect(screen.getByText("보증금 1,000만원")).toBeInTheDocument();
   expect(screen.getByRole("columnheader", { name: "계약" })).toBeInTheDocument();
   expect(screen.getByText(/2026-07-01 → 2027-06-30/)).toBeInTheDocument();
+  expect(screen.getByText("주차 포함")).toBeInTheDocument();
+  const notifications = screen.getByText("세입자 알림톡").closest(".admin-cell-stack") as HTMLElement;
+  expect(within(notifications).getByText("켜짐")).toBeInTheDocument();
+  expect(within(notifications).getByText("미수신")).toBeInTheDocument();
   await waitFor(() => expect(screen.getByText("호실 101 · 임차인 전화 010-0000-0000")).toBeVisible());
 });
 
