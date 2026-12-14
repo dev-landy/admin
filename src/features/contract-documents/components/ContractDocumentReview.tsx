@@ -254,7 +254,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
               const field = input.closest("[data-tenant-date-field]")?.getAttribute("data-tenant-date-field");
               if (field === "startDate" || field === "endDate") dateInputs.current.set(field, input);
             }}>
-            <TenantInfoFormFields form={form} contractTypeEditable={isPendingReview} billingTimingEditable={isPendingReview} rentChargeFrequencyEditable={isPendingReview} skipAuxiliaryTabStops />
+            <TenantInfoFormFields form={form} purpose={isPendingReview ? "register" : "update"} contractTypeEditable={isPendingReview} billingTimingEditable={isPendingReview} rentChargeFrequencyEditable={isPendingReview} skipAuxiliaryTabStops />
             {isPendingReview ? <ContractDocumentActions ref={actionBarRef}>
               <RowActions subject="계약서 등록" primary={<Tooltip title={submitDisabledReason}>
                 {/* 비활성 버튼은 포인터 이벤트를 받지 않으므로 감싼 요소에서 툴팁을 연다. */}

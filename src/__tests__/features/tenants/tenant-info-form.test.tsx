@@ -55,8 +55,10 @@ function TestForm({
   onValuesChange,
   onFormReady,
   disabled = false,
+  purpose = "register",
 }: {
   onFinish: (values: TenantInfoFormValues) => void;
+  purpose?: "register" | "update";
   billingTimingEditable?: boolean;
   rentChargeFrequencyEditable?: boolean;
   initialRentChargeFrequency?: RentChargeFrequency;
@@ -96,6 +98,7 @@ function TestForm({
     >
       <TenantInfoFormFields
         form={form}
+        purpose={purpose}
         contractTypeEditable={contractTypeEditable}
         billingTimingEditable={billingTimingEditable}
         rentChargeFrequencyEditable={rentChargeFrequencyEditable}
@@ -1218,4 +1221,62 @@ test("기존 종료일과 직접 입력한 종료일에서 연장하고 시작�
     fireEvent.click(screen.getByRole("button", { name: "1년 연장" }));
   });
   expect(screen.getByLabelText("계약 종료일")).toHaveValue("2028-12-31");
+});
+
+describe("서버 입력 규칙", () => {
+  test.each(["35", "3.5", "0"])("납부일 %s는 다른 날로 바꾸지 않고 저장 전에 거절한다", async (value) => {
+    const onFinish = jest.fn();
+    render(<TestForm onFinish={onFinish} />);
+    const paymentDay = screen.getByLabelText("납부일");
+    fireEvent.change(paymentDay, { target: { value } });
+    fireEvent.blur(paymentDay);
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("1~31 사이의 날짜만 가능합니다.")).toBeInTheDocument();
+    expect(paymentDay).toHaveValue(value);
+    expect(onFinish).not.toHaveBeenCalled();
+  });
+
+  test("임대료는 단독으로도 관리비와 합쳐서도 1,000억 원을 넘으면 저장하지 않는다", async () => {
+    const onFinish = jest.fn();
+    const { unmount } = render(<TestForm onFinish={onFinish} initialValues={{ rentManwon: 10_000_001, maintenanceFeeManwon: 0 }} />);
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("1,000억 원 이하로 입력해 주세요.")).toBeInTheDocument();
+    unmount();
+
+    render(<TestForm onFinish={onFinish} initialValues={{ rentManwon: 9_000_000, maintenanceFeeManwon: 1_000_001 }} />);
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("임대료와 관리비의 합은 1,000억 원 이하여야 합니다.")).toBeInTheDocument();
+    expect(onFinish).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["register", false],
+    ["update", true],
+  ] as const)("%s 폼의 보증금 1,000억 원 초과 허용 여부는 서버 규칙을 따른다", async (purpose, accepted) => {
+    const onFinish = jest.fn();
+    render(<TestForm onFinish={onFinish} purpose={purpose} initialValues={{ depositManwon: 10_000_001 }} />);
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    if (accepted) await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+    else {
+      expect(await screen.findByText("1,000억 원 이하로 입력해 주세요.")).toBeInTheDocument();
+      expect(onFinish).not.toHaveBeenCalled();
+    }
+  });
+
+  test("세입자 이름은 등록에서 100자, 수정에서 255자(코드 포인트)까지 받는다", async () => {
+    const onFinish = jest.fn();
+    const { unmount } = render(<TestForm onFinish={onFinish} />);
+    expect(screen.getByLabelText("세입자 이름")).toHaveAttribute("maxlength", "100");
+    unmount();
+
+    render(<TestForm onFinish={onFinish} purpose="update" />);
+    const name = screen.getByLabelText("세입자 이름");
+    fireEvent.change(name, { target: { value: "가".repeat(256) } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("세입자 이름은 255자 이하로 입력해 주세요.")).toBeInTheDocument();
+    expect(onFinish).not.toHaveBeenCalled();
+    fireEvent.change(name, { target: { value: "😀".repeat(255) } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
+  });
 });

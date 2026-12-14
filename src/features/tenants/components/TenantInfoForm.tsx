@@ -14,7 +14,7 @@ import {
   theme,
   Tooltip,
 } from "antd";
-import type { DatePickerProps, FormInstance, InputNumberProps, InputProps, InputRef } from "antd";
+import type { DatePickerProps, FormInstance, FormRule, InputNumberProps, InputProps, InputRef } from "antd";
 import { CalendarOutlined, CloseCircleFilled } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import dayjsGenerateConfig from "@rc-component/picker/generate/dayjs";
@@ -130,6 +130,35 @@ type TenantInfoSourceValues = Omit<
 function toWon(manwon: number | null | undefined): number | null {
   return manwon === null || manwon === undefined ? null : Math.round(manwon * 10_000);
 }
+
+// 서버의 금액 상한이다. 임대료·관리비는 각각과 합계에, 보증금은 계약서 등록에만 적용한다.
+const MAX_AMOUNT_WON = 100_000_000_000;
+// 계약서 등록은 세입자 이름을 100자(UTF-16 단위), 임차인 수정은 255자(코드 포인트)까지 받는다.
+const REGISTER_NAME_MAX_LENGTH = 100;
+const UPDATE_NAME_MAX_CODE_POINTS = 255;
+
+const maxAmountRule: FormRule = {
+  validator: (_rule, manwon: unknown) => typeof manwon !== "number" || (toWon(manwon) ?? 0) <= MAX_AMOUNT_WON
+    ? Promise.resolve()
+    : Promise.reject(new Error("1,000억 원 이하로 입력해 주세요.")),
+};
+
+const rentWithMaintenanceRule: FormRule = ({ getFieldValue }) => ({
+  validator: (_rule, rentManwon: unknown) => {
+    const maintenanceManwon: unknown = getFieldValue("maintenanceFeeManwon");
+    if (typeof rentManwon !== "number") return Promise.resolve();
+    const total = (toWon(rentManwon) ?? 0) + (typeof maintenanceManwon === "number" ? toWon(maintenanceManwon) ?? 0 : 0);
+    return total <= MAX_AMOUNT_WON
+      ? Promise.resolve()
+      : Promise.reject(new Error("임대료와 관리비의 합은 1,000억 원 이하여야 합니다."));
+  },
+});
+
+const updateNameLengthRule: FormRule = {
+  validator: (_rule, name: unknown) => typeof name !== "string" || [...name].length <= UPDATE_NAME_MAX_CODE_POINTS
+    ? Promise.resolve()
+    : Promise.reject(new Error(`세입자 이름은 ${UPDATE_NAME_MAX_CODE_POINTS}자 이하로 입력해 주세요.`)),
+};
 
 function groupMoneyDigits(text: string): string {
   return text.replaceAll(",", "").replace(/^[+-]?\d+/, (integer) => integer.replace(/\B(?=(\d{3})+$)/g, ","));
@@ -461,12 +490,15 @@ function BillingScheduleInput({
 
 export function TenantInfoFormFields({
   form,
+  purpose,
   contractTypeEditable = false,
   billingTimingEditable,
   rentChargeFrequencyEditable,
   skipAuxiliaryTabStops = false,
 }: {
   form: FormInstance<TenantInfoFormValues>;
+  /** 계약서로 임차인을 등록하는지 기존 임차인을 수정하는지에 따라 서버의 입력 규칙이 다르다. */
+  purpose: "register" | "update";
   contractTypeEditable?: boolean;
   billingTimingEditable: boolean;
   rentChargeFrequencyEditable: boolean;
@@ -582,7 +614,10 @@ export function TenantInfoFormFields({
           <Form.Item
             label="보증금"
             name="depositManwon"
-            rules={[{ type: "number", min: 0, message: "보증금은 0 이상이어야 합니다." }]}
+            rules={[
+              { type: "number", min: 0, message: "보증금은 0 이상이어야 합니다." },
+              ...(purpose === "register" ? [maxAmountRule] : []),
+            ]}
           >
             <MoneyInputWithUnit min={0} label="보증금" placeholder="0" />
           </Form.Item>
@@ -591,7 +626,8 @@ export function TenantInfoFormFields({
           <Form.Item
             label={rentLabel}
             name="rentManwon"
-            rules={[{ type: "number", min: 0, message: "임대료는 0 이상이어야 합니다." }]}
+            dependencies={["maintenanceFeeManwon"]}
+            rules={[{ type: "number", min: 0, message: "임대료는 0 이상이어야 합니다." }, maxAmountRule, rentWithMaintenanceRule]}
           >
             <MoneyInputWithUnit
               label={rentLabel}
@@ -629,7 +665,7 @@ export function TenantInfoFormFields({
           <Form.Item
             label="월 관리비"
             name="maintenanceFeeManwon"
-            rules={[{ type: "number", min: 0, message: "관리비는 0 이상이어야 합니다." }]}
+            rules={[{ type: "number", min: 0, message: "관리비는 0 이상이어야 합니다." }, maxAmountRule]}
           >
             <MoneyInputWithUnit min={0} label="월 관리비" placeholder="0" />
           </Form.Item>
@@ -640,12 +676,11 @@ export function TenantInfoFormFields({
             name="paymentDay"
             rules={[
               { required: true, message: "납부일을 입력해 주세요." },
-              { type: "number", min: 1, max: 31, message: "1~31 사이의 날짜만 가능합니다." },
+              // 입력한 날짜를 그대로 두고 거절한다. blur 때 다듬으면 35일이 31일, 3.5일이 다른 날로 저장된다.
+              { type: "integer", min: 1, max: 31, message: "1~31 사이의 날짜만 가능합니다." },
             ]}
           >
             <BillingScheduleInput
-              min={1}
-              max={31}
               placeholder="25"
               billingTimingEditable={billingTimingEditable}
               billingTimingTabIndex={auxiliaryTabIndex}
@@ -735,9 +770,12 @@ export function TenantInfoFormFields({
           <Form.Item
             label="세입자 이름"
             name="name"
-            rules={[{ required: true, whitespace: true, message: "세입자 이름을 입력해 주세요." }]}
+            rules={[
+              { required: true, whitespace: true, message: "세입자 이름을 입력해 주세요." },
+              ...(purpose === "update" ? [updateNameLengthRule] : []),
+            ]}
           >
-            <Input maxLength={100} placeholder="홍길동" />
+            <Input maxLength={purpose === "register" ? REGISTER_NAME_MAX_LENGTH : undefined} placeholder="홍길동" />
           </Form.Item>
         </div>
         <div data-field="phone">

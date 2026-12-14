@@ -153,6 +153,7 @@ export function TenantEditDrawer({ tenant, open, onClose, queryError }: Props) {
       >
         <TenantInfoFormFields
           form={form}
+          purpose="update"
           billingTimingEditable={false}
           rentChargeFrequencyEditable={false}
         />
