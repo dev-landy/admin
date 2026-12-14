@@ -58,7 +58,7 @@ export function OutboxTable({ sortControl, returnPath: sourceReturnPath, data, l
     inFlight.current.add(id);
     setPendingIds(new Set(inFlight.current));
     try {
-      // The hook awaits its settled list refresh, so another attempt cannot race it.
+      // 훅이 목록 재조회가 끝날 때까지 기다리므로 다음 시도와 겹치지 않는다.
       await requeue(id);
       notification.success({ title: "재시도 큐에 추가되었습니다.", description: "즉시 발송하려면 수동 Dispatch를 실행하세요. 대상일이 지난 예약 알림은 다시 건너뜁니다." });
     } catch (error) {

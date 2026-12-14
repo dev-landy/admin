@@ -60,8 +60,8 @@ export function PagedTable<T extends object>({
     dialogs.current.set(key, dialog);
     return () => { if (dialogs.current.get(key) === dialog) dialogs.current.delete(key); };
   }, []);
-  // A display-mode change must not dismiss an in-flight confirmation. The
-  // collection, rather than its card/row renderer, owns the dialog lifetime.
+  // 표시 방식이 바뀌어도 진행 중인 확인 창이 닫히면 안 되므로, 카드·행 렌더러가 아니라
+  // 목록이 확인 창의 수명을 가진다.
   useEffect(() => {
     if (loading) return;
     const keys = new Set(dataSource.map(keyOf));

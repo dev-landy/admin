@@ -15,7 +15,7 @@ jest.mock("@/features/properties/hooks", () => ({ useProperties: () => mockQuery
 jest.mock("@/features/tenants/hooks", () => ({ useTenants: () => mockQuery() }));
 jest.mock("@/features/payments/hooks", () => ({ usePayments: () => mockQuery(), useDuplicates: () => mockQuery() }));
 jest.mock("@/features/batch/hooks", () => ({ useBatchSchedules: () => mockQuery() }));
-// Selector requests are covered independently; these cases own list-query failure recovery.
+// 선택 상자 조회는 따로 검증한다. 이 사례들은 목록 조회 실패 뒤의 복구를 맡는다.
 jest.mock("@/components/EntityLookupSelect", () => ({ UserLookupSelect: () => null, TenantLookupSelect: () => null }));
 jest.mock("@/features/properties/components/PropertyLookupSelect", () => ({ PropertyLookupSelect: () => null }));
 jest.mock("@/features/users/components/UserTable", () => ({ UserTable: () => <div role="table">조회 결과</div> }));

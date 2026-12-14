@@ -178,7 +178,7 @@ test("핀치 중 커서 아래의 원본 위치를 가로·세로 스크롤에 �
   pane.scrollTop = 100;
   gesture(region, "gesturestart");
   fireEvent.pointerMove(region, { clientX: 300, clientY: 250 });
-  // Wheel uses its own cursor coordinates; end the Safari gesture first.
+  // 휠은 자기 커서 좌표를 쓰므로 Safari 제스처를 먼저 끝낸다.
   gesture(region, "gestureend");
   fireEvent.wheel(region, { ctrlKey: true, deltaY: -Math.log(2) * 100, clientX: 300, clientY: 250, cancelable: true });
   expect(region.scrollLeft).toBeCloseTo(280);

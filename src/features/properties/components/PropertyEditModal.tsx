@@ -34,8 +34,8 @@ export function PropertyEditModal(props: Props) {
   } else if (!props.property && session.open) {
     setSession({ ...session, open: false });
   }
-  // Keep the closing dialog mounted. Only a new editing session replaces the
-  // Form instance, so a previous draft cannot become another record's values.
+  // 닫히는 창은 마운트된 채로 둔다. 새 편집을 시작할 때만 Form 인스턴스를 바꾸므로
+  // 이전 초안이 다른 건물의 값이 되지 않는다.
   return <PropertyEditSession key={session.generation} {...props} initialValues={session.initialValues} />;
 }
 

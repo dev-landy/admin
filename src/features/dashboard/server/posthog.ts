@@ -6,12 +6,12 @@ import { serverEnv } from "@/config/env.server";
 import type { ActivationData, ActivityData, RetentionData, Cohort, PosthogData, SourceResult } from "../types";
 import { AnalyticsError, dateInZone, numeric, readJson, shiftDate, sourceError } from "./shared";
 
-// Only known interactive events and meaningful screens. Do not count lifecycle,
-// login, registration submission or automatic bank-notification events as value.
+// 알려진 사용자 조작 이벤트와 의미 있는 화면만 센다. 앱 수명 주기·로그인·등록 제출과
+// 자동 입금 알림 이벤트는 가치 있는 활동으로 세지 않는다.
 const info = "(event = 'room_updated' OR (event = '$screen' AND properties.$screen_name IN ('rooms/[id]', 'rooms/[id]/edit')))";
 const rent = "((event IN ('payment_recorded', 'payment_updated') AND properties.source = 'manual') OR event = 'tenant_overdue_notification_changed' OR (event = '$screen' AND properties.$screen_name IN ('rooms', 'profit', 'profit/income')))";
 const active = `(${info} OR ${rent})`;
-// Mobile uses the backend's numeric userId as distinct_id after identify.
+// 모바일은 identify 뒤 백엔드의 숫자 userId를 distinct_id로 쓴다.
 const audience = "match(distinct_id, '^[0-9]+$') AND coalesce(toString(person.properties.is_internal), '') NOT IN ('true', '1') AND coalesce(toString(person.properties.is_test), '') NOT IN ('true', '1')";
 const ts = (date: string) => `toDateTime('${date} 00:00:00', 'Asia/Seoul')`;
 export function loadPosthog(range?: RetentionRange): Promise<SourceResult<PosthogData>>;
@@ -23,7 +23,7 @@ export async function loadPosthog(range?: RetentionRange, section: "all" | "acti
     const config = serverEnv.posthog;
     const today = dateInZone(new Date(), "Asia/Seoul");
     const selected = section === "retention" || section === "all" ? resolveRetentionRange(range, today) : undefined;
-    // Scope cached data to credentials/project/query version and KST report day.
+    // 캐시는 인증 정보·프로젝트·쿼리 버전과 한국 시간 집계일마다 따로 둔다.
     const key = createHash("sha256").update(JSON.stringify([config, section, selected, today])).digest("hex");
     return await posthogResults.get(key, () => loadUncached(range, section));
   } catch (error) { return sourceError(error); }
@@ -36,11 +36,11 @@ async function loadUncached(range: RetentionRange | undefined, section: "all" | 
     if (host.protocol !== "https:" || host.username || host.password || !/^\d+$/.test(config.projectId)) throw new AnalyticsError("invalid_configuration", "POSTHOG_HOST는 HTTPS 주소, POSTHOG_PROJECT_ID는 숫자 프로젝트 ID여야 합니다.");
     if (host.hostname === "us.i.posthog.com") host.hostname = "us.posthog.com";
     if (host.hostname === "eu.i.posthog.com") host.hostname = "eu.posthog.com";
-    // One deadline includes all queries and retries, below the client's 55s timeout.
+    // 모든 쿼리와 재시도를 하나의 마감 시각 안에 두고, 클라이언트 제한 시간 55초보다 짧게 잡는다.
     const signal = AbortSignal.timeout(45000);
     async function query(sql: string, retried = false): Promise<unknown[][]> {
       const response = await fetch(`${host.origin}/api/projects/${config.projectId}/query/`, { method: "POST", cache: "no-store", redirect: "error", signal, headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ query: { kind: "HogQLQuery", query: sql }, refresh: "blocking" }) });
-      // Gateways may send HTML instead of JSON. Check status before parsing.
+      // 게이트웨이가 JSON 대신 HTML을 보낼 수 있으므로 해석하기 전에 상태 코드를 확인한다.
       if (response.status === 504) {
         await response.body?.cancel();
         if (!retried) return query(sql, true);
@@ -67,9 +67,9 @@ async function loadUncached(range: RetentionRange | undefined, section: "all" | 
     const ends = [-90, -60, -30, 0].map(days => shiftDate(today, days));
     const trends = `SELECT multiIf(timestamp < ${ts(ends[0])}, 0, timestamp < ${ts(ends[1])}, 1, timestamp < ${ts(ends[2])}, 2, 3) AS period, uniqExact(person_id), uniqExactIf(person_id, ${info}), uniqExactIf(person_id, ${rent}) FROM events WHERE timestamp >= ${ts(shiftDate(today, -120))} AND timestamp < ${ts(today)} AND ${active} AND ${audience} GROUP BY period ORDER BY period`;
     const retention = `SELECT countIf(prior > 0), countIf(prior > 0 AND recent > 0) FROM (SELECT person_id, countIf(timestamp < ${ts(previous)}) AS prior, countIf(timestamp >= ${ts(previous)}) AS recent FROM events WHERE ${audience} AND ${active} AND timestamp >= ${ts(before)} AND timestamp < ${ts(comparisonEnd)} GROUP BY person_id)`;
-    // Compute first observed activity over all available history, then restrict
-    // cohorts. Starting the first-event scan at the report window mislabels old users.
-    // Older cohorts only need history through their third follow-up week.
+    // 첫 활동은 남은 이력 전체에서 계산한 뒤 코호트를 좁힌다. 집계 기간부터 첫 이벤트를 찾으면
+    // 기존 사용자를 신규로 잘못 분류한다.
+    // 오래된 코호트는 세 번째 후속 주까지의 이력만 있으면 된다.
     const followupEnd = shiftDate(selected.until, 21);
     const cohortEnd = followupEnd < currentWeek ? followupEnd : currentWeek;
     const cohortSql = `SELECT formatDateTime(first_week, '%Y-%m-%d'), count(), countIf(has(weeks, addWeeks(first_week, 1))), countIf(has(weeks, addWeeks(first_week, 2))), countIf(has(weeks, addWeeks(first_week, 3))) FROM (SELECT toStartOfWeek(toTimeZone(min(timestamp), 'Asia/Seoul'), 1) AS first_week, groupUniqArrayIf(toStartOfWeek(toTimeZone(timestamp, 'Asia/Seoul'), 1), timestamp >= ${ts(selected.start)}) AS weeks FROM events WHERE ${audience} AND ${active} AND timestamp < ${ts(cohortEnd)} GROUP BY person_id) WHERE first_week >= toDate('${selected.start}') AND first_week < toDate('${selected.until}') GROUP BY first_week ORDER BY first_week LIMIT 100`;

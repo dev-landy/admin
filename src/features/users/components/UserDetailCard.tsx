@@ -100,7 +100,7 @@ export function UserDetailCard({ user, returnPath = "/users", children }: { user
       },
     });
     roleConfirmation.current = dialog;
-    // The hook's await mode retains a rejected request for retry without leaking a rejection.
+    // 훅을 await 방식으로 쓰면 실패한 요청을 재시도할 수 있게 남기면서 처리되지 않은 거절이 새지 않는다.
     void dialog.then(() => undefined, () => undefined);
   }
 

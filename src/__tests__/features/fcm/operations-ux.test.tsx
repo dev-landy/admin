@@ -192,7 +192,7 @@ test("등록 기기 다음 페이지를 조회하고 URL을 갱신해도 선택 
   await waitFor(() => expect(mockFetchTokens).toHaveBeenLastCalledWith(77, expect.objectContaining({ page: 2 })));
   fireEvent.mouseDown(screen.getByRole("combobox", { name: "등록 기기" }));
   fireEvent.click(await screen.findByText(/iOS · 토큰 #32 · 최근/, { selector: ".ant-select-item-option-content" }));
-  // Simulate Next applying the URL written by the target selection.
+  // 대상 선택이 쓴 주소를 Next가 반영하는 과정을 흉내 낸다.
   view.rerender(<QueryClientProvider client={view.client}><ConfigProvider theme={{ token: { motion: false } }}><App><FcmPage /></App></ConfigProvider></QueryClientProvider>);
   await waitFor(() => expect(screen.getByRole("button", { name: "발송 내용 확인" })).toBeEnabled());
   expect(mockFetchTokens).toHaveBeenLastCalledWith(77, expect.objectContaining({ page: 2 }));

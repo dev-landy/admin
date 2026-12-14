@@ -65,7 +65,7 @@ function cssVariables(palette: Palette) {
   return (Object.keys(variableNames) as (keyof Palette)[]).map((key) => `${variableNames[key]}:${palette[key]};`).join("");
 }
 
-// The palette is shared by initial HTML, app CSS and Ant Design tokens.
+// 초기 HTML, 앱 CSS, Ant Design 토큰이 같은 팔레트를 쓴다.
 export const THEME_CSS = `
 :root{${cssVariables(THEME_PALETTES.light)}color-scheme:light;--admin-env-header:var(--admin-env-local)}
 :root[data-theme="dark"]{${cssVariables(THEME_PALETTES.dark)}color-scheme:dark}
@@ -84,5 +84,5 @@ export const THEME_CSS = `
 :root .landy-admin.ant-switch{--ant-color-text-quaternary:var(--admin-switch-track);--ant-color-text-tertiary:var(--admin-switch-track)}
 `;
 
-/** Runs before hydration; storage failures fall back to the OS preference. */
+/** 하이드레이션 전에 실행한다. 저장소를 읽지 못하면 OS 설정을 따른다. */
 export const THEME_BOOTSTRAP_SCRIPT = `(function(){var m='system';try{var s=localStorage.getItem('${THEME_STORAGE_KEY}');if(s==='light'||s==='dark')m=s}catch(e){}var d=typeof matchMedia==='function'&&matchMedia('${SYSTEM_THEME_QUERY}').matches;var t=m==='system'?(d?'dark':'light'):m;var r=document.documentElement;r.dataset.theme=t;r.dataset.themeMode=m;r.style.colorScheme=t})()`;

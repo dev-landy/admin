@@ -8,7 +8,7 @@ function positiveInteger(value: string | null, fallback: number, max: number) {
   return Number.isSafeInteger(number) && number > 0 && number <= max ? number : fallback;
 }
 
-// returnTo is user-controlled. Only the known list route is a valid return destination.
+// returnTo는 사용자가 바꿀 수 있는 값이므로 알려진 목록 경로만 돌아갈 곳으로 인정한다.
 export function contractListReturnPath(value: string | null | undefined) {
   const fallback = LIST_PATH;
   if (!value || !value.startsWith("/") || value.startsWith("//") || /[\\\u0000-\u001f]/.test(value)) return fallback;
