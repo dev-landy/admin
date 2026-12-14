@@ -186,7 +186,7 @@ test("읽기 전용 전환 뒤 이미 열린 지급 창에서 요청하지 않�
 
 test("화면 조회 자체는 재확인을 요청하지 않고 명시 동작은 운영 환경으로 한 번 요청한다", async () => {
   const reconcile = jest.mocked(api.reconcileSubscription).mockResolvedValue({ environment: "PRODUCTION", state: "SUCCEEDED",
-    requestedGeneration: 1, appliedGeneration: 1, nextAttemptAt: null, attempts: 0, lastErrorCode: null, lastSuccessAt: null });
+    requestedGeneration: 1, appliedGeneration: 1, nextAttemptAt: "2026-10-05T00:00:00Z", attempts: 0, lastSuccessAt: "2026-10-05T00:00:00Z" });
   mountTab();
   await screen.findByText("Pro 이용 중");
   expect(reconcile).not.toHaveBeenCalled();

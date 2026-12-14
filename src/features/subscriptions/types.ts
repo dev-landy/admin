@@ -24,7 +24,7 @@ export type SubscriptionSync = {
   state: "PENDING" | "PROCESSING" | "RETRY" | "DEAD" | "SUCCEEDED" | "STOPPED";
   requestedGeneration: number;
   appliedGeneration: number;
-  nextAttemptAt?: string | null;
+  nextAttemptAt: string;
   attempts: number;
   lastErrorCode?: string | null;
   lastSuccessAt?: string | null;
@@ -46,7 +46,7 @@ export type StoreSubscription = {
   accessEnd?: string | null;
   verifiedAccessUntil?: string | null;
   managementUrl?: string | null;
-  fetchedAt?: string | null;
+  fetchedAt: string;
   deletedAt?: string | null;
 };
 

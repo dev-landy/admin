@@ -17,7 +17,7 @@ import styles from "./AlimtalkTemplateCard.module.css";
 type FormValues = { pfId: string; templateId: string; enabled: boolean };
 
 function toFormValues(template: AlimtalkTemplate): FormValues {
-  return { pfId: template.pfId ?? "", templateId: template.templateId ?? "", enabled: template.enabled };
+  return { pfId: template.pfId, templateId: template.templateId, enabled: template.enabled };
 }
 
 /** ID와 발송 여부만 편집하고, 발송·미리보기에 쓰는 승인 정보는 서버가 가져온다. */
@@ -38,8 +38,8 @@ export function AlimtalkTemplateCard({ template }: { template: AlimtalkTemplate 
   const { mutate: sync, isPending: isSyncPending } = useSyncAlimtalkTemplate();
   const busy = operation !== null || isPending || isSyncPending;
   const presentation = ALIMTALK_TYPE_PRESENTATION[template.type];
-  const idsChanged = (draftPfId !== undefined && draftPfId !== (savedTemplate.pfId ?? ""))
-    || (draftTemplateId !== undefined && draftTemplateId !== (savedTemplate.templateId ?? ""));
+  const idsChanged = (draftPfId !== undefined && draftPfId !== savedTemplate.pfId)
+    || (draftTemplateId !== undefined && draftTemplateId !== savedTemplate.templateId);
   const syncDisabled = busy || idsChanged || !savedTemplate.pfId || !savedTemplate.templateId;
 
   // 백그라운드 재조회는 승인 표시를 갱신하되 편집 중인 ID·사용 여부를 덮어쓰지 않는다.
@@ -60,8 +60,8 @@ export function AlimtalkTemplateCard({ template }: { template: AlimtalkTemplate 
   function handleSync() {
     // ID 저장 자체가 승인 정보를 가져오므로 입력 중인 ID의 중복 갱신을 막는다.
     const draft = form.getFieldsValue(true);
-    if (busy || operationInProgress.current || draft.pfId !== (savedTemplate.pfId ?? "")
-      || draft.templateId !== (savedTemplate.templateId ?? "") || !savedTemplate.pfId || !savedTemplate.templateId) return;
+    if (busy || operationInProgress.current || draft.pfId !== savedTemplate.pfId
+      || draft.templateId !== savedTemplate.templateId || !savedTemplate.pfId || !savedTemplate.templateId) return;
     operationInProgress.current = true;
     setOperation("sync");
     setSyncError(null);

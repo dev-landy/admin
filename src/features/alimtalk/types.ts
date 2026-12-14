@@ -32,7 +32,7 @@ export type AlimtalkSummary = {
   status: AlimtalkStatus;
   billingMonth: string;
   targetDate: string;
-  amount?: number | null;
+  amount: number;
   messageId?: string | null;
   providerCode?: string | null;
   requestedAt: string;
@@ -70,9 +70,10 @@ export type AlimtalksListResponse = {
 /** 설정 ID와 일치하는 승인 정보를 보관한다. 발송과 미리보기는 같은 저장 정보를 사용한다. */
 export type AlimtalkTemplate = {
   type: AlimtalkType;
-  pfId?: string | null;
-  templateId?: string | null;
-  body?: string | null;
+  pfId: string;
+  templateId: string;
+  /** 승인 정보를 아직 받지 않았으면 빈 문자열이다. */
+  body: string;
   enabled: boolean;
   sendable: boolean;
   updatedAt: string;

@@ -21,7 +21,7 @@ function actions(items: Record<string, unknown>[]) {
 /** 편집과 테스트 발송이 동일한 저장 승인 정보를 보여준다. */
 export function ApprovedAlimtalkDetails({ template }: { template: AlimtalkTemplate }) {
   return <Descriptions column={1} size="small" bordered items={[
-    { key: "templateId", label: "저장된 템플릿 ID", children: template.templateId ?? "-" },
+    { key: "templateId", label: "저장된 템플릿 ID", children: template.templateId || "-" },
     { key: "form", label: "형태", children: template.form === "TEXT" ? "강조형 (TEXT)" : template.form === "NONE" ? "기본형 (NONE)" : "-" },
     { key: "messageType", label: "메시지 유형", children: template.messageType ?? "-" },
     { key: "status", label: "승인 상태", children: template.status ?? "-" },
