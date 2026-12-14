@@ -129,6 +129,7 @@ export function UserFcmTab({ userId, navigation, readOnly = false }: { userId: n
       <FcmTestSendModal
         open={testSendTokenId !== null}
         onClose={() => setTestSendTokenId(null)}
+        userId={userId}
         fcmTokenId={testSendTokenId}
       />
     </>

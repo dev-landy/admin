@@ -3,10 +3,10 @@ import "@/test-utils/antd";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AxiosError, AxiosHeaders } from "axios";
 import FcmPage from "@/app/(admin)/fcm/page";
 
 const mockSend = jest.fn();
-let mockTokenPending = false;
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 let mockSearch = "";
@@ -19,14 +19,25 @@ function renderFcmPage() {
   return { ...render(<QueryClientProvider client={client}><ConfigProvider theme={{ token: { motion: false } }}><App><FcmPage /></App></ConfigProvider></QueryClientProvider>), client };
 }
 
-jest.mock("@/features/fcm/hooks", () => ({
-  useSendToToken: () => ({ mutate: mockSend, mutateAsync: mockSend, isPending: mockTokenPending }),
+// 실제 발송 훅을 거쳐 거절 뒤 등록 기기 목록 재조회까지 화면에서 확인한다.
+jest.mock("@/features/fcm/api", () => ({
+  ...jest.requireActual("@/features/fcm/api"),
+  sendToToken: (request: unknown) => mockSend(request),
 }));
+
+function tokenNotFound(): AxiosError {
+  return new AxiosError("not found", undefined, undefined, undefined, {
+    data: { type: "/problems/fcm-token-not-found", title: "Not Found", status: 404, detail: "FCM 토큰을 찾을 수 없습니다." },
+    status: 404,
+    statusText: "Not Found",
+    headers: new AxiosHeaders(),
+    config: { headers: new AxiosHeaders() },
+  });
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
   mockReplace.mockReset();
-  mockTokenPending = false;
   mockSearch = "";
   mockSend.mockReset();
   mockFetchTokens.mockReset().mockImplementation(async (id: number, params: { fcmTokenId?: number }) => ({ fcmTokens: params.fcmTokenId !== undefined && params.fcmTokenId !== 12 ? [] : [{ fcmTokenId: 12, userId: id, platform: "ANDROID", value: "masked***token", createdAt: "2026-10-01T09:00:00", updatedAt: "2026-10-04T09:00:00" }], page: 0, size: 20, totalElements: params.fcmTokenId !== undefined && params.fcmTokenId !== 12 ? 0 : 1 }));
@@ -89,7 +100,7 @@ test("검증된 기기·내용을 확인한 뒤 한 번 발송하고 요청 중 
   fireEvent.keyDown(dialog, { key: "Escape", code: "Escape", keyCode: 27 });
   fireEvent.click(within(dialog).getByRole("button", { name: "발송" }));
   expect(mockSend).toHaveBeenCalledTimes(1);
-  expect(mockSend).toHaveBeenCalledWith({ fcmTokenId: 12, title: "테스트", body: "본문" });
+  expect(mockSend).toHaveBeenCalledWith({ fcmTokenId: 12, expectedUserId: 77, title: "테스트", body: "본문" });
   await act(async () => { reject(new Error("network")); await request.catch(() => undefined); });
   await waitFor(() => expect(within(dialog).getByRole("button", { name: "발송" })).toBeEnabled());
   expect(screen.getByLabelText("제목")).toHaveValue("테스트");
@@ -97,6 +108,35 @@ test("검증된 기기·내용을 확인한 뒤 한 번 발송하고 요청 중 
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(mockSend).toHaveBeenCalledTimes(2);
   expect(screen.getByLabelText("제목")).toHaveValue("");
+});
+
+test("확인 뒤 토큰이 다른 유저의 기기가 되어 거절되면 이유를 알리고 확인을 닫은 뒤 등록 기기 목록을 다시 불러온다", async () => {
+  let moved = false;
+  mockFetchTokens.mockImplementation(async (id: number) => ({
+    fcmTokens: moved ? [] : [{ fcmTokenId: 12, userId: id, platform: "ANDROID", value: "masked***token", createdAt: "2026-10-01T09:00:00", updatedAt: "2026-10-04T09:00:00" }],
+    page: 0, size: 20, totalElements: moved ? 0 : 1,
+  }));
+  mockSend.mockImplementationOnce(async () => { moved = true; throw tokenNotFound(); });
+  renderFcmPage();
+  await chooseUser(); await chooseDevice();
+  fireEvent.change(screen.getByLabelText("제목"), { target: { value: "테스트" } });
+  fireEvent.change(screen.getByLabelText("내용"), { target: { value: "본문" } });
+  await act(async () => { fireEvent.submit(screen.getByLabelText("제목").closest("form")!); });
+  const dialog = await screen.findByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" });
+  await waitFor(() => expect(dialog).toBeVisible());
+  const fetchesBeforeSend = mockFetchTokens.mock.calls.length;
+  await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "발송" })); });
+  expect(mockSend).toHaveBeenCalledTimes(1);
+  expect(mockSend).toHaveBeenCalledWith({ fcmTokenId: 12, expectedUserId: 77, title: "테스트", body: "본문" });
+  expect(await screen.findByText(/^FCM 토큰을 찾을 수 없습니다\. 인앱 알림도 저장하지 않았습니다\./)).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "선택한 등록 기기로 발송할까요?" })).not.toBeInTheDocument());
+  // 다시 불러온 목록에 토큰이 없으므로 같은 대상으로는 다시 발송할 수 없고, 메시지 초안은 남는다.
+  expect(await screen.findByText("이 유저의 활성 등록 기기가 없습니다.")).toBeVisible();
+  expect(mockFetchTokens.mock.calls.length).toBeGreaterThan(fetchesBeforeSend);
+  expect(mockFetchTokens).toHaveBeenLastCalledWith(77, expect.objectContaining({ page: 1, size: 20 }));
+  expect(screen.getByRole("button", { name: "발송 내용 확인" })).toBeDisabled();
+  expect(screen.getByLabelText("제목")).toHaveValue("테스트");
+  expect(mockSend).toHaveBeenCalledTimes(1);
 });
 
 test("URL의 토큰 ID도 선택한 유저의 등록 목록에서 확인하고 미등록 ID는 발송하지 않는다", async () => {

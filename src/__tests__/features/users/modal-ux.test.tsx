@@ -2,6 +2,7 @@ import "@/test-utils/antd";
 import type { ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
+import { AxiosError, AxiosHeaders } from "axios";
 
 import { FcmTestSendModal } from "@/features/users/components/FcmTestSendModal";
 import { ImpersonationModal } from "@/features/users/components/ImpersonationModal";
@@ -28,7 +29,7 @@ async function sendValidMessage() {
 }
 
 test("FCM 입력 검증 실패는 발송하지 않고 오류를 폼에 표시한다", async () => {
-  render(<TestApp><FcmTestSendModal open fcmTokenId={3} onClose={onClose} /></TestApp>);
+  render(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={3} onClose={onClose} /></TestApp>);
   fireEvent.click(screen.getByRole("button", { name: "발송" }));
   expect(await screen.findByText("제목을 입력하세요.")).toBeInTheDocument();
   expect(screen.getByText("내용을 입력하세요.")).toBeInTheDocument();
@@ -36,23 +37,50 @@ test("FCM 입력 검증 실패는 발송하지 않고 오류를 폼에 표시한
 });
 
 test("FCM 발송 도중 취소를 막고 다른 토큰 화면에 늦은 완료를 전달하지 않는다", async () => {
-  const view = render(<TestApp><FcmTestSendModal open fcmTokenId={3} onClose={onClose} /></TestApp>);
+  const view = render(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={3} onClose={onClose} /></TestApp>);
   await sendValidMessage();
   expect(mockSend).toHaveBeenCalledWith(
-    { fcmTokenId: 3, title: "테스트 제목", body: "테스트 내용" },
+    { fcmTokenId: 3, expectedUserId: 77, title: "테스트 제목", body: "테스트 내용" },
     expect.any(Object),
   );
   mockPending = true;
-  view.rerender(<TestApp><FcmTestSendModal open fcmTokenId={3} onClose={onClose} /></TestApp>);
+  view.rerender(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={3} onClose={onClose} /></TestApp>);
   expect(screen.getByRole("button", { name: "취소" })).toBeDisabled();
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
   expect(onClose).not.toHaveBeenCalled();
   mockPending = false;
-  view.rerender(<TestApp><FcmTestSendModal open fcmTokenId={4} onClose={onClose} /></TestApp>);
+  view.rerender(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={4} onClose={onClose} /></TestApp>);
   expect(screen.getByLabelText("제목")).toHaveValue("");
   await act(async () => mockSend.mock.calls[0][1].onSuccess({ messageId: "late" }));
   expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByRole("dialog")).toHaveTextContent("토큰 #4");
+});
+
+test("FCM 토큰이 다른 유저의 기기가 되어 거절되면 이유를 알리고 창을 닫는다", async () => {
+  const notFound = new AxiosError("not found", undefined, undefined, undefined, {
+    data: { type: "/problems/fcm-token-not-found", title: "Not Found", status: 404, detail: "FCM 토큰을 찾을 수 없습니다." },
+    status: 404, statusText: "Not Found", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  });
+  render(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={3} onClose={onClose} /></TestApp>);
+  await sendValidMessage();
+  await act(async () => {
+    mockSend.mock.calls[0][1].onError(notFound);
+    mockSend.mock.calls[0][1].onSettled();
+  });
+  expect(await screen.findByText(/^FCM 토큰을 찾을 수 없습니다\. 인앱 알림도 저장하지 않았습니다\./)).toBeInTheDocument();
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test("그 밖의 FCM 발송 실패는 창과 초안을 유지해 다시 보낼 수 있게 한다", async () => {
+  render(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={3} onClose={onClose} /></TestApp>);
+  await sendValidMessage();
+  await act(async () => {
+    mockSend.mock.calls[0][1].onError(new Error("network"));
+    mockSend.mock.calls[0][1].onSettled();
+  });
+  expect(await screen.findByText("테스트 발송 실패")).toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("제목")).toHaveValue("테스트 제목");
 });
 
 test("토큰 발급 결과는 요청한 사용자 세션에만 표시한다", async () => {

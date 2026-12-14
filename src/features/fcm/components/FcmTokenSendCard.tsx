@@ -15,6 +15,7 @@ import type { FcmToken } from "@/features/users/types";
 import { formatDateTime } from "@/lib/format/date";
 import { optionalPositiveInteger } from "@/lib/navigation/listParams";
 import { parseProblemDetail } from "@/lib/api/problem";
+import { FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "../api";
 import { useSendToToken } from "../hooks";
 import styles from "./FcmTokenSendCard.module.css";
 
@@ -33,7 +34,7 @@ export function FcmTokenSendCard() {
     exactId: optionalPositiveInteger(searchParams.get("fcmTokenId")), page: 1,
   });
   const [selection, setSelection] = useState(readSelection);
-  // Browser history changes the target without discarding the independent message draft.
+  // 브라우저 기록 이동으로 발송 대상이 바뀌어도 대상과 별개인 메시지 초안은 유지한다.
   if (selection.source !== source) {
     const restored = readSelection();
     setSelection(restored.userId === selection.userId && restored.tokenId === selection.tokenId
@@ -103,7 +104,7 @@ export function FcmTokenSendCard() {
     setSending(true);
     const requestGeneration = generation.current;
     try {
-      const result = await send({ fcmTokenId: confirmation.token.fcmTokenId, ...confirmation.values });
+      const result = await send({ fcmTokenId: confirmation.token.fcmTokenId, expectedUserId: confirmation.userId, ...confirmation.values });
       if (requestGeneration !== generation.current) return;
       notification.success({ title: "등록 토큰 테스트 발송 완료", description: `messageId: ${result.messageId}` });
       form.resetFields();
@@ -111,6 +112,13 @@ export function FcmTokenSendCard() {
     } catch (error) {
       if (requestGeneration !== generation.current) return;
       const problem = parseProblemDetail(error);
+      if (problem?.type === FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE) {
+        // 확인한 뒤 토큰이 비활성화됐거나 다른 유저의 기기가 되어 서버가 아무것도 만들지 않았다. 같은 대상으로 다시
+        // 보내지 않도록 확인을 닫고, 발송 훅이 다시 불러오는 등록 기기 목록에서 대상을 고르게 한다. 메시지 초안은 유지한다.
+        setConfirmation(null);
+        notification.error({ title: "등록 토큰 테스트 발송 실패", description: `${problem.detail} 인앱 알림도 저장하지 않았습니다. 등록 기기 목록을 다시 불러오니 발송 대상을 다시 확인하세요.` });
+        return;
+      }
       notification.error({ title: problem?.title ?? "등록 토큰 테스트 발송 실패", description: problem?.detail });
     } finally {
       busy.current = false;
