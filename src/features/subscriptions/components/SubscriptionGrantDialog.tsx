@@ -59,9 +59,10 @@ export function SubscriptionGrantDialog({ userId, email, open, disabled, submit,
     } catch (failure) {
       if (!mounted.current || (failure && typeof failure === "object" && "errorFields" in failure)) return;
       const problem = parseProblemDetail(failure);
-      // A validation rejection cannot have created the grant. Allow the operator to correct it.
-      // Ambiguous network/server failures keep the original key and immutable payload.
-      if (isAxiosError(failure) && failure.response?.status === 400) {
+      // 입력 거절(400)과 종료 시각 거절(422)은 지급을 만들지 않으므로 내용을 고쳐 새 키로 다시 보내게 한다.
+      // 종료 시각이 요청 도중 지나간 경우도 422다. 결과를 알 수 없는 네트워크·서버 오류는 최초 키와 내용을 유지한다.
+      if (isAxiosError(failure) && (failure.response?.status === 400
+        || (failure.response?.status === 422 && problem?.type.endsWith("subscription-grant-invalid")))) {
         operationRef.current = null;
         setOperation(null);
       }

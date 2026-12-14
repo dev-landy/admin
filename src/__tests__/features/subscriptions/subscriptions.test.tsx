@@ -3,6 +3,7 @@ import { act, fireEvent, render as renderReact, screen, waitFor, within } from "
 import { App, ConfigProvider } from "antd";
 import type { ReactElement, ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AxiosError, AxiosHeaders } from "axios";
 import { UserSubscriptionTab } from "@/features/subscriptions/components/UserSubscriptionTab";
 import { SubscriptionGrantDialog } from "@/features/subscriptions/components/SubscriptionGrantDialog";
 import { SubscriptionRevokeDialog } from "@/features/subscriptions/components/SubscriptionRevokeDialog";
@@ -136,6 +137,26 @@ test("서버의 명확한 입력 거절은 내용을 수정할 수 있게 하며
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Pro 지급" })); });
   await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
   expect(submit.mock.calls[1][0].request.reason).toBe("수정한 요청");
+  expect(submit.mock.calls[1][0].requestKey).not.toBe(submit.mock.calls[0][0].requestKey);
+});
+
+test("요청 도중 종료 시각이 지나 422로 거절되면 시각을 고쳐 새 요청으로 보낸다", async () => {
+  const rejection = new AxiosError("unprocessable", undefined, undefined, undefined, {
+    data: { type: "/problems/subscription-grant-invalid", title: "Unprocessable Content", status: 422, detail: "구독 혜택 부여 값이 올바르지 않습니다." },
+    status: 422, statusText: "Unprocessable Content", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  });
+  const submit = jest.fn().mockRejectedValueOnce(rejection).mockResolvedValue(grant);
+  render(<App><SubscriptionGrantDialog userId={7} email="test@example.com" open disabled={false} submit={submit} onClose={jest.fn()} /></App>);
+  await act(async () => { fireEvent.click(screen.getByLabelText("영구")); });
+  await act(async () => { fireEvent.change(screen.getByLabelText("지급 사유"), { target: { value: "첫 요청" } }); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Pro 지급" })); });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+  expect(screen.getByLabelText("지급 사유")).not.toBeDisabled();
+  expect(screen.getByRole("button", { name: "Pro 지급" })).toBeInTheDocument();
+  await act(async () => { fireEvent.change(screen.getByLabelText("지급 사유"), { target: { value: "고친 요청" } }); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Pro 지급" })); });
+  await waitFor(() => expect(submit).toHaveBeenCalledTimes(2));
+  expect(submit.mock.calls[1][0].request.reason).toBe("고친 요청");
   expect(submit.mock.calls[1][0].requestKey).not.toBe(submit.mock.calls[0][0].requestKey);
 });
 
