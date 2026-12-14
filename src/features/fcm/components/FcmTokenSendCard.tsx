@@ -165,7 +165,7 @@ export function FcmTokenSendCard() {
           <span>토큰 #{selection.exactId}만 조회 중</span>
           <Button onClick={showAllTokens} disabled={locked}>전체 등록 기기 보기</Button>
         </div>}
-        {tokens.isError && <Alert type="error" showIcon title="등록 기기를 불러오지 못했습니다." action={<Button onClick={() => void tokens.refetch()} disabled={locked}>다시 조회</Button>} />}
+        {tokens.isError && <Alert type="error" showIcon title="등록 기기를 불러오지 못했습니다." description={parseProblemDetail(tokens.error)?.detail} action={<Button onClick={() => void tokens.refetch()} disabled={locked}>다시 조회</Button>} />}
         {selection.userId !== undefined && tokens.isSuccess && !tokens.isFetching && registered.length === 0 && <Alert type="info" showIcon title={selection.exactId === undefined ? "이 유저의 활성 등록 기기가 없습니다." : "선택한 유저에게 등록된 토큰 ID가 아닙니다."} />}
         {selection.exactId === undefined && (tokens.data?.totalElements ?? 0) > PAGE_SIZE && <Pagination className={styles.devicePagination} current={selection.page} pageSize={PAGE_SIZE} total={tokens.data!.totalElements}
           size="small" showSizeChanger={false} disabled={locked}

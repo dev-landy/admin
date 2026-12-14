@@ -152,6 +152,19 @@ test("확인 뒤 토큰이 다른 유저의 기기가 되어 거절되면 이유
   expect(mockSend).toHaveBeenCalledTimes(1);
 });
 
+test("등록 기기를 불러오지 못하면 서버 설명과 함께 알리고 발송하지 않는다", async () => {
+  mockFetchTokens.mockRejectedValue(new AxiosError("server error", undefined, undefined, undefined, {
+    data: { type: "/problems/internal-error", title: "Internal Server Error", status: 500, detail: "서버 내부에 오류가 발생했습니다" },
+    status: 500, statusText: "Internal Server Error", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  }));
+  mockSearch = "userId=77";
+  renderFcmPage();
+  expect(await screen.findByText("등록 기기를 불러오지 못했습니다.")).toBeVisible();
+  expect(screen.getByText("서버 내부에 오류가 발생했습니다")).toBeVisible();
+  expect(screen.queryByText("Internal Server Error")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "발송 내용 확인" })).toBeDisabled();
+});
+
 test.each(["11.6", "1,2", "1e1"])("토큰 ID %s는 다른 ID로 바꿔 조회하지 않고 거절한다", async (value) => {
   mockSearch = "userId=77";
   renderFcmPage();
