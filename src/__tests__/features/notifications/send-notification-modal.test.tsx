@@ -91,7 +91,7 @@ test("복구 모드로 푸시를 보류했으면 대상 없음 대신 보류 건
   expect(
     screen.getByText("복구 모드라 푸시 2건을 보내지 않고 대기열에 남겼습니다. 복구 모드를 해제한 뒤 첫 발송 때 그때 활성인 기기로 보냅니다."),
   ).toBeInTheDocument();
-  expect(screen.getByText("같은 알림을 다시 발송하면 인앱 알림과 푸시가 중복됩니다.")).toBeInTheDocument();
+  expect(screen.getByText("같은 알림을 다시 발송하면 인앱 알림이 하나 더 저장되고 푸시도 중복될 수 있습니다.")).toBeInTheDocument();
   // 전송·실패·건너뜀이 모두 0이지만 대상이 없었던 것이 아니다.
   expect(screen.queryByText("발송 대상이 없습니다")).not.toBeInTheDocument();
   await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -103,7 +103,7 @@ test("다른 발송 경로가 먼저 가져간 건이 있으면 재발송하지 
   expect(await screen.findByText("다른 경로에서 처리한 발송이 있습니다")).toBeInTheDocument();
   expect(screen.getByText(/다른 발송 경로가 2건을 먼저 가져가 보내는 중이거나 이미 처리했습니다/)).toBeInTheDocument();
   expect(screen.getByText(/발송 누락을 뜻하지 않으며/)).toBeInTheDocument();
-  expect(screen.getByText(/다시 발송하면 인앱 알림과 푸시가 중복됩니다/)).toBeInTheDocument();
+  expect(screen.getByText(/다시 발송하면 인앱 알림이 하나 더 저장되고 푸시도 중복될 수 있습니다/)).toBeInTheDocument();
   // 대상이 없어 못 보낸 경우와 같은 0/0/0이지만, 그 문구가 나오면 안 된다.
   expect(screen.queryByText("발송 대상이 없습니다")).not.toBeInTheDocument();
 });
@@ -312,8 +312,8 @@ test("발송 중 화면을 떠나면 응답을 잃은 결과는 돌아와 같은
 });
 
 test.each([
-  [{ deferred: 2 }, "푸시 발송을 보류했습니다", "같은 알림을 다시 발송하면 인앱 알림과 푸시가 중복됩니다."],
-  [{ alreadyClaimed: 2 }, "다른 경로에서 처리한 발송이 있습니다", "같은 알림을 다시 발송하면 인앱 알림과 푸시가 중복됩니다."],
+  [{ deferred: 2 }, "푸시 발송을 보류했습니다", "같은 알림을 다시 발송하면 인앱 알림이 하나 더 저장되고 푸시도 중복될 수 있습니다."],
+  [{ alreadyClaimed: 2 }, "다른 경로에서 처리한 발송이 있습니다", "같은 알림을 다시 발송하면 인앱 알림이 하나 더 저장되고 푸시도 중복될 수 있습니다."],
   [{ failed: 1 }, "푸시 발송에 실패했습니다", "인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다."],
   [{ sent: 1, skipped: 1 }, "알림 발송 완료", "같은 내용을 다시 보내면 인앱 알림과 푸시가 한 번 더 발송됩니다."],
 ])("화면을 떠난 뒤 도착한 결과(%j)도 같은 유저에게 다시 보내기 전에 그대로 알린다", async (counts, title, guidance) => {

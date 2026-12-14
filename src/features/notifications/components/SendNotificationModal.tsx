@@ -16,7 +16,7 @@ type Props = { open: boolean; onClose: () => void };
 const MAYBE_SAVED_GUIDANCE = "알림이 이미 저장됐을 수 있으니 알림 목록과 발송 대기열을 확인한 뒤 다시 보내세요.";
 const RESEND_GUIDANCE = "같은 내용을 다시 보내면 인앱 알림과 푸시가 한 번 더 발송됩니다.";
 const IN_APP_SAVED_GUIDANCE = "인앱 알림은 이미 저장됐으므로 다시 보내면 같은 인앱 알림이 하나 더 저장됩니다.";
-const DUPLICATE_WARNING = "같은 알림을 다시 발송하면 인앱 알림과 푸시가 중복됩니다.";
+const DUPLICATE_WARNING = "같은 알림을 다시 발송하면 인앱 알림이 하나 더 저장되고 푸시도 중복될 수 있습니다.";
 
 type FormValues = { userId: string; title: string; body: string };
 
