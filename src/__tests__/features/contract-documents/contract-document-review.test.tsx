@@ -1,6 +1,6 @@
 import "@/test-utils/antd";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App, ConfigProvider, Grid } from "antd";
 import { useAdminViewport } from "@/components/useAdminViewport";
 jest.mock("@/components/useAdminViewport", () => ({ useAdminViewport: jest.fn() }));
@@ -405,6 +405,19 @@ test("좁은 화면의 플로팅 원본 Drawer는 열기·새로고침·닫기 �
   fireEvent.click(within(drawer).getByRole("button", { name: "계약서 원본 닫기" }));
   expect(toggle).toHaveAccessibleName("계약서 원본 펼치기");
   expect(toggle).toHaveAttribute("aria-expanded", "false");
+});
+
+test("네트워크가 다시 연결돼도 원본을 다시 조회하지 않아 보던 이미지를 유지한다", async () => {
+  renderReview();
+  await openOriginal();
+  const calls = mockFiles.mock.calls.length;
+  try {
+    await act(async () => { onlineManager.setOnline(false); });
+    await act(async () => { onlineManager.setOnline(true); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(mockFiles).toHaveBeenCalledTimes(calls);
+  } finally {
+    onlineManager.setOnline(true);
+  }
 });
 
 test("원본을 접어도 조회 실패를 헤더에 표시하고 펼치면 다시 조회할 수 있다", async () => {

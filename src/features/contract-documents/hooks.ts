@@ -35,7 +35,8 @@ export function useContractDocuments(status: ContractDocumentListStatus, page: n
 export function useContractDocumentFiles(documentId: string) {
   return useQuery({
     queryKey: contractDocumentKeys.files(documentId), queryFn: () => fetchContractDocumentFiles(documentId),
-    staleTime: 0, gcTime: 0, refetchOnWindowFocus: false,
+    // 다시 조회하면 원본 주소를 새로 발급해 보던 이미지의 확대·회전이 초기화되므로 관리자가 원본 새로고침을 누를 때만 받는다.
+    staleTime: 0, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
 }
 
