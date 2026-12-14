@@ -146,7 +146,7 @@ export function PropertyTable({ sortControl,
         propertyId={modalPropertyId ?? null}
         propertyName={tenantProperty?.name}
         propertyAddress={tenantProperty?.address}
-        owner={tenantProperty ? { userId: tenantProperty.userId, email: tenantProperty.userEmail } : undefined}
+        owner={tenantProperty ? { userId: tenantProperty.userId, email: tenantProperty.userEmail ?? undefined } : undefined}
         navigation={navigation}
         onClose={() => onTenantPropertyChange ? onTenantPropertyChange(undefined) : setTenantProperty(null)}
       />

@@ -291,8 +291,6 @@ export function fromTenantDetail(tenant: TenantDetail): TenantInfoFormValues {
   return fromTenantValues({
     ...tenant,
     roomNumber: String(tenant.roomNumber ?? ""),
-    maintenanceFee: tenant.maintenanceFee ?? null,
-    depositAmount: tenant.depositAmount ?? null,
     endDate: tenant.endDate ?? null,
   });
 }

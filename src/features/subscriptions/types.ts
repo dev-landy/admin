@@ -11,7 +11,7 @@ export type SubscriptionGrant = {
   createdByAdminId?: number | null;
   createdByOperator?: string | null;
   reason: string;
-  requestKey?: string | null;
+  requestKey: string;
   revokedAt?: string | null;
   revokedByAdminId?: number | null;
   revokeReason?: string | null;

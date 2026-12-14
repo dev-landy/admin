@@ -57,20 +57,20 @@ export type UserDetail = {
 export type AdminUserTenant = {
   deletedAt?: string | null;
   createdAt?: string | null;
-  maintenanceFee?: number | null;
-  parkingEnabled?: boolean;
+  maintenanceFee: number;
+  parkingEnabled: boolean;
   vehicleNumber?: string | null;
   tenantId: number;
   userId: number;
-  propertyId?: number;
+  propertyId: number;
   propertyName?: string | null;
   userEmail?: string | null;
-  phone?: string | null;
-  contractType?: import("@/features/tenants/types").ContractType;
+  phone: string;
+  contractType: import("@/features/tenants/types").ContractType;
   name: string;
   roomNumber?: number | string | null;
   rentPrice: number;
-  depositAmount?: number | null;
+  depositAmount: number;
   paymentDay: number;
   // 기존에는 paymentDay만 있었다. PREPAID/POSTPAID는 귀속월 대비 납부월을 정하고,
   // paymentDay와 함께 dueDate를 결정한다.

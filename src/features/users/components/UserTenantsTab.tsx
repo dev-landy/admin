@@ -55,7 +55,7 @@ export function UserTenantsTab({ userId, navigation, readOnly = false }: { userI
   function resetFilters() { filterForm.setFieldsValue(Object.fromEntries(TENANT_FILTER_KEYS.map((key) => [key, undefined]))); applyFilters({}); }
 
   const retainedLocation = (tenant: AdminUserTenant) => <EntityCell primary={tenant.propertyName || "건물명 정보 없음"}
-    secondary={tenant.roomNumber != null && tenant.roomNumber !== "" ? `호실 ${tenant.roomNumber}` : "호실 정보 없음"} meta={`건물 #${tenant.propertyId ?? "정보 없음"}`} />;
+    secondary={tenant.roomNumber != null && tenant.roomNumber !== "" ? `호실 ${tenant.roomNumber}` : "호실 정보 없음"} meta={`건물 #${tenant.propertyId}`} />;
   const retainedIdentity = (tenant: AdminUserTenant) => <EntityCell primary={tenant.name} secondary={tenant.phone || "전화번호 없음"}
     meta={<>{tenant.propertyName || "건물명 정보 없음"} · {tenant.roomNumber != null && tenant.roomNumber !== "" ? `호실 ${tenant.roomNumber}` : "호실 정보 없음"}{tenant.deletedAt != null && <div><Tag>삭제됨</Tag></div>}</>} />;
   function renderActions(tenant: AdminUserTenant) {

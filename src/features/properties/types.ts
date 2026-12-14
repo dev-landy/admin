@@ -3,7 +3,8 @@ import type { RentChargeFrequency, BillingTiming, ContractType, TenantSearchPara
 export type PropertySummary = {
   propertyId: number;
   userId: number;
-  userEmail: string;
+  /** 소유자 행이 없거나 삭제됐으면 서버가 생략한다. */
+  userEmail?: string | null;
   name: string;
   /** 주소가 없으면 서버가 생략한다. */
   address?: string | null;
@@ -56,7 +57,7 @@ export type PropertyTenant = {
   userEmail?: string | null;
   name: string;
   roomNumber: number | string;
-  contractType?: ContractType;
+  contractType: ContractType;
   phone: string;
   rentPrice: number;
   maintenanceFee: number;

@@ -117,7 +117,7 @@ test("정정 요청 중 수정 대상이 바뀌면 이전 응답으로 새 임�
   expect(screen.getByLabelText("세입자 이름")).toHaveValue("다른 임차인");
 });
 
-test.each<ContractType | null | undefined>(["PARKING", "OTHERS", null, undefined])("유형 %s에서는 정정 버튼을 숨긴다", async (contractType) => {
+test.each<ContractType>(["PARKING", "OTHERS"])("유형 %s에서는 정정 버튼을 숨긴다", async (contractType) => {
   render(<Drawer record={{ ...tenant, contractType }} />);
   expect(await screen.findByLabelText("카테고리")).toBeDisabled();
   expect(screen.queryByRole("button", { name: "계약 유형 정정" })).not.toBeInTheDocument();

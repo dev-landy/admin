@@ -19,7 +19,7 @@ export function UserRetainedTenantDetails({ tenant }: { tenant: AdminUserTenant 
     { key: "tenantId", label: "임차인 ID", children: tenant.tenantId },
     { key: "userId", label: "사용자 ID", children: tenant.userId },
     { key: "property", label: "건물", children: tenant.propertyName || "건물명 정보 없음" },
-    { key: "propertyId", label: "건물 ID", children: tenant.propertyId ?? "정보 없음" },
+    { key: "propertyId", label: "건물 ID", children: tenant.propertyId },
     { key: "room", label: "호실", children: room },
     { key: "type", label: "계약 유형", children: CONTRACT_TYPE_OPTIONS.find((option) => option.value === tenant.contractType)?.label ?? "정보 없음" },
     { key: "start", label: "계약 시작", children: tenant.startDate },

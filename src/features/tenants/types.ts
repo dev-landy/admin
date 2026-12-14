@@ -11,18 +11,18 @@ export type ContractStatus = "UPCOMING" | "ACTIVE" | "ENDED";
 export type TenantSummary = {
   tenantId: number;
   userId: number;
-  propertyId?: number;
+  propertyId: number;
   propertyName?: string | null;
   userEmail?: string | null;
-  phone?: string | null;
+  phone: string;
   name: string;
   roomNumber: number | string;
-  contractType?: ContractType | null;
-  parkingEnabled?: boolean | null;
+  contractType: ContractType;
+  parkingEnabled: boolean;
   vehicleNumber?: string | null;
   rentPrice: number;
-  maintenanceFee?: number | null;
-  depositAmount?: number | null;
+  maintenanceFee: number;
+  depositAmount: number;
   paymentDay: number;
   // 기존에는 paymentDay만 있었다. PREPAID/POSTPAID는 귀속월 대비 납부월을 정하고,
   // paymentDay와 함께 dueDate를 결정한다.
@@ -39,7 +39,6 @@ export type TenantSummary = {
 export type TenantDetail = TenantSummary & {
   propertyAddress?: string | null;
   userPhone?: string | null;
-  phone: string;
   createdAt: string;
   updatedAt: string;
 };

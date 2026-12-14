@@ -49,6 +49,8 @@ const tenant: TenantDetail = {
   name: "홍길동",
   roomNumber: "101",
   phone: "010-1234-5678",
+  contractType: "ROOM",
+  parkingEnabled: false,
   rentPrice: 500_000,
   maintenanceFee: 50_000,
   depositAmount: 10_000_000,

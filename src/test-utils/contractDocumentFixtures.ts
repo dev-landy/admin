@@ -11,7 +11,7 @@ export const VALUES: RegisterContractDocumentRequest = {
   paymentDay: 25, billingTiming: "POSTPAID", rentChargeFrequency: "MONTHLY", startDate: "2026-09-01", endDate: "2027-08-31",
 };
 export const TENANT: TenantDetail = {
-  tenantId: 9, userId: 1, name: "홍길동", roomNumber: "101", phone: "010-1234-5678", contractType: "ROOM",
+  tenantId: 9, userId: 1, propertyId: 2, name: "홍길동", roomNumber: "101", phone: "010-1234-5678", contractType: "ROOM",
   parkingEnabled: false, vehicleNumber: null, rentPrice: 500000, maintenanceFee: 50000, depositAmount: 10000000,
   paymentDay: 25, billingTiming: "POSTPAID", rentChargeFrequency: "MONTHLY", startDate: "2026-09-01", endDate: "2027-08-31",
   notifyEnabled: true, dueAlimtalkEnabled: true, createdAt: "2026-09-30T09:00:00", updatedAt: "2026-09-30T09:00:00",
