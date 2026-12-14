@@ -1169,12 +1169,20 @@ test("반려 응답을 잃으면 반려 실패 대신 이미 반려됐을 수 �
   fireEvent.mouseDown(within(dialog).getByLabelText("반려 사유"));
   fireEvent.click(await screen.findByText("계약서가 아님"));
   fireEvent.click(within(dialog).getByRole("button", { name: "반려 확정" }));
-  expect(await within(dialog).findByText("반려 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  const warning = (await within(dialog).findByText("반려 결과를 확인하지 못했습니다.")).closest(".ant-alert");
+  expect(warning).toHaveClass("ant-alert-warning");
   expect(within(dialog).getByText("응답을 받지 못했습니다.")).toBeInTheDocument();
   expect(within(dialog).getByText("이미 반려됐을 수 있으니 계약서 상태를 확인한 뒤 다시 시도해 주세요.")).toBeInTheDocument();
   expect(within(dialog).queryByText("반려 실패")).not.toBeInTheDocument();
   expect(onBack).not.toHaveBeenCalled();
   expect(mockReject).toHaveBeenCalledTimes(1);
+
+  // 다시 보낸 반려를 서버가 거절하면 이전 경고를 지우고 실패로 알린다.
+  mockReject.mockRejectedValueOnce(conflict("문서 상태가 바뀌었습니다."));
+  fireEvent.click(within(dialog).getByRole("button", { name: "반려 확정" }));
+  expect((await within(dialog).findByText("반려 실패")).closest(".ant-alert")).toHaveClass("ant-alert-error");
+  expect(within(dialog).queryByText("반려 결과를 확인하지 못했습니다.")).not.toBeInTheDocument();
+  expect(mockReject).toHaveBeenCalledTimes(2);
 });
 
 test("반려 요청 중에는 취소와 다른 결정 및 중복 요청을 막는다", async () => {
@@ -1382,6 +1390,23 @@ test("기간 중복 확인창을 연 동안 건물 정보가 바뀌면 승인해
   expect(mockRegister).toHaveBeenCalledTimes(1);
   expect(onBack).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "계약 등록" })).toBeDisabled();
+});
+
+test("기간 중복 확인창을 연 뒤 서버의 건물 정보만 바뀌어도 승인할 때 다시 읽어 이전 화면 값으로 건물을 고치지 않는다", async () => {
+  mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
+  mockRegister.mockRejectedValueOnce(overlapError());
+  await prepareRegistration();
+  await applyProperty("바뀐 이름", "");
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  const dialog = (await screen.findByRole("button", { name: "겹쳐도 등록" })).closest('[role="dialog"]') as HTMLElement;
+  // 첫 거절 뒤 화면이 건물 목록을 다시 불러온 다음에야 다른 곳에서 주소를 입력해, 화면의 목록은 이전 값 그대로다.
+  await waitFor(() => expect(client.getQueryState(propertyKeys.user(DOCUMENT.userId))?.isInvalidated).toBe(false));
+  await waitFor(() => expect(client.isFetching({ queryKey: propertyKeys.user(DOCUMENT.userId) })).toBe(0));
+  mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: "서울시 새 주소" }, PROPERTIES[1]] });
+  fireEvent.click(within(dialog).getByRole("button", { name: "겹쳐도 등록" }));
+  expect(await screen.findByText("건물 정보가 바뀌어 등록하지 않았습니다.")).toBeInTheDocument();
+  expect(mockRegister).toHaveBeenCalledTimes(1);
+  expect(onBack).not.toHaveBeenCalled();
 });
 
 test("건물을 확인하는 동안 다른 화면이 같은 건물 목록 조회를 취소해도 이전 목록으로 확인을 통과하지 않는다", async () => {

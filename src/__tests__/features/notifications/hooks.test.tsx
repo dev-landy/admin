@@ -1,11 +1,13 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import { dispatchNotifications, sendCustomNotification } from "@/features/notifications/api";
-import { useDispatchNotifications, useSendCustomNotification } from "@/features/notifications/hooks";
+import { dispatchNotifications, fetchOutbox, requeueOutbox, sendCustomNotification } from "@/features/notifications/api";
+import { useDispatchNotifications, useOutbox, useRequeueOutbox, useSendCustomNotification } from "@/features/notifications/hooks";
 
-jest.mock("@/features/notifications/api", () => ({ dispatchNotifications: jest.fn(), sendCustomNotification: jest.fn() }));
+jest.mock("@/features/notifications/api", () => ({
+  dispatchNotifications: jest.fn(), fetchOutbox: jest.fn(), requeueOutbox: jest.fn(), sendCustomNotification: jest.fn(),
+}));
 
 function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -26,6 +28,24 @@ test("Outbox 발송은 무효 토큰 정리를 반영하도록 사용자 캐시�
   expect(client.getQueryState(["notifications", "outbox"])?.isInvalidated).toBe(true);
   expect(client.getQueryState(["users", 7, "fcm-tokens"])?.isInvalidated).toBe(true);
   expect(client.getQueryState(["users", "list"])?.isInvalidated).toBe(true);
+  client.clear();
+});
+
+test("Outbox 발송·재대기 뒤에는 열려 있는 outbox 목록을 바로 다시 불러온다", async () => {
+  jest.mocked(fetchOutbox).mockResolvedValue({ outboxes: [], page: 0, size: 20, totalElements: 0 });
+  jest.mocked(dispatchNotifications).mockResolvedValue({ processed: 1, sent: 1, failed: 0, skipped: 0, alreadyClaimed: 0 });
+  jest.mocked(requeueOutbox).mockResolvedValue();
+  const { client, wrapper } = setup();
+  const { result } = renderHook(() => ({
+    outbox: useOutbox({ page: 0, size: 20 }), dispatch: useDispatchNotifications(), requeue: useRequeueOutbox(),
+  }), { wrapper });
+  await waitFor(() => expect(result.current.outbox.isSuccess).toBe(true));
+  expect(fetchOutbox).toHaveBeenCalledTimes(1);
+
+  await act(() => result.current.dispatch.mutateAsync(100));
+  expect(fetchOutbox).toHaveBeenCalledTimes(2);
+  await act(() => result.current.requeue.mutateAsync(5));
+  expect(fetchOutbox).toHaveBeenCalledTimes(3);
   client.clear();
 });
 

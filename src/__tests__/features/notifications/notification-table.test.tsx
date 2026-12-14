@@ -111,15 +111,17 @@ test("임차인이 생략된 커스텀 알림에는 임차인 링크를 만들�
 });
 
 test("목록은 알림 발행 시각과 생성일을 함께 보여 주고 상세도 생성일을 표시한다", () => {
-  renderTable({ ...notification, notificationId: 102, title: "계약 만료 안내", type: "DUE", createdAt: "2026-08-29T10:00:00" });
+  renderTable({ ...notification, notificationId: 102, title: "계약 만료 안내", type: "DUE",
+    sentAt: "2026-08-29T09:00:00", createdAt: "2026-08-29T10:15:30" });
 
   const row = screen.getByRole("row", { name: /계약 만료 안내/ });
-  expect(within(row).getByText(/^발행 /)).toBeInTheDocument();
-  expect(within(row).getByText(/^생성 /)).toBeInTheDocument();
+  expect(within(row).getByText("발행 2026-08-29 09:00")).toBeInTheDocument();
+  expect(within(row).getByText("생성 2026-08-29 10:15")).toBeInTheDocument();
   fireEvent.click(row);
 
   const dialog = screen.getByRole("dialog");
-  expect(within(dialog).getByText("2026-08-29 10:00:00")).toBeInTheDocument();
+  expect(within(dialog).getByText("2026-08-29 09:00")).toBeInTheDocument();
+  expect(within(dialog).getByText("2026-08-29 10:15:30")).toBeInTheDocument();
 });
 test.each([
   ["CONTRACT_EXPIRING", "계약 만료 예정"],

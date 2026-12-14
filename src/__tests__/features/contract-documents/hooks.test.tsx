@@ -1,10 +1,11 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { registerContractDocument, rejectContractDocument, retryContractStorage } from "@/features/contract-documents/api";
 import { contractDocumentKeys, useRegisterContractDocument, useRejectContractDocument, useRetryContractStorage } from "@/features/contract-documents/hooks";
 import { alimtalkKeys } from "@/features/alimtalk/hooks";
-import { notificationKeys } from "@/features/notifications/hooks";
+import { fetchNotifications, fetchOutbox } from "@/features/notifications/api";
+import { notificationKeys, useNotifications, useOutbox } from "@/features/notifications/hooks";
 import { paymentKeys } from "@/features/payments/hooks";
 import { propertyKeys } from "@/features/properties/hooks";
 import { tenantKeys } from "@/features/tenants/hooks";
@@ -14,6 +15,7 @@ import { VALUES } from "@/test-utils/contractDocumentFixtures";
 jest.mock("@/features/contract-documents/api", () => ({
   registerContractDocument: jest.fn(), rejectContractDocument: jest.fn(), retryContractStorage: jest.fn(),
 }));
+jest.mock("@/features/notifications/api", () => ({ fetchNotifications: jest.fn(), fetchOutbox: jest.fn() }));
 const mockRegister = jest.mocked(registerContractDocument);
 const mockReject = jest.mocked(rejectContractDocument);
 const mockStorageRetry = jest.mocked(retryContractStorage);
@@ -77,6 +79,27 @@ test.each([
   expect(mockReject).toHaveBeenCalledWith("document-1", { reason: "DUPLICATE", notifyUser });
   for (const key of affectedKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   for (const key of keptKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+  client.clear();
+});
+
+test.each(["등록", "반려"] as const)("%s 뒤에는 열려 있는 알림·발송 대기열 목록을 바로 다시 불러온다", async (action) => {
+  const { client, wrapper } = setup();
+  jest.mocked(fetchNotifications).mockResolvedValue({ notifications: [], page: 0, size: 20, totalElements: 0 });
+  jest.mocked(fetchOutbox).mockResolvedValue({ outboxes: [], page: 0, size: 20, totalElements: 0 });
+  mockRegister.mockResolvedValue({ documentId: "document-1", status: "REGISTERED", tenantId: 9, uploadStatus: "COMPLETED" });
+  mockReject.mockResolvedValue({ documentId: "document-1", status: "REJECTED", uploadStatus: "COMPLETED" });
+  const { result } = renderHook(() => ({
+    notifications: useNotifications({ page: 1, size: 20, userId: 1 }), outbox: useOutbox({ page: 1, size: 20, notificationId: 5 }),
+    register: useRegisterContractDocument("document-1"), reject: useRejectContractDocument(),
+  }), { wrapper });
+  await waitFor(() => expect(result.current.notifications.isSuccess && result.current.outbox.isSuccess).toBe(true));
+
+  await act(async () => {
+    if (action === "등록") await result.current.register.mutateAsync(VALUES);
+    else await result.current.reject.mutateAsync({ documentId: "document-1", reason: "DUPLICATE", notifyUser: true });
+  });
+  await waitFor(() => expect(fetchNotifications).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(fetchOutbox).toHaveBeenCalledTimes(2));
   client.clear();
 });
 
