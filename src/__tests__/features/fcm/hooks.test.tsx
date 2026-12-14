@@ -33,7 +33,7 @@ beforeEach(() => jest.resetAllMocks());
 test.each([
   ["성공", () => mockSend.mockResolvedValue({ messageId: "message-1" })],
   ["실패", () => mockSend.mockRejectedValue(new Error("push failed"))],
-  ["푸시 실패 응답", () => mockSend.mockRejectedValue(problem("/problems/fcm-failed", 502, "FCM 메시지 발송에 실패했습니다."))],
+  ["푸시 실패 응답", () => mockSend.mockRejectedValue(problem("/problems/fcm-failed", 500, "FCM 메시지 발송에 실패했습니다."))],
 ] as const)("테스트 발송 %s 뒤에도 서버가 먼저 저장한 알림이 보이도록 알림 목록만 새로 고친다", async (_, arrange) => {
   arrange();
   const { invalidate, result } = renderSendHook();
