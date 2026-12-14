@@ -369,7 +369,7 @@ export function ContractDocumentReview({ documentId, onBack, continuation }: {
     {documentQuery.isPending ? <Spin /> : !document ? <Alert type="error" showIcon
       title={errorMessage(documentQuery.error, "계약서를 불러오지 못했습니다.")}
       action={<Button onClick={() => documentQuery.refetch()}>다시 조회</Button>} /> : <>
-      <Text type="secondary" style={{ overflowWrap: "anywhere" }}>문서 {document.documentId} · 유저 {document.userId} · 건물 {document.propertyId}</Text>
+      <Text type="secondary" style={{ overflowWrap: "anywhere" }}>문서 {document.documentId} · 유저 {document.userId} · 제출 건물 {document.propertyId}</Text>
       <QueryErrorAlert error={documentQuery.error} title="최신 계약서 상태를 불러오지 못했습니다." onRetry={documentQuery.refetch} isRetrying={documentQuery.isFetching} hasData />
       <div className={styles.workspace}>
         <ContractDocumentSourcePanel key={document.documentId} pageCount={filesQuery.data?.files.length}

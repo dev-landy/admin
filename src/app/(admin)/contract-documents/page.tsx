@@ -100,13 +100,14 @@ function ContractDocumentsPageContent() {
     router.push(`?${params.toString()}`);
   }
 
+  // 문서의 건물은 사용자가 업로드할 때 고른 건물이다. 검수에서 다른 건물로 등록하면 실제 건물은 등록 임차인 쪽에서 본다.
   function renderTarget(record: ContractDocument) { return <EntityCell
       primary={<Link href={relatedListPath("/properties", { propertyId: record.propertyId }, listPath)}>{record.propertyName ?? `건물 #${record.propertyId}`}</Link>}
       secondary={record.propertyAddress || undefined}
       meta={<Link href={listDetailPath("/users", record.userId, listPath)}>{record.userEmail ?? `유저 #${record.userId}`}</Link>}
     >
       {record.userPhone && <span className="admin-entity-meta">{record.userPhone}</span>}
-      {record.tenantId && <span className="admin-entity-secondary"><Link href={listDetailPath("/tenants", record.tenantId, listPath)}>{record.tenantName ?? `임차인 #${record.tenantId}`}{record.roomNumber ? ` · ${record.roomNumber}호` : ""}</Link></span>}
+      {record.tenantId && <span className="admin-entity-secondary">등록 임차인 <Link href={listDetailPath("/tenants", record.tenantId, listPath)}>{record.tenantName ?? `임차인 #${record.tenantId}`}{record.roomNumber ? ` · ${record.roomNumber}호` : ""}</Link></span>}
     </EntityCell>; }
   function renderAction(record: ContractDocument, index: number) { return <RowActions subject={`계약서 ${record.documentId}`} items={[]} primary={<Button size="small" onClick={() => router.push(contractReviewPath(record.documentId, listPath, index))}>{listStatus === "PENDING" ? "검수" : "열람"}</Button>} />; }
   function renderDetails(record: ContractDocument) {
@@ -138,7 +139,7 @@ function ContractDocumentsPageContent() {
         meta={record.uploadId ? <span title={record.uploadId}>업로드 {record.uploadId.slice(0, 8)}…{record.uploadId.slice(-6)}</span> : undefined}
       />,
     },
-    { title: "등록 대상", key: "target", width: 190, render: (_, record) => renderTarget(record) },
+    { title: "제출 대상", key: "target", width: 190, render: (_, record) => renderTarget(record) },
     {
       title: "상태",
       key: "status",
@@ -164,7 +165,7 @@ function ContractDocumentsPageContent() {
   ];
 
   const compactColumns: TableColumnsType<ContractDocument> = [
-    { title: "등록 대상 · 계약서", key: "target", width: 310, render: (_, record) => <>{renderTarget(record)}<div className="admin-entity-meta">문서 {record.documentId.slice(0, 8)}…{record.documentId.slice(-6)}</div></> },
+    { title: "제출 대상 · 계약서", key: "target", width: 310, render: (_, record) => <>{renderTarget(record)}<div className="admin-entity-meta">문서 {record.documentId.slice(0, 8)}…{record.documentId.slice(-6)}</div></> },
     { title: "진행 상태 · 요청", key: "status", width: 180, ...statusColumnFilter, render: (_, record) => <EntityCell primary={statusTag(record)} secondary={formatDateTime(listStatus === "COMPLETED" ? record.updatedAt : record.createdAt)} /> },
     { title: "작업", key: "action", width: 112, align: "right", render: (_, record, index) => renderAction(record, index) },
   ];

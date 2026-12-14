@@ -61,12 +61,16 @@ export async function findNextPendingContract(documentId: string, returnPath: st
   const url = new URL(path, "https://admin.invalid");
   const page = positiveInteger(url.searchParams.get("page"), 1, 1_000_000);
   const size = positiveInteger(url.searchParams.get("size"), 20, 100);
-  const filters = { ...contractListFilters(url.searchParams), ...contractListSort(url.searchParams) };
+  // 완료 목록에서 문서 ID로 대기 문서를 열면 반환 경로에 완료 전용 필터가 남는다. 대기열에는 그 필터가 맞는 문서가 없다.
+  const filters = {
+    ...contractListFilters(url.searchParams), documentStatus: undefined, updatedFrom: undefined, updatedTo: undefined,
+    ...contractListSort(url.searchParams),
+  };
   let result = await fetchContractDocuments("PENDING", page, size, filters);
   const maxPage = Math.max(1, Math.ceil(result.totalElements / size));
   let currentPage = page;
   if (page > maxPage) {
-    // Removing the last row can remove a whole page. Continue from the valid queue page.
+    // 마지막 행을 처리하면 페이지 하나가 통째로 사라질 수 있다. 남은 대기열의 마지막 페이지에서 이어간다.
     result = await fetchContractDocuments("PENDING", maxPage, size, filters);
     currentPage = maxPage;
     url.searchParams.set("page", String(maxPage));
@@ -79,8 +83,7 @@ export async function findNextPendingContract(documentId: string, returnPath: st
   const next = choose(currentPage === page ? position : 0);
   if (next) return next;
   if (result.totalElements > 0) {
-    // Another admin can remove rows between queries. Recheck the beginning instead of
-    // treating the end of one page as completion of the whole queue.
+    // 조회 사이에 다른 관리자가 문서를 처리할 수 있다. 한 페이지가 끝났다고 전체 완료로 보지 않고 첫 페이지를 다시 확인한다.
     result = await fetchContractDocuments("PENDING", 1, size, filters);
     url.searchParams.set("page", "1");
     const first = choose(0);
