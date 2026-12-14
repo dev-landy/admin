@@ -23,6 +23,12 @@ export function toContractPropertyRequest(selection: ContractPropertySelection, 
   return selection.propertyId === originalPropertyId ? {} : { propertyId: selection.propertyId };
 }
 
+// 입력은 앞뒤 공백을 지우고 빈 주소를 null로 저장한다. 서버 값도 같은 방식으로 맞춰 비교해야
+// 생략된 주소나 앞뒤 공백 차이만 있는 건물을 바뀐 것으로 보지 않는다.
+function normalizeProperty(values: { name: string; address?: string | null }): ContractPropertyValues {
+  return { name: values.name.trim(), address: values.address?.trim() || null };
+}
+
 function maxCodePoints(label: string) {
   return (_rule: unknown, value?: string | null) => Array.from(value ?? "").length > 255
     ? Promise.reject(new Error(`${label} 입력은 255자 이하로 입력해 주세요.`)) : Promise.resolve();
@@ -91,13 +97,13 @@ export function ContractDocumentPropertyField({ userId, value, onChange, onAvail
 
   function applyBuilding(values: ContractPropertyValues) {
     if (disabled) return;
-    const next = { name: values.name.trim(), address: values.address?.trim() || null };
+    const next = normalizeProperty(values);
     if (modal === "new" || value.kind === "new") {
       setNewDraft(next);
       onChange({ kind: "new", newProperty: next });
     } else {
-      // 서버는 주소가 없으면 응답에서 생략한다. 생략과 null을 같은 값으로 봐야 바꾸지 않은 건물을 수정 요청에 넣지 않는다.
-      const draft = original?.name === next.name && (original.address ?? null) === next.address ? undefined : next;
+      const current = original && normalizeProperty(original);
+      const draft = current?.name === next.name && current.address === next.address ? undefined : next;
       setDrafts((previous) => ({ ...previous, [value.propertyId]: draft }));
       onChange({ kind: "existing", propertyId: value.propertyId, propertyUpdate: draft });
     }

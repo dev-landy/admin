@@ -422,6 +422,21 @@ test("주소가 생략된 건물의 정보 수정 창을 바꾸지 않고 적용
   expect(mockRegister.mock.calls[0][1]).not.toHaveProperty("propertyUpdate");
 });
 
+test("앞뒤 공백이 있는 서버 건물 정보를 바꾸지 않고 적용하면 건물 수정 없이 등록한다", async () => {
+  mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], name: " 내 건물 ", address: " 서울시 원래 주소 " }, PROPERTIES[1]] });
+  mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
+  renderReview();
+  await applyDraft();
+  const dialog = await openPropertyModal("edit");
+  await waitFor(() => expect(within(dialog).getByLabelText("건물명")).toHaveValue(" 내 건물 "));
+  fireEvent.click(within(dialog).getByRole("button", { name: "변경 내용 적용" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(screen.queryByText("수정 예정")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(DOCUMENT.documentId, VALUES));
+  expect(mockRegister.mock.calls[0][1]).not.toHaveProperty("propertyUpdate");
+});
+
 test("건물 정보 수정은 초안으로 표시하고 되돌릴 수 있으며 등록할 때만 주소 비우기를 함께 전송한다", async () => {
   mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
   renderReview();
