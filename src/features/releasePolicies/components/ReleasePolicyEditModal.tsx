@@ -12,6 +12,8 @@ import { useUpdateReleasePolicy } from "../hooks";
 import type { ReleasePolicy, UpdateReleasePolicyRequest } from "../types";
 
 const MIN_BUILD_NUMBER = 1;
+// 서버가 빌드 번호를 32비트 정수로 저장하므로 그 최댓값이 상한이다.
+const MAX_BUILD_NUMBER = 2_147_483_647;
 const STORE_URL_MESSAGE = "http 또는 https로 시작하는 URL을 입력하세요.";
 
 function isNumber(value: unknown): value is number {
@@ -19,6 +21,7 @@ function isNumber(value: unknown): value is number {
 }
 
 // 빌드 번호 제약을 입력 아래 표시하고 같은 제약을 규칙으로도 막는다.
+// 상한을 넘는 값은 입력한 그대로 두고 저장 전에 거절해 다른 번호로 바뀐 채 저장되지 않게 한다.
 function buildNumberRules(requiredMessage: string): FormRule[] {
   return [
     { required: true, message: requiredMessage },
@@ -26,6 +29,11 @@ function buildNumberRules(requiredMessage: string): FormRule[] {
       type: "integer",
       min: MIN_BUILD_NUMBER,
       message: `${MIN_BUILD_NUMBER} 이상의 정수를 입력하세요.`,
+    },
+    {
+      type: "number",
+      max: MAX_BUILD_NUMBER,
+      message: `${MAX_BUILD_NUMBER.toLocaleString("ko-KR")} 이하의 정수를 입력하세요.`,
     },
   ];
 }
