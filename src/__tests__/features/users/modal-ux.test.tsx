@@ -1,6 +1,6 @@
 import "@/test-utils/antd";
 import type { ReactNode } from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
 import { AxiosError, AxiosHeaders } from "axios";
 
@@ -72,18 +72,21 @@ test("FCM 토큰이 다른 유저의 기기가 되어 거절되면 이유를 알
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test("응답을 잃은 FCM 발송은 인앱 알림이 저장됐을 수 있다고 알리고 창과 초안을 유지한다", async () => {
+test("응답을 잃은 FCM 발송은 인앱 알림이 저장됐을 수 있다는 안내를 창 안에 남기고 다시 발송으로 바꾼다", async () => {
   render(<TestApp><FcmTestSendModal open userId={77} fcmTokenId={3} onClose={onClose} /></TestApp>);
   await sendValidMessage();
   await act(async () => {
     mockSend.mock.calls[0][1].onError(new Error("network"));
     mockSend.mock.calls[0][1].onSettled();
   });
-  expect(await screen.findByText("테스트 발송 실패")).toBeInTheDocument();
-  expect(screen.getByText("응답을 받지 못했습니다.")).toBeInTheDocument();
-  expect(screen.getByText("인앱 알림이 이미 저장됐을 수 있으니 알림 목록에서 확인한 뒤 다시 보내세요.")).toBeInTheDocument();
+  const dialog = screen.getByRole("dialog");
+  expect(await within(dialog).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+  expect(within(dialog).getByText("응답을 받지 못했습니다.")).toBeInTheDocument();
+  expect(within(dialog).getByText("인앱 알림이 이미 저장됐을 수 있으니 알림 목록에서 확인한 뒤 다시 보내세요.")).toBeInTheDocument();
   expect(onClose).not.toHaveBeenCalled();
   expect(screen.getByLabelText("제목")).toHaveValue("테스트 제목");
+  fireEvent.click(within(dialog).getByRole("button", { name: "다시 발송" }));
+  await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(2));
 });
 
 test("토큰 발급 결과는 요청한 사용자 세션에만 표시한다", async () => {

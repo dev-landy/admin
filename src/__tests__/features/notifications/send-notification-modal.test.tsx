@@ -1,5 +1,5 @@
 import "@/test-utils/antd";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { App, ConfigProvider } from "antd";
 import { AxiosError, AxiosHeaders } from "axios";
 
@@ -195,6 +195,10 @@ test.each([
     data: { type: "/problems/request-body-invalid", title: "Bad Request", status: 400, detail: "요청 본문이 올바르지 않습니다." },
     status: 400, statusText: "Bad Request", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
   }), "요청 본문이 올바르지 않습니다.", false],
+  ["형식 없는 거절", new AxiosError("bad request", undefined, undefined, undefined, {
+    data: "<html>Bad Request</html>",
+    status: 400, statusText: "Bad Request", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
+  }), "요청을 처리하지 못했습니다.", false],
 ])("%s이면 저장 여부에 맞춰 다시 보내기 전 확인할 일을 알린다", async (_label, error, detail, maybeSaved) => {
   mockSend.mockImplementation((_request: SendCustomNotificationRequest, options: SendOptions) => options.onError(error));
   renderModal();
@@ -203,9 +207,18 @@ test.each([
   fireEvent.change(screen.getByLabelText("내용"), { target: { value: "오후 2시 점검" } });
   fireEvent.click(screen.getByRole("button", { name: "발송" }));
 
-  expect(await screen.findByText("발송 실패")).toBeInTheDocument();
-  expect(screen.getByText(detail)).toBeInTheDocument();
-  if (maybeSaved) expect(screen.getByText(MAYBE_SAVED)).toBeInTheDocument();
-  else expect(screen.queryByText(MAYBE_SAVED)).not.toBeInTheDocument();
+  if (maybeSaved) {
+    // 저장됐을 수 있는 동안에는 몇 초 뒤 사라지는 알림 대신 창 안에 안내를 남기고 다시 보내는 버튼임을 밝힌다.
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByText("발송 결과를 확인하지 못했습니다.")).toBeInTheDocument();
+    expect(within(dialog).getByText(detail)).toBeInTheDocument();
+    expect(within(dialog).getByText(MAYBE_SAVED)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "다시 발송" })).toBeInTheDocument();
+  } else {
+    expect(await screen.findByText("발송 실패")).toBeInTheDocument();
+    expect(screen.getByText(detail)).toBeInTheDocument();
+    expect(screen.queryByText(MAYBE_SAVED)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "발송" })).toBeInTheDocument();
+  }
   expect(onClose).not.toHaveBeenCalled();
 });

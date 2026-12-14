@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, App, Form, Input, Modal } from "antd";
 
 import { FCM_FAILED_PROBLEM_TYPE, FCM_TOKEN_NOT_FOUND_PROBLEM_TYPE } from "@/features/fcm/api";
 import { useSendToToken } from "@/features/fcm/hooks";
-import { parseProblemDetail } from "@/lib/api/problem";
+import { isOutcomeUnknown, parseProblemDetail } from "@/lib/api/problem";
 import { maxTextLengthRule } from "@/lib/form/rules";
 
 /** `userId`는 토큰 목록을 확인한 사용자 상세의 유저이며, 서버가 발송 직전에 토큰 소유자와 대조한다. */
@@ -19,6 +19,9 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
   const { notification } = App.useApp();
   const { mutate: send, isPending } = useSendToToken();
   const [form] = Form.useForm<FormValues>();
+  // 응답을 받지 못한 발송의 서버 설명이다. 인앱 알림이 저장됐을 수 있으므로 다시 보내기 전까지 창 안에 안내를 남긴다.
+  const [uncertain, setUncertain] = useState<{ userId: number; fcmTokenId: number; detail: string } | null>(null);
+  const uncertainDetail = open && uncertain?.userId === userId && uncertain.fcmTokenId === fcmTokenId ? uncertain.detail : null;
 
   const generation = useRef(0);
   const sending = useRef(false);
@@ -47,6 +50,7 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
               title: "테스트 발송 완료",
               description: `messageId: ${res.messageId}`,
             });
+            setUncertain(null);
             form.resetFields();
             onClose();
           },
@@ -58,6 +62,7 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
               // 다시 보내지 않도록 창을 닫고, 발송 훅이 다시 불러오는 토큰 목록에서 대상을 고르게 한다.
               notification.error({ title: "테스트 발송 실패", description: <><div>{p.detail}</div>
                 <div>인앱 알림도 저장하지 않았습니다. 토큰 목록을 다시 불러오니 발송할 토큰을 다시 확인하세요.</div></> });
+              setUncertain(null);
               form.resetFields();
               onClose();
               return;
@@ -69,12 +74,11 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
               return;
             }
             // 4xx는 저장 전에 거절된 요청이다. 서버 오류나 응답 유실이면 인앱 알림이 이미 저장됐을 수 있다.
-            notification.error({
-              title: "테스트 발송 실패",
-              description: p == null || p.status >= 500
-                ? <><div>{p?.detail ?? "응답을 받지 못했습니다."}</div><div>{MAYBE_SAVED_GUIDANCE}</div></>
-                : p.detail,
-            });
+            if (isOutcomeUnknown(err)) {
+              setUncertain({ userId, fcmTokenId, detail: p?.detail ?? "응답을 받지 못했습니다." });
+              return;
+            }
+            notification.error({ title: "테스트 발송 실패", description: p?.detail ?? "요청을 처리하지 못했습니다." });
           },
           onSettled: () => { if (requestGeneration === generation.current) sending.current = false; },
         },
@@ -83,6 +87,7 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
 
   function handleCancel() {
     if (isPending || sending.current) return;
+    setUncertain(null);
     form.resetFields();
     onClose();
   }
@@ -93,7 +98,7 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
       open={open}
       onOk={handleOk}
       onCancel={handleCancel}
-      okText="발송"
+      okText={uncertainDetail === null ? "발송" : "다시 발송"}
       cancelText="취소"
       confirmLoading={isPending}
       cancelButtonProps={{ disabled: isPending }}
@@ -106,6 +111,8 @@ export function FcmTestSendModal({ open, onClose, userId, fcmTokenId }: Props) {
         showIcon
         title="CUSTOM 인앱 알림으로 저장되며, outbox 없이 선택한 토큰에 직접 발송됩니다."
       />
+      {uncertainDetail !== null && <Alert type="warning" showIcon style={{ marginTop: 16 }} title="발송 결과를 확인하지 못했습니다."
+        description={<><div>{uncertainDetail}</div><div>{MAYBE_SAVED_GUIDANCE}</div></>} />}
       <Form form={form} layout="vertical" style={{ marginTop: 16 }} onFinish={handleFinish} disabled={isPending} scrollToFirstError={{ focus: true }}>
         <Form.Item
           label="제목"
