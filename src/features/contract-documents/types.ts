@@ -93,7 +93,8 @@ export type ContractDocumentDecisionResponse = {
   status: "REGISTERED" | "REJECTED";
   tenantId?: number | null;
   propertyId?: number;
-  uploadStatus: string;
+  // 같은 업로드의 모든 문서가 처리되면 COMPLETED, 대기 문서가 남아 있으면 SUBMITTED다.
+  uploadStatus: "SUBMITTED" | "COMPLETED";
 };
 
 export type ContractStorageRetryResponse = { attempted: number };

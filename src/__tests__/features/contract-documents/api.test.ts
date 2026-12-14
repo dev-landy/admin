@@ -19,7 +19,7 @@ test.each(["PENDING", "COMPLETED"] as const)("목록은 %s 상태와 0-based 페
 });
 
 test("등록은 values 래퍼 없이 보내고 동기 완료 결과를 반환한다", async () => {
-  const result = { documentId: "document-1", status: "REGISTERED", tenantId: 9, propertyId: 2, uploadStatus: "REGISTERED" };
+  const result = { documentId: "document-1", status: "REGISTERED", tenantId: 9, propertyId: 2, uploadStatus: "COMPLETED" as const };
   mockPost.mockResolvedValue({ status: 200, data: result });
   await expect(registerContractDocument("document-1", VALUES)).resolves.toEqual(result);
   expect(mockPost).toHaveBeenCalledWith(`${base}/document-1/registration`, VALUES);

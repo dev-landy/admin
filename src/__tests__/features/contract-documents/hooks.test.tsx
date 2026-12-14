@@ -22,7 +22,7 @@ test("등록 후 계약서와 임차인·유저·건물·납부·알림 캐시�
   const { client, wrapper } = setup();
   const invalidate = jest.spyOn(client, "invalidateQueries");
   const values = { ...VALUES, newProperty: { name: "새 건물", address: null } };
-  mockRegister.mockResolvedValue({ documentId: "document-1", status: "REGISTERED", tenantId: 9, uploadStatus: "REGISTERED" });
+  mockRegister.mockResolvedValue({ documentId: "document-1", status: "REGISTERED", tenantId: 9, uploadStatus: "COMPLETED" });
   const { result } = renderHook(() => useRegisterContractDocument(), { wrapper });
   await act(() => result.current.mutateAsync({ documentId: "document-1", values }));
   expect(mockRegister).toHaveBeenCalledWith("document-1", values);
