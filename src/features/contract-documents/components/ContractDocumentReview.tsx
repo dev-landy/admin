@@ -111,7 +111,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
     !watchedValues?.phone?.trim() ? "연락처" : undefined,
     !watchedValues?.startDate ? "계약 시작일" : undefined,
     !watchedValues?.endDate?.isValid() ? "계약 종료일" : undefined,
-    watchedValues?.paymentDay == null ? "납부일" : undefined,
+    !watchedValues?.paymentDay?.trim() ? "납부일" : undefined,
     watchedValues?.billingTiming == null ? "납부 방식" : undefined,
     watchedValues?.rentChargeFrequency == null ? "임대료 납부 유형" : undefined,
   ].filter((label): label is string => label !== undefined);

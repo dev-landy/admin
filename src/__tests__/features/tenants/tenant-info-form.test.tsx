@@ -85,7 +85,7 @@ function TestForm({
         phone: "010-1111-2222",
         startDate: dayjs("2026-09-01"),
         endDate: dayjs("2027-08-31"),
-        paymentDay: 25,
+        paymentDay: "25",
         billingTiming: "PREPAID",
         rentChargeFrequency: initialRentChargeFrequency,
         rentManwon: 50,
@@ -429,10 +429,11 @@ test("만원을 기본 표시하고 단위만 바꾸면 입력값과 실제 금�
     expect(onFinish).toHaveBeenCalledWith(
       expect.objectContaining({
         room: "202",
-        paymentDay: 15,
+        paymentDay: "15",
         billingTiming: "POSTPAID",
       }),
     );
+    expect(toTenantValues(onFinish.mock.calls[0][0]).paymentDay).toBe(15);
   });
 
   test("기간 일시납을 선택하면 선불로 맞추고 후불 선택을 차단한다", async () => {
@@ -468,7 +469,7 @@ test("만원을 기본 표시하고 단위만 바꾸면 입력값과 실제 금�
       name: "홍길동",
       phone: "010-1111-2222",
       startDate: dayjs("2026-09-01"),
-      paymentDay: 25,
+      paymentDay: "25",
       billingTiming: "POSTPAID",
       rentChargeFrequency: "MONTHLY",
       rentManwon: 50,
@@ -530,13 +531,13 @@ test("만원을 기본 표시하고 단위만 바꾸면 입력값과 실제 금�
     const onFormReady = jest.fn();
     render(<TestForm onFinish={onFinish} onFormReady={onFormReady} />);
     const form: FormInstance<TenantInfoFormValues> = onFormReady.mock.calls[0][0];
-    for (const paymentDay of [0, 32]) {
+    for (const paymentDay of ["0", "32"]) {
       await commitDateEvent(() => form.setFieldValue("paymentDay", paymentDay));
       fireEvent.click(screen.getByRole("button", { name: "저장" }));
       expect(await screen.findByText("1~31 사이의 날짜만 가능합니다.")).toBeInTheDocument();
       expect(onFinish).not.toHaveBeenCalled();
     }
-    await commitDateEvent(() => form.setFieldValue("paymentDay", 31));
+    await commitDateEvent(() => form.setFieldValue("paymentDay", "31"));
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() => expect(onFinish).toHaveBeenCalledTimes(1));
     expect(toTenantValues(onFinish.mock.calls[0][0]).paymentDay).toBe(31);
@@ -720,7 +721,7 @@ test.each([
   fireEvent.click(cell);
   await waitFor(() => expect(form.getFieldValue(field).format("YYYY-MM-DD")).toBe(selected));
   expect(input).toHaveValue(selected);
-  expect(form.getFieldValue("paymentDay")).toBe(25);
+  expect(form.getFieldValue("paymentDay")).toBe("25");
 });
 
 test.each(["Enter", "blur"] as const)("연도를 남긴 시작일과 기간 칩으로 설정한 종료일의 월일을 %s로 수정한다", async (commit) => {
@@ -1224,7 +1225,8 @@ test("기존 종료일과 직접 입력한 종료일에서 연장하고 시작�
 });
 
 describe("서버 입력 규칙", () => {
-  test.each(["35", "3.5", "0"])("납부일 %s는 다른 날로 바꾸지 않고 저장 전에 거절한다", async (value) => {
+  // 숫자 입력 컴포넌트는 쉼표를 지우거나 반올림·범위 보정으로 다른 날을 만들 수 있다.
+  test.each(["35", "3.5", "0", "1,5", "3.0000000000000001", "15x", " "])("납부일 %s는 다른 날로 바꾸지 않고 저장 전에 거절한다", async (value) => {
     const onFinish = jest.fn();
     render(<TestForm onFinish={onFinish} />);
     const paymentDay = screen.getByLabelText("납부일");
@@ -1233,6 +1235,22 @@ describe("서버 입력 규칙", () => {
     fireEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(await screen.findByText("1~31 사이의 날짜만 가능합니다.")).toBeInTheDocument();
     expect(paymentDay).toHaveValue(value);
+    expect(onFinish).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["월 임대료", "임대료는 0 이상이어야 합니다."],
+    ["월 관리비", "관리비는 0 이상이어야 합니다."],
+    ["보증금", "보증금은 0 이상이어야 합니다."],
+  ])("%s의 음수는 0원으로 바꾸지 않고 저장 전에 거절한다", async (label, message) => {
+    const onFinish = jest.fn();
+    render(<TestForm onFinish={onFinish} />);
+    const input = screen.getByLabelText(label);
+    fireEvent.change(input, { target: { value: "-1" } });
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(input).toHaveValue("-1");
     expect(onFinish).not.toHaveBeenCalled();
   });
 

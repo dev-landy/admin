@@ -19,6 +19,7 @@ import { CalendarOutlined, CloseCircleFilled } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import dayjsGenerateConfig from "@rc-component/picker/generate/dayjs";
 import { commitDateInput, parseDateInput, TENANT_DATE_INPUT_FORMATS } from "@/components/date-input";
+import { integerTextRule, parseIntegerText } from "@/lib/form/rules";
 
 import { RENT_CHARGE_FREQUENCY_OPTIONS, normalizeRentChargeFrequency } from "../rentChargeFrequency";
 import { BILLING_TIMING_OPTIONS, normalizeBillingTiming } from "../billingTiming";
@@ -86,7 +87,8 @@ export type TenantInfoFormValues = {
   phone?: string;
   startDate?: Dayjs | null;
   endDate?: Dayjs | null;
-  paymentDay?: number | null;
+  // 입력한 원문이다. 서버 값으로 바꿀 때 1~31 정수만 받는다.
+  paymentDay?: string | null;
   // 기존에는 paymentDay만 있었다. PREPAID/POSTPAID는 귀속월 대비 납부월을 정하고,
   // paymentDay와 함께 dueDate를 결정한다.
   billingTiming?: BillingTiming;
@@ -136,6 +138,8 @@ const MAX_AMOUNT_WON = 100_000_000_000;
 // 계약서 등록은 세입자 이름을 100자(UTF-16 단위), 임차인 수정은 255자(코드 포인트)까지 받는다.
 const REGISTER_NAME_MAX_LENGTH = 100;
 const UPDATE_NAME_MAX_CODE_POINTS = 255;
+const MIN_PAYMENT_DAY = 1;
+const MAX_PAYMENT_DAY = 31;
 
 const maxAmountRule: FormRule = {
   validator: (_rule, manwon: unknown) => typeof manwon !== "number" || (toWon(manwon) ?? 0) <= MAX_AMOUNT_WON
@@ -225,7 +229,7 @@ export function toTenantValues(form: TenantInfoFormValues): TenantInfoValues {
     rentPrice: toWon(form.rentManwon) ?? 0,
     maintenanceFee: toWon(form.maintenanceFeeManwon) ?? 0,
     depositAmount: toWon(form.depositManwon) ?? 0,
-    paymentDay: form.paymentDay ?? null,
+    paymentDay: parseIntegerText(form.paymentDay, MIN_PAYMENT_DAY, MAX_PAYMENT_DAY) ?? null,
     // 기간 일시납 후불은 서버 도메인에서 허용하지 않는다. UI 상태가 어긋나도 writer 경계에서 선불로 보정한다.
     billingTiming:
       rentChargeFrequency === "ONE_TIME" ? "PREPAID" : normalizeBillingTiming(form.billingTiming),
@@ -252,7 +256,7 @@ export function fromTenantValues(values: TenantInfoSourceValues): TenantInfoForm
     phone: values.phone ? formatPhone(values.phone) : undefined,
     startDate: values.startDate ? dayjs(values.startDate) : null,
     endDate: values.endDate ? dayjs(values.endDate) : null,
-    paymentDay: values.paymentDay,
+    paymentDay: values.paymentDay == null ? null : String(values.paymentDay),
     billingTiming:
       rentChargeFrequency === "ONE_TIME" ? "PREPAID" : normalizeBillingTiming(values.billingTiming),
     rentChargeFrequency,
@@ -297,7 +301,7 @@ export function isTenantFormComplete(values?: TenantInfoFormValues): boolean {
       values?.name?.trim() &&
       values?.phone?.trim() &&
       values?.startDate &&
-      values?.paymentDay != null &&
+      Boolean(values?.paymentDay?.trim()) &&
       values?.billingTiming != null &&
       values?.rentChargeFrequency != null &&
       !(values.rentChargeFrequency === "ONE_TIME" && values.billingTiming === "POSTPAID") &&
@@ -462,7 +466,7 @@ function BillingScheduleInput({
   oneTime,
   style,
   ...paymentDayProps
-}: InputNumberProps<number> & { billingTimingEditable: boolean; billingTimingTabIndex?: number; oneTime: boolean }) {
+}: InputProps & { billingTimingEditable: boolean; billingTimingTabIndex?: number; oneTime: boolean }) {
   const { status } = Form.Item.useStatus();
   const addonStatus = status === "error" || status === "warning" ? status : undefined;
 
@@ -480,7 +484,9 @@ function BillingScheduleInput({
           style={{ width: "min(80px, 48%)", flexShrink: 0 }}
         />
       </Form.Item>
-      <InputNumber<number>
+      <Input
+        inputMode="numeric"
+        autoComplete="off"
         {...paymentDayProps}
         style={{ flex: 1, minWidth: 0, ...style }}
       />
@@ -620,7 +626,7 @@ export function TenantInfoFormFields({
               ...(purpose === "register" ? [maxAmountRule] : []),
             ]}
           >
-            <MoneyInputWithUnit min={0} label="보증금" placeholder="0" />
+            <MoneyInputWithUnit label="보증금" placeholder="0" />
           </Form.Item>
         </div>
         <div data-field="rent" className={styles.fullField}>
@@ -632,7 +638,6 @@ export function TenantInfoFormFields({
           >
             <MoneyInputWithUnit
               label={rentLabel}
-              min={0}
               placeholder="50"
             />
           </Form.Item>
@@ -668,7 +673,7 @@ export function TenantInfoFormFields({
             name="maintenanceFeeManwon"
             rules={[{ type: "number", min: 0, message: "관리비는 0 이상이어야 합니다." }, maxAmountRule]}
           >
-            <MoneyInputWithUnit min={0} label="월 관리비" placeholder="0" />
+            <MoneyInputWithUnit label="월 관리비" placeholder="0" />
           </Form.Item>
         </div>
         <div data-field="paymentDay">
@@ -677,8 +682,8 @@ export function TenantInfoFormFields({
             name="paymentDay"
             rules={[
               { required: true, message: "납부일을 입력해 주세요." },
-              // 입력한 날짜를 그대로 두고 거절한다. blur 때 다듬으면 35일이 31일, 3.5일이 다른 날로 저장된다.
-              { type: "integer", min: 1, max: 31, message: "1~31 사이의 날짜만 가능합니다." },
+              // 입력한 원문을 그대로 검증한다. 숫자 입력 컴포넌트는 35를 31로, 1,5를 15로 바꿔 다른 날로 저장되게 한다.
+              integerTextRule(MIN_PAYMENT_DAY, MAX_PAYMENT_DAY, "1~31 사이의 날짜만 가능합니다."),
             ]}
           >
             <BillingScheduleInput
@@ -701,8 +706,9 @@ export function TenantInfoFormFields({
               disabled={oneTimeStartDateImmutable || undefined}
               disabledReason="계약기간 일시납의 시작일은 등록 후 수정할 수 없습니다."
               onChange={(nextDate) => {
-                if (nextDate && form.getFieldValue("paymentDay") == null) {
-                  form.setFieldValue("paymentDay", nextDate.date());
+                const paymentDay: unknown = form.getFieldValue("paymentDay");
+                if (nextDate && (paymentDay == null || (typeof paymentDay === "string" && paymentDay.trim() === ""))) {
+                  form.setFieldValue("paymentDay", String(nextDate.date()));
                 }
               }}
             />
