@@ -87,10 +87,10 @@ test.each([false, true])("계약서 등록은 응답 유실=%s여도 열린 목�
   const unsubscribe = activeKeys.map((queryKey, index) => new QueryObserver(client, {
     queryKey, queryFn: fetches[index], initialData: { refreshed: false },
   }).subscribe(() => {}));
-  const hook = renderHook(() => useRegisterContractDocument(), { wrapper });
+  const hook = renderHook(() => useRegisterContractDocument("document-1"), { wrapper });
   try {
     await act(async () => {
-      const request = hook.result.current.mutateAsync({ documentId: "document-1", values: VALUES });
+      const request = hook.result.current.mutateAsync(VALUES);
       if (fails) await expect(request).rejects.toThrow("response lost");
       else await request;
     });

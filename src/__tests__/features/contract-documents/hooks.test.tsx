@@ -45,9 +45,9 @@ test.each([false, true])("등록은 응답 유실=%s여도 원본 파일을 빼�
   const values = { ...VALUES, propertyId: 2, propertyUpdate: { name: "새 건물 이름", address: null } };
   if (fails) mockRegister.mockRejectedValue(new Error("response lost"));
   else mockRegister.mockResolvedValue({ documentId: "document-1", status: "REGISTERED", tenantId: 9, uploadStatus: "COMPLETED" });
-  const { result } = renderHook(() => useRegisterContractDocument(), { wrapper });
+  const { result } = renderHook(() => useRegisterContractDocument("document-1"), { wrapper });
   await act(async () => {
-    const request = result.current.mutateAsync({ documentId: "document-1", values });
+    const request = result.current.mutateAsync(values);
     if (fails) await expect(request).rejects.toThrow("response lost");
     else await request;
   });

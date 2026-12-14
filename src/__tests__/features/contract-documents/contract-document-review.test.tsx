@@ -357,8 +357,15 @@ test("기간 중복 승인 뒤 재등록 응답보다 상세 조회가 먼저 �
   mockDocument.mockResolvedValue({ ...DOCUMENT, status: "REGISTERED", tenantId: TENANT.tenantId });
   await act(async () => { releaseDetail(); });
   await waitFor(() => expect(screen.getByRole("heading", { name: "계약서 열람" })).toBeInTheDocument());
+  // 응답 전에 등록된 임차인 수정 화면을 열면 응답을 받아 완료 안내로 바뀔 때 그 사이 고친 내용이 사라진다.
+  expect(await screen.findByText("등록 결과를 확인하는 중입니다.")).toBeInTheDocument();
+  expect(screen.queryByText("등록된 임차인 수정")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("세입자 이름")).not.toBeInTheDocument();
   await act(async () => { resolveRetry({ documentId: DOCUMENT.documentId, status: "REGISTERED", tenantId: TENANT.tenantId, uploadStatus: "SUBMITTED" }); });
-  expect(await screen.findByRole("button", { name: "다음 계약서 검수" })).toBeInTheDocument();
+  expect(await screen.findAllByRole("button", { name: "다음 계약서 검수" })).toHaveLength(1);
+  const toasts = [...document.querySelectorAll(".ant-notification-notice-title")].map((title) => title.textContent);
+  expect(toasts.filter((title) => title === "임차인 등록이 완료되었습니다.")).toHaveLength(1);
+  expect(screen.queryByText("등록 결과를 확인하는 중입니다.")).not.toBeInTheDocument();
   expect(screen.queryByText("저장 실패")).not.toBeInTheDocument();
 });
 

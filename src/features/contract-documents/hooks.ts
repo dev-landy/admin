@@ -1,4 +1,4 @@
-import { type Query, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type Query, useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OPERATIONAL_QUERY_OPTIONS } from "@/lib/query/query-policy";
 import { invalidateRentalIdentityQueries } from "@/lib/query/rental-identity";
 import {
@@ -47,18 +47,26 @@ export function useContractDocumentDraft(documentId: string, enabled: boolean) {
   });
 }
 
-export function useRegisterContractDocument() {
+const registrationKey = (documentId: string) => ["contract-documents", documentId, "registration"] as const;
+
+export function useRegisterContractDocument(documentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ documentId, values }: { documentId: string; values: RegisterContractDocumentRequest }) => registerContractDocument(documentId, values),
+    mutationKey: registrationKey(documentId),
+    mutationFn: (values: RegisterContractDocumentRequest) => registerContractDocument(documentId, values),
     // 등록은 임차인·납부 이력과 함께 건물을 만들거나 고치고, 결과 알림과 발송 대기열도 만든다.
     // 응답을 잃어도 서버에서 처리됐을 수 있으므로 실패해도 다시 조회한다. 계약서 목록·상세는 식별정보 무효화에 들어 있다.
     // 등록 결과는 재조회를 기다리지 않고 돌려줘 완료 안내를 미루지 않는다.
-    onSettled: (_data, _error, { documentId }) => {
+    onSettled: () => {
       void invalidateRentalIdentityQueries(queryClient);
       void queryClient.invalidateQueries({ queryKey: contractDocumentKeys.draft(documentId) });
     },
   });
+}
+
+/** 이 계약서의 등록 요청이 응답을 기다리는 중인지 알려 준다. 요청을 보낸 입력 화면이 사라져도 응답 전까지 true다. */
+export function useIsRegisteringContractDocument(documentId: string) {
+  return useIsMutating({ mutationKey: registrationKey(documentId) }) > 0;
 }
 
 export function useRejectContractDocument() {

@@ -6,7 +6,8 @@ import { Alert, App, Button, Card, Flex, Form, Input, Modal, Popconfirm, Select,
 import { ArrowLeftOutlined } from "@ant-design/icons";
 
 import {
-  useContractDocument, useContractDocumentDraft, useContractDocumentFiles, useRegisterContractDocument, useRejectContractDocument,
+  useContractDocument, useContractDocumentDraft, useContractDocumentFiles, useIsRegisteringContractDocument, useRegisterContractDocument,
+  useRejectContractDocument,
 } from "../hooks";
 import type { ContractDocument, ContractDocumentRejectionReason, ContractDraftValues, RegisterContractDocumentRequest } from "../types";
 import { fetchUserProperties } from "@/features/properties/api";
@@ -101,7 +102,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   const [savedTenantState, setSavedTenantState] = useState<"idle" | "checking" | "failed">("idle");
   const isPendingReview = document.status === "PENDING_REVIEW";
   const draftQuery = useContractDocumentDraft(document.documentId, isPendingReview);
-  const registerMutation = useRegisterContractDocument();
+  const registerMutation = useRegisterContractDocument(document.documentId);
   const rejectMutation = useRejectContractDocument();
   const updateTenantMutation = useUpdateTenant(document.tenantId ?? 0);
   const { submit: submitWithOverlapConfirmation, isSubmitting } = useContractOverlapConfirmation(`${document.documentId}-${document.tenantId ?? "none"}`);
@@ -212,7 +213,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
         await submitWithOverlapConfirmation(registrationValues, async (request, isCurrent) => {
           await confirmPropertyUpdate(selection);
           if (!isCurrent()) return;
-          await registerMutation.mutateAsync({ documentId: document.documentId, values: request });
+          await registerMutation.mutateAsync(request);
           clearUnsavedChanges();
           onCompleted("REGISTERED");
         }, "등록");
@@ -392,12 +393,16 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
 
 function ContractDocumentForm({ document, onCompleted, actionBarRef }: { document: ContractDocument; onCompleted: (status: "REGISTERED" | "REJECTED") => void; actionBarRef: RefObject<HTMLDivElement | null> }) {
   const isRegistered = document.status === "REGISTERED" && document.tenantId != null;
+  const registering = useIsRegisteringContractDocument(document.documentId);
   const [initialTenantValues, setInitialTenantValues] = useState<TenantInfoFormValues | null>(null);
   const tenantQuery = useQuery({
     queryKey: tenantKeys.detail(document.tenantId ?? 0),
     queryFn: () => fetchTenant(document.tenantId!), enabled: isRegistered, refetchOnMount: "always",
   });
   if (document.status === "REJECTED") return <Alert type="info" showIcon title="반려된 계약서입니다." />;
+  // 등록 응답보다 상세 조회가 먼저 등록 완료를 받아도 응답을 받기 전에는 등록된 임차인 수정 화면을 열지 않는다.
+  // 응답을 받으면 완료 안내로 바뀌어 그 사이 고친 내용이 사라진다.
+  if (registering && document.status === "REGISTERED") return <Alert type="info" showIcon title="등록 결과를 확인하는 중입니다." />;
   // 최초 진입에서는 캐시보다 이번 조회 결과를 기준으로 폼을 만든다. 이후 조회는 편집 중인 폼을 유지한다.
   if (isRegistered && initialTenantValues === null && tenantQuery.isFetchedAfterMount && tenantQuery.isSuccess && !tenantQuery.isFetching) {
     setInitialTenantValues(fromTenantDetail(tenantQuery.data));
