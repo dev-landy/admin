@@ -181,19 +181,22 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   // 다시 조회하던 목록이나 기간 중복 확인창을 연 동안 바뀐 주소를 이전 화면 값으로 덮어쓰지 않는다. 확인 조회는 쿼리
   // 캐시를 거치지 않는다. 다른 화면이 같은 목록 조회를 취소하면 캐시 조회는 이전 값을 돌려줘 확인을 통과시킨다.
   // 확인한 목록은 화면에도 반영하고, 그보다 먼저 시작한 조회가 늦게 끝나 이전 값으로 덮지 않도록 취소한다. 확인하지
-  // 못했으면 화면의 목록도 다시 조회해 지금 상태를 보여 준다. 다시 읽은 뒤 등록이 처리되기 전의 동시 수정까지 막으려면
-  // 서버의 조건부 갱신이 필요해 감수한다.
-  async function confirmPropertyUpdate(selection: ContractPropertySelection) {
+  // 못했으면 화면의 목록도 다시 조회해 지금 상태를 보여 준다. 화면을 떠난 뒤 도착한 확인 결과는 다른 화면에서 그 뒤에
+  // 고치고 다시 읽은 목록보다 오래됐을 수 있어 같은 목록 캐시를 건드리지 않는다. 다시 읽은 뒤 등록이 처리되기 전의
+  // 동시 수정까지 막으려면 서버의 조건부 갱신이 필요해 감수한다.
+  async function confirmPropertyUpdate(selection: ContractPropertySelection, isCurrent: () => boolean) {
     if (selection.kind !== "existing" || !selection.update) return;
     const queryKey = propertyKeys.user(document.userId);
     let latest;
     try {
       latest = await fetchUserProperties(document.userId);
     } catch (error) {
-      void queryClient.invalidateQueries({ queryKey });
+      if (isCurrent()) void queryClient.invalidateQueries({ queryKey });
       throw new PropertyUpdateCheckError(error);
     }
+    if (!isCurrent()) return;
     await queryClient.cancelQueries({ queryKey });
+    if (!isCurrent()) return;
     queryClient.setQueryData(queryKey, latest);
     if (!isPropertyUpdateCurrent(selection, latest.properties)) throw new PropertyUpdateCheckError();
   }
@@ -211,7 +214,7 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
         // 완료는 등록 응답을 받은 즉시 알린다. 응답보다 먼저 끝난 상세 조회가 문서를 등록 완료로 바꿔 이 입력 화면이
         // 사라져도 완료 안내와 다음 검수는 이어진다. 건물을 확인하는 동안 화면을 떠났으면 등록을 보내지 않는다.
         await submitWithOverlapConfirmation(registrationValues, async (request, isCurrent) => {
-          await confirmPropertyUpdate(selection);
+          await confirmPropertyUpdate(selection, isCurrent);
           if (!isCurrent()) return;
           await registerMutation.mutateAsync(request);
           clearUnsavedChanges();
@@ -394,6 +397,9 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
 function ContractDocumentForm({ document, onCompleted, actionBarRef }: { document: ContractDocument; onCompleted: (status: "REGISTERED" | "REJECTED") => void; actionBarRef: RefObject<HTMLDivElement | null> }) {
   const isRegistered = document.status === "REGISTERED" && document.tenantId != null;
   const registering = useIsRegisteringContractDocument(document.documentId);
+  // 이 화면을 열기 전에 보낸 등록은 이 화면에서 이어받지 않는다. 응답을 받으면 상세를 다시 조회해 폼이 바뀌므로
+  // 그 응답을 기다리는 동안에는 입력을 열지 않는다.
+  const [registeringBeforeMount] = useState(registering);
   const [initialTenantValues, setInitialTenantValues] = useState<TenantInfoFormValues | null>(null);
   const tenantQuery = useQuery({
     queryKey: tenantKeys.detail(document.tenantId ?? 0),
@@ -402,7 +408,9 @@ function ContractDocumentForm({ document, onCompleted, actionBarRef }: { documen
   if (document.status === "REJECTED") return <Alert type="info" showIcon title="반려된 계약서입니다." />;
   // 등록 응답보다 상세 조회가 먼저 등록 완료를 받아도 응답을 받기 전에는 등록된 임차인 수정 화면을 열지 않는다.
   // 응답을 받으면 완료 안내로 바뀌어 그 사이 고친 내용이 사라진다.
-  if (registering && document.status === "REGISTERED") return <Alert type="info" showIcon title="등록 결과를 확인하는 중입니다." />;
+  if (registering && (document.status === "REGISTERED" || registeringBeforeMount)) {
+    return <Alert type="info" showIcon title="등록 결과를 확인하는 중입니다." />;
+  }
   // 최초 진입에서는 캐시보다 이번 조회 결과를 기준으로 폼을 만든다. 이후 조회는 편집 중인 폼을 유지한다.
   if (isRegistered && initialTenantValues === null && tenantQuery.isFetchedAfterMount && tenantQuery.isSuccess && !tenantQuery.isFetching) {
     setInitialTenantValues(fromTenantDetail(tenantQuery.data));

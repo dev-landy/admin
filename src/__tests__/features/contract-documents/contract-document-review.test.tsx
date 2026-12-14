@@ -1370,6 +1370,10 @@ test("등록 직전에 진행 중이던 건물 목록 조회는 그 뒤의 수�
   await act(async () => { resolveStale(); });
   expect(await screen.findByText("건물 정보가 바뀌어 등록하지 않았습니다.")).toBeInTheDocument();
   expect(mockRegister).not.toHaveBeenCalled();
+  // 확인 전에 시작한 조회가 늦게 끝나도 확인한 최신 목록을 이전 값으로 되돌리지 않는다.
+  expect(client.getQueryData(propertyKeys.user(DOCUMENT.userId)))
+    .toEqual({ properties: [{ ...PROPERTIES[0], address: "서울시 새 주소" }, PROPERTIES[1]] });
+  expect(screen.getByText("수정 예정인 건물 정보가 최신 정보와 다릅니다.")).toBeInTheDocument();
 });
 
 test("기간 중복 확인창을 연 동안 건물 정보가 바뀌면 승인해도 이전 화면 값으로 건물을 고치지 않는다", async () => {
@@ -1431,22 +1435,66 @@ test("건물을 확인하는 동안 다른 화면이 같은 건물 목록 조회
   expect(mockRegister).not.toHaveBeenCalled();
 });
 
-test("건물을 확인하는 동안 검수 화면을 떠나면 확인을 마쳐도 등록하지 않는다", async () => {
+test.each(["최초 등록", "중복 승인 재시도"] as const)("%s 전에 건물을 확인하는 동안 검수 화면을 떠나면 등록하지 않고 늦은 확인 결과로 다른 화면의 건물 목록을 바꾸지 않는다", async (path) => {
   mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
+  if (path === "중복 승인 재시도") mockRegister.mockRejectedValueOnce(overlapError());
   await prepareRegistration();
   await applyProperty("바뀐 이름", "");
   let resolveCheck: (() => void) | undefined;
-  mockProperties.mockImplementationOnce(() => new Promise((resolve) => {
+  const holdCheck = () => mockProperties.mockImplementationOnce(() => new Promise((resolve) => {
     resolveCheck = () => resolve({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
   }));
+  if (path === "최초 등록") holdCheck();
   fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  if (path === "중복 승인 재시도") {
+    const dialog = (await screen.findByRole("button", { name: "겹쳐도 등록" })).closest('[role="dialog"]') as HTMLElement;
+    // 첫 거절 뒤 화면이 다시 불러오는 건물 목록 조회가 끝난 다음, 승인 직전 확인 조회만 붙잡는다.
+    await waitFor(() => expect(client.isFetching({ queryKey: propertyKeys.user(DOCUMENT.userId) })).toBe(0));
+    holdCheck();
+    fireEvent.click(within(dialog).getByRole("button", { name: "겹쳐도 등록" }));
+  }
   await waitFor(() => expect(resolveCheck).toBeDefined());
   leaveReview();
+  // 사용자 상세에서 주소를 고치고 다시 읽은 목록이다. 이탈한 검수 화면의 확인 결과는 이보다 오래됐다.
+  const newer = { properties: [{ ...PROPERTIES[0], address: "서울시 최신 주소" }, PROPERTIES[1]] };
+  client.setQueryData(propertyKeys.user(DOCUMENT.userId), newer);
   await act(async () => {
     resolveCheck!();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  expect(mockRegister).not.toHaveBeenCalled();
+  expect(mockRegister).toHaveBeenCalledTimes(path === "최초 등록" ? 0 : 1);
+  expect(client.getQueryData(propertyKeys.user(DOCUMENT.userId))).toEqual(newer);
+  expect(onBack).not.toHaveBeenCalled();
+});
+
+test("등록 응답을 기다리는 동안 같은 계약서를 다시 열면 응답을 받을 때까지 입력을 열지 않고 다른 계약서는 그대로 검수한다", async () => {
+  let finish: (() => void) | undefined;
+  mockRegister.mockImplementationOnce(() => new Promise((resolve) => {
+    finish = () => resolve({ documentId: DOCUMENT.documentId, status: "REGISTERED", tenantId: TENANT.tenantId, uploadStatus: "SUBMITTED" });
+  }));
+  mockDocument.mockImplementation(async (documentId) => ({ ...DOCUMENT, documentId }));
+  await prepareRegistration();
+  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
+  await waitFor(() => expect(finish).toBeDefined());
+  leaveReview();
+
+  // 다른 계약서는 이 등록과 관계없이 입력할 수 있다.
+  rerenderPage(<ContractDocumentReview documentId="document-2" onBack={onBack} />);
+  expect(await screen.findByLabelText("세입자 이름")).toBeEnabled();
+  expect(screen.queryByText("등록 결과를 확인하는 중입니다.")).not.toBeInTheDocument();
+  leaveReview();
+
+  // 같은 계약서를 다시 열면 캐시의 상세는 아직 검수 대기지만 응답을 받기 전에는 입력을 열지 않는다.
+  rerenderPage(<ContractDocumentReview documentId={DOCUMENT.documentId} onBack={onBack} />);
+  expect(await screen.findByText("등록 결과를 확인하는 중입니다.")).toBeInTheDocument();
+  expect(screen.queryByLabelText("세입자 이름")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "계약 등록" })).not.toBeInTheDocument();
+
+  mockDocument.mockImplementation(async (documentId) => ({ ...DOCUMENT, documentId, status: "REGISTERED", tenantId: TENANT.tenantId }));
+  await act(async () => finish!());
+  await waitFor(() => expect(screen.getByLabelText("세입자 이름")).toHaveValue(TENANT.name));
+  expect(screen.queryByText("등록 결과를 확인하는 중입니다.")).not.toBeInTheDocument();
+  expect(document.querySelector(".ant-notification-notice-title")).toBeNull();
   expect(onBack).not.toHaveBeenCalled();
 });
 
