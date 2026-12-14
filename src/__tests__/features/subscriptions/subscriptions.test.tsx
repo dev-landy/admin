@@ -197,17 +197,17 @@ test("화면 조회 자체는 재확인을 요청하지 않고 명시 동작은 
   expect(fetchSubscription.mock.calls.length).toBeGreaterThan(1);
 });
 
+// 상태마다 서버가 남기는 요청·반영 차수와 실패 횟수다. 다시 처리할 예정이 없는 상태도 마지막 다음 시도 시각은 남는다.
 test.each([
-  ["PENDING", true, ""],
-  ["RETRY", true, ""],
-  ["PROCESSING", false, "처리 중"],
-  ["SUCCEEDED", false, "예정 없음"],
-  ["DEAD", false, "예정 없음"],
-  ["STOPPED", false, "예정 없음"],
-] as const)("스토어 동기화가 %s이면 서버가 그 시각에 다시 처리할 때만 다음 시도 시각을 보여 준다", async (state, scheduled, label) => {
+  ["PENDING", { requestedGeneration: 2, appliedGeneration: 1, attempts: 0 }, true, ""],
+  ["RETRY", { requestedGeneration: 2, appliedGeneration: 1, attempts: 1 }, true, ""],
+  ["PROCESSING", { requestedGeneration: 2, appliedGeneration: 1, attempts: 1 }, false, "처리 중"],
+  ["SUCCEEDED", { requestedGeneration: 2, appliedGeneration: 2, attempts: 0 }, false, "예정 없음"],
+  ["DEAD", { requestedGeneration: 2, appliedGeneration: 1, attempts: 8 }, false, "예정 없음"],
+  ["STOPPED", { requestedGeneration: 2, appliedGeneration: 1, attempts: 1 }, false, "예정 없음"],
+] as const)("스토어 동기화가 %s이면 서버가 그 시각에 다시 처리할 때만 다음 시도 시각을 보여 준다", async (state, progress, scheduled, label) => {
   const nextAttemptAt = "2026-10-05T00:00:00Z";
-  fetchSubscription.mockResolvedValue(detail({ syncStatuses: [{ environment: "PRODUCTION", state,
-    requestedGeneration: 2, appliedGeneration: 1, nextAttemptAt, attempts: 1 }] }));
+  fetchSubscription.mockResolvedValue(detail({ syncStatuses: [{ environment: "PRODUCTION", state, ...progress, nextAttemptAt }] }));
   mountTab();
   await screen.findByText("Pro 이용 중");
   fireEvent.click(screen.getByText("스토어 동기화 상태"));
