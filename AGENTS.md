@@ -70,7 +70,7 @@ src/
       client.ts         # 공유 axios 인스턴스 (토큰 부착, 401 refresh, admin-forbidden 403 처리)
       problem.ts        # Problem Detail 에러 응답 파싱
     form/
-      rules.ts          # 서버 문자열 길이 같은 공용 폼 검증 규칙
+      rules.ts          # 문자열 길이·정수 원문 같은 공용 폼 검증 규칙
     format/             # 날짜·금액 표시용 순수 포맷 함수
     navigation/         # 목록 주소의 필터·페이지·정렬과 상세에서 돌아갈 경로
     query/
