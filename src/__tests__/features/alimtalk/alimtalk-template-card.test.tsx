@@ -43,6 +43,17 @@ test("저장은 ID·사용 여부만 보내고 반환된 승인 정보를 곧바
   expect(mockSync).not.toHaveBeenCalled();
 });
 
+test.each([
+  ["채널 ID (pfId)", "😀".repeat(33), "64자를 넘을 수 없습니다."],
+  ["템플릿 ID", "a".repeat(63) + "😀", "64자를 넘을 수 없습니다."],
+])("%s는 서버처럼 UTF-16 단위로 64자를 세어 넘으면 저장하지 않는다", async (label, value, message) => {
+  render(tree());
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "저장" }));
+  expect(await screen.findByText(message)).toBeInTheDocument();
+  expect(mockUpdate).not.toHaveBeenCalled();
+});
+
 test("ID 초안은 저장을 안내하고 저장 전 갱신을 막는다", async () => {
   render(tree());
   fireEvent.change(screen.getByLabelText("템플릿 ID"), { target: { value: "new-template" } });

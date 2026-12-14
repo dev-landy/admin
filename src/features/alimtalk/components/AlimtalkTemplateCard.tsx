@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { App, Alert, Button, Card, Descriptions, Form, Input, Switch, Tag } from "antd";
+import { App, Alert, Button, Card, Descriptions, Form, type FormRule, Input, Switch, Tag } from "antd";
 
 import { useAdminViewport } from "@/components/useAdminViewport";
 import { RowActions } from "@/components/RowActions";
@@ -15,6 +15,14 @@ import { ApprovedAlimtalkDetails } from "./ApprovedAlimtalkDetails";
 import styles from "./AlimtalkTemplateCard.module.css";
 
 type FormValues = { pfId: string; templateId: string; enabled: boolean };
+
+const ID_MAX_LENGTH = 64;
+// 서버는 ID 길이를 UTF-16 단위로 센다. 기본 최대 길이 규칙은 이모지 같은 보충 문자를 한 글자로 세어 서버가 거절할 값을 보낸다.
+const idLengthRule: FormRule = {
+  validator: (_rule, value: unknown) => typeof value !== "string" || value.length <= ID_MAX_LENGTH
+    ? Promise.resolve()
+    : Promise.reject(new Error(`${ID_MAX_LENGTH}자를 넘을 수 없습니다.`)),
+};
 
 function toFormValues(template: AlimtalkTemplate): FormValues {
   return { pfId: template.pfId, templateId: template.templateId, enabled: template.enabled };
@@ -131,8 +139,8 @@ export function AlimtalkTemplateCard({ template }: { template: AlimtalkTemplate 
         <Form.Item label="발송 사용" name="enabled" valuePropName="checked">
           <Switch aria-label={`${presentation.label} 발송 사용`} checkedChildren="사용" unCheckedChildren="중지" />
         </Form.Item>
-        <Form.Item label="채널 ID (pfId)" name="pfId" rules={[{ max: 64, message: "64자를 넘을 수 없습니다." }]}><Input placeholder="KA01PF..." /></Form.Item>
-        <Form.Item label="템플릿 ID" name="templateId" rules={[{ max: 64, message: "64자를 넘을 수 없습니다." }]}><Input placeholder="KA01TP..." /></Form.Item>
+        <Form.Item label="채널 ID (pfId)" name="pfId" rules={[idLengthRule]}><Input placeholder="KA01PF..." /></Form.Item>
+        <Form.Item label="템플릿 ID" name="templateId" rules={[idLengthRule]}><Input placeholder="KA01TP..." /></Form.Item>
       </Form>
       <Card size="small" type="inner" title="저장된 승인 템플릿" style={{ marginTop: 16, marginBottom: 16 }}>
         {savedTemplate.syncRequired && <Alert type="warning" showIcon title="승인 정보 갱신이 필요합니다" style={{ marginBottom: 12 }} />}
