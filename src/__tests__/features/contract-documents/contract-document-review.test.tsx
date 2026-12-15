@@ -1348,7 +1348,8 @@ async function prepareRegistration() {
   await applyDraft();
   await waitFor(() => expect(screen.getByRole("button", { name: "계약 등록" })).toBeEnabled());
 }
-// 운영 기본값처럼 받은 상세를 60초 동안 새 데이터로 본다. 그 안에 다시 열면 마운트에서 상세를 다시 조회하지 않는다.
+// 운영 기본값처럼 받은 데이터를 60초 동안 새 데이터로 본다. 상세는 검수 화면에 들어올 때마다 다시 받고, 초안·건물 목록 같은
+// 다른 조회는 그 안에 다시 열어도 다시 조회하지 않는다.
 function applyOperationalStaleTime() {
   client.setDefaultOptions({ queries: { retry: false, staleTime: 60_000 }, mutations: { retry: false } });
 }
