@@ -64,10 +64,12 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
     const values = form.getFieldsValue();
     return values.name?.trim() !== shown.name.trim() || Boolean(values.clearAddress) || !samePropertyAddress(values.address, shown.address);
   }, [form, property, shown]);
-  // 변경 내용을 버리면 보내지 않은 수정을 멈추고 창을 닫는다. 창의 버리기 확인과 화면 이동 승인이 함께 쓴다.
+  // 변경 내용을 버리면 창을 닫는다. 저장하는 중이면 아직 보내지 않은 수정은 멈추고, 응답을 받은 뒤에 닫는다. 먼저 닫으면
+  // 다른 건물의 수정 창을 열어 이 창이 바뀔 수 있고, 그러면 이미 보낸 수정의 결과를 알리지 못한다. 창의 버리기 확인과 화면
+  // 이동 승인이 함께 쓴다.
   const discard = useCallback(() => {
     if (saving.current) saving.current.discarded = true;
-    onClose();
+    else onClose();
   }, [onClose]);
   const clearUnsavedChanges = useUnsavedChanges(false, hasUnsavedInput, discard);
 
@@ -117,7 +119,11 @@ function PropertyEditSession({ property, onClose, afterClose, focusable, initial
           const problem = parseProblemDetail(error);
           notification.error({ title: "수정 실패", description: problem?.detail });
         },
-        onSettled: () => { if (saving.current === attempt) saving.current = null; },
+        onSettled: (_result, error) => {
+          if (saving.current === attempt) saving.current = null;
+          // 버린 수정은 결과를 받은 뒤에 닫는다. 성공했으면 위에서 이미 닫았다.
+          if (attempt.discarded && error) onClose();
+        },
       },
     );
   }

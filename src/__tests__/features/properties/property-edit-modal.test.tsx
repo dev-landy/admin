@@ -55,7 +55,12 @@ test("실패와 취소는 주소 삭제 선택과 입력을 서버에 추가로 
   fireEvent.click(within(dialog).getByRole("checkbox", { name: "주소 삭제" }));
   fireEvent.click(within(dialog).getByRole("button", { name: "저장" }));
   await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
-  await act(async () => { mockUpdate.mock.calls[0][1].onError(new Error("network")); });
+  // 요청 라이브러리처럼 실패를 알린 뒤 요청을 끝낸다.
+  await act(async () => {
+    const error = new Error("network");
+    mockUpdate.mock.calls[0][1].onError(error);
+    mockUpdate.mock.calls[0][1].onSettled(undefined, error);
+  });
   expect(within(dialog).getByRole("checkbox", { name: "주소 삭제" })).toBeChecked();
   expect(within(dialog).getByLabelText("건물명")).toHaveValue(draftName);
   expect(within(dialog).getByLabelText("주소")).toHaveValue(draftAddress);

@@ -141,7 +141,7 @@ function holdCheck(latest: Partial<UserPropertySummary> = {}) {
 test.each([
   ["확인한 건물이 그대로여도", {}],
   ["확인한 건물이 바뀌었어도", { address: "서울시 최신 주소" }],
-])("저장 직전 확인을 기다리는 동안 수정 창을 남기는 이동을 승인하면 %s 버린 수정을 보내지 않고 결과도 알리지 않는다", async (_label, latest) => {
+])("저장 직전 확인을 기다리는 동안 수정 창을 남기는 이동을 승인하면 %s 확인을 마친 뒤 수정을 보내지 않고 알리지 않은 채 창을 닫는다", async (_label, latest) => {
   const check = holdCheck(latest);
   jest.spyOn(window, "confirm").mockReturnValue(true);
   const dialog = openModal();
@@ -151,17 +151,18 @@ test.each([
 
   fireEvent.click(screen.getByRole("button", { name: "목록의 다른 페이지로 이동" }));
   expect(window.confirm).toHaveBeenCalledTimes(1);
-  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(onClose).not.toHaveBeenCalled();
   await act(async () => {
     check.release!();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
+  expect(onClose).toHaveBeenCalledTimes(1);
   expect(mockUpdateProperty).not.toHaveBeenCalled();
   expect(document.querySelector(".ant-notification-notice")).toBeNull();
   expect(screen.queryByText("건물 정보가 바뀌어 저장하지 않았습니다.")).not.toBeInTheDocument();
 });
 
-test("수정을 보낸 뒤 이동을 승인해 창을 닫아도 보낸 수정의 실패는 알린다", async () => {
+test("수정을 보낸 뒤 이동을 승인하면 응답을 받을 때까지 창을 닫지 않고 보낸 수정의 실패를 알린 뒤 닫는다", async () => {
   serverReturns({});
   let failPatch!: () => void;
   mockUpdateProperty.mockImplementation(() => new Promise((_resolve, reject) => {
@@ -174,12 +175,13 @@ test("수정을 보낸 뒤 이동을 승인해 창을 닫아도 보낸 수정의
   await waitFor(() => expect(mockUpdateProperty).toHaveBeenCalledTimes(1));
 
   fireEvent.click(screen.getByRole("button", { name: "목록의 다른 페이지로 이동" }));
-  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(onClose).not.toHaveBeenCalled();
   await act(async () => { failPatch(); });
   expect(await screen.findByText("수정 실패")).toBeInTheDocument();
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test("저장을 누른 직후 연 취소 확인에서 변경 내용을 버리면 확인 중인 수정을 보내지 않는다", async () => {
+test("저장을 누른 직후 연 취소 확인에서 변경 내용을 버리면 확인 중인 수정을 보내지 않고 확인을 마친 뒤 창을 닫는다", async () => {
   const check = holdCheck();
   const dialog = openModal();
   fireEvent.change(within(dialog).getByLabelText("건물명"), { target: { value: "버릴 이름" } });
@@ -190,11 +192,12 @@ test("저장을 누른 직후 연 취소 확인에서 변경 내용을 버리면
   await waitFor(() => expect(check.release).toBeDefined());
 
   fireEvent.click(discard);
-  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(onClose).not.toHaveBeenCalled();
   await act(async () => {
     check.release!();
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
+  expect(onClose).toHaveBeenCalledTimes(1);
   expect(mockUpdateProperty).not.toHaveBeenCalled();
   expect(document.querySelector(".ant-notification-notice")).toBeNull();
 });
