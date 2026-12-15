@@ -10,11 +10,6 @@ export type PosthogData = {
   retention: { rate: number | null; base: number; returned: number; from: string; to: string };
   cohorts: Cohort[];
 };
-export type AdsCampaign = { id: string; name: string; cost: number; conversions: number; cpa: number | null };
-export type AdsData = {
-  start: string; end: string; currency: string; timezone: string;
-  cost: number; conversions: number; cpa: number | null; campaigns: AdsCampaign[];
-};
 
 export type ActivityData = Pick<PosthogData, "start" | "end" | "activity" | "mau" | "previousMau">;
 export type RetentionData = Pick<PosthogData, "retentionRange" | "retention" | "cohorts">;

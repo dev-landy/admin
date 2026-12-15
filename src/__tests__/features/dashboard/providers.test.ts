@@ -1,6 +1,5 @@
 /** @jest-environment node */
 import { loadPosthog } from "@/features/dashboard/server/posthog";
-import { loadGoogleAds } from "@/features/dashboard/server/googleAds";
 import { posthogResults } from "@/features/dashboard/server/result-cache";
 const mockFetch = jest.fn();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -9,9 +8,6 @@ beforeEach(() => {
   jest.clearAllMocks(); global.fetch = mockFetch;
   process.env.POSTHOG_HOST = "https://us.posthog.com";
   process.env.POSTHOG_PROJECT_ID = "123"; process.env.POSTHOG_PERSONAL_API_KEY = "phx_secret";
-  process.env.GOOGLE_ADS_CLIENT_ID = "client-secret-id"; process.env.GOOGLE_ADS_CLIENT_SECRET = "private-secret";
-  process.env.GOOGLE_ADS_REFRESH_TOKEN = "refresh-secret"; process.env.GOOGLE_ADS_CUSTOMER_ID = "123-456-7890";
-  delete process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID;
 });
 test("capture keys produce actionable errors without network calls or key leakage", async () => {
   process.env.POSTHOG_PERSONAL_API_KEY = "phc_secret";
@@ -40,30 +36,6 @@ test("persistent PostHog gateway timeouts stop after one retry per query", async
   mockFetch.mockImplementation(async () => new Response("Gateway timeout", { status: 504 }));
   expect(await loadPosthog()).toMatchObject({ status: "error", code: "query_timeout", message: expect.stringContaining("시간") });
   expect(mockFetch).toHaveBeenCalledTimes(6);
-});
-test("provider bodies and secrets are never echoed from OAuth failures", async () => {
-  mockFetch.mockResolvedValue(json({ error: "invalid_grant", error_description: "private-secret refresh-secret" }, 400));
-  const result = await loadGoogleAds();
-  expect(result).toMatchObject({ status: "error", code: "invalid_grant" });
-  expect(JSON.stringify(result)).not.toContain("private-secret"); expect(JSON.stringify(result)).not.toContain("refresh-secret");
-});
-test("Ads permission error points to account and MCC configuration", async () => {
-  mockFetch.mockResolvedValueOnce(json({ access_token: "token-secret" })).mockResolvedValueOnce(json({ error: { details: [{ errors: [{ errorCode: { authorizationError: "USER_PERMISSION_DENIED" } }] }] } }, 403));
-  expect(await loadGoogleAds()).toMatchObject({ status: "error", code: "USER_PERMISSION_DENIED", message: expect.stringContaining("GOOGLE_ADS_LOGIN_CUSTOMER_ID") });
-});
-test("Ads preserves currency, decimal conversions, zero-denominator CPA and forwards MCC", async () => {
-  process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID = "987-654-3210";
-  mockFetch.mockResolvedValueOnce(json({ access_token: "token-secret" }))
-    .mockResolvedValueOnce(json({ results: [{ customer: { currencyCode: "USD", timeZone: "America/Los_Angeles" } }] }))
-    .mockResolvedValueOnce(json({ results: [
-      { campaign: { id: "1", name: "Test A" }, metrics: { costMicros: "2500000", conversions: 0.5 } },
-      { campaign: { id: "2", name: "Test B" }, metrics: { costMicros: "1000000", conversions: 0 } },
-    ] }));
-  const result = await loadGoogleAds();
-  expect(result).toMatchObject({ status: "success", data: { currency: "USD", cost: 3.5, conversions: 0.5, cpa: 7 } });
-  if (result.status === "success") expect(result.data.campaigns[1].cpa).toBeNull();
-  expect(mockFetch.mock.calls[1][1].headers["login-customer-id"]).toBe("9876543210");
-  expect(mockFetch.mock.calls[2][0]).toContain("customers/1234567890");
 });
 test("PostHog zero history produces null retention, not a fake zero percent", async () => {
   mockFetch.mockImplementation(async (_url, init) => {

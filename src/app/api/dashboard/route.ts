@@ -1,7 +1,6 @@
 import { resolveRetentionRange, type RetentionRange } from "@/features/dashboard/retention-range";
 import { dateInZone } from "@/features/dashboard/server/shared";
 import { env } from "@/config/env";
-import { loadGoogleAds } from "@/features/dashboard/server/googleAds";
 import { loadPosthog } from "@/features/dashboard/server/posthog";
 
 export const runtime = "nodejs";
@@ -13,9 +12,11 @@ function problem(status: number, detail: string) {
 export async function GET(request: Request) {
   const authorization = request.headers.get("authorization");
   if (!authorization || !/^Bearer \S+$/i.test(authorization)) return problem(401, "관리자 로그인이 필요합니다.");
-  const source = new URL(request.url).searchParams.get("source");
-  if (source !== "posthog" && source !== "retention" && source !== "googleAds" && source !== "activation") return problem(400, "지원하지 않는 데이터 소스입니다.");
   const params = new URL(request.url).searchParams;
+  const source = params.get("source");
+  if (source !== "posthog" && source !== "retention" && source !== "activation") {
+    return problem(400, "지원하지 않는 데이터 소스입니다.");
+  }
   let range: RetentionRange | undefined;
   if (source === "retention" && (params.has("retentionStart") || params.has("retentionEnd"))) {
     range = { start: params.get("retentionStart") || "", end: params.get("retentionEnd") || "" };
@@ -33,6 +34,10 @@ export async function GET(request: Request) {
     if (access.status === 403) return problem(403, "관리자 권한이 필요합니다.");
     if (!access.ok) return problem(502, "관리자 권한 확인에 실패했습니다. Landy API 연결 상태를 확인하세요.");
   } catch { return problem(502, "관리자 권한을 확인할 수 없습니다. Landy API 연결 상태를 확인하세요."); }
-  const result = source === "posthog" ? await loadPosthog(undefined, "activity") : source === "retention" ? await loadPosthog(range, "retention") : source === "activation" ? await loadPosthog(undefined, "activation") : await loadGoogleAds();
+  const result = source === "retention"
+    ? await loadPosthog(range, "retention")
+    : source === "activation"
+      ? await loadPosthog(undefined, "activation")
+      : await loadPosthog(undefined, "activity");
   return Response.json(result, { headers });
 }

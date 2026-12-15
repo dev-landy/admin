@@ -1,5 +1,5 @@
 /**
- * Server-only, validated access to secret configuration (Kakao OAuth).
+ * Server-only, validated access to secret configuration (Kakao OAuth and PostHog).
  *
  * NEVER import this from client code — these values (REST API key, client
  * secret) must never reach the browser bundle. The runtime guard below makes
@@ -27,15 +27,6 @@ export const serverEnv = {
       host: process.env.POSTHOG_HOST?.trim() || "https://us.posthog.com",
       projectId: required("POSTHOG_PROJECT_ID"),
       apiKey: required("POSTHOG_PERSONAL_API_KEY"),
-    };
-  },
-  get googleAds() {
-    return {
-      clientId: required("GOOGLE_ADS_CLIENT_ID"),
-      clientSecret: required("GOOGLE_ADS_CLIENT_SECRET"),
-      refreshToken: required("GOOGLE_ADS_REFRESH_TOKEN"),
-      customerId: required("GOOGLE_ADS_CUSTOMER_ID").replace(/-/g, ""),
-      loginCustomerId: process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID?.trim().replace(/-/g, ""),
     };
   },
   /** Kakao REST API key — `client_id` for authorize + token exchange. */
