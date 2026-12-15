@@ -183,7 +183,8 @@ function ContractDocumentEditor({ document, initialValues, onCompleted, actionBa
   // 확인한 목록은 화면에도 반영하고, 그보다 먼저 시작한 조회가 늦게 끝나 이전 값으로 덮지 않도록 취소한다. 확인하지
   // 못했으면 화면의 목록도 다시 조회해 지금 상태를 보여 준다. 화면을 떠난 뒤 도착한 확인 결과는 다른 화면에서 그 뒤에
   // 고치고 다시 읽은 목록보다 오래됐을 수 있어 같은 목록 캐시를 건드리지 않는다. 다시 읽은 뒤 등록이 처리되기 전의
-  // 동시 수정까지 막으려면 서버의 조건부 갱신이 필요해 감수한다.
+  // 동시 수정까지 막으려면 서버의 조건부 갱신이 필요해 감수한다. 고치지 않고 고른 기존 건물은 덮어쓸 값이 없어 다시 읽지
+  // 않는다. 그사이 삭제된 건물이면 서버가 찾을 수 없다고 거절해 등록되지 않는다.
   async function confirmPropertyUpdate(selection: ContractPropertySelection, isCurrent: () => boolean) {
     if (selection.kind !== "existing" || !selection.update) return;
     const queryKey = propertyKeys.user(document.userId);

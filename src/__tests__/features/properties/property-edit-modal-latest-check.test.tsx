@@ -202,13 +202,16 @@ test("저장을 누른 직후 연 취소 확인에서 변경 내용을 버리면
   expect(document.querySelector(".ant-notification-notice")).toBeNull();
 });
 
-// 탈퇴한 유저의 건물 목록은 삭제된 건물도 보존 정보와 함께 돌려준다.
+// 탈퇴한 유저의 건물 목록은 삭제된 건물도 돌려준다. 그 목록의 건물은 모두 활성 임차인이 없고 보존한 임차인 수가 붙는다.
 test.each([
   ["조회에 실패하면", () => mockFetchUserProperties.mockRejectedValue(problem(500, "서버 내부에 오류가 발생했습니다.")),
     "건물 정보를 확인하지 못해 저장하지 않았습니다.", "서버 내부에 오류가 발생했습니다.", false],
   ["건물이 없어졌으면", () => mockFetchUserProperties.mockResolvedValue({ properties: [OTHER] }),
     "건물을 찾을 수 없어 저장하지 않았습니다.", "삭제된 건물일 수 있으니 목록을 다시 확인해 주세요.", true],
-  ["건물이 삭제됐으면", () => serverReturns({ activeTenantCount: 0, deletedAt: "2026-12-01T09:00:00", retainedTenantCount: 0 }),
+  ["건물이 삭제됐으면", () => mockFetchUserProperties.mockResolvedValue({ properties: [
+    { ...OTHER, activeTenantCount: 0, retainedTenantCount: 1 },
+    { ...SERVER, activeTenantCount: 0, deletedAt: "2026-12-01T09:00:00", retainedTenantCount: 0 },
+  ] }),
     "건물을 찾을 수 없어 저장하지 않았습니다.", "삭제된 건물일 수 있으니 목록을 다시 확인해 주세요.", true],
 ] as const)("저장 직전에 다시 읽은 건물 정보를 %s 저장하지 않고 창을 닫지 않는다", async (_label, arrange, title, description, invalidated) => {
   arrange();

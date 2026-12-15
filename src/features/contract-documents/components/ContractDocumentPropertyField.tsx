@@ -108,7 +108,8 @@ export function ContractDocumentPropertyField({ userId, value, onChange, onAvail
   const selectRef = useRef<RefSelectProps>(null);
   const addButtonRef = useRef<HTMLAnchorElement | HTMLButtonElement>(null);
   const selectId = useId();
-  const pending = value.kind === "new" || !!value.update;
+  // 고치기로 한 건물이 목록에서 사라졌으면 함께 저장할 수 없으므로 수정 예정으로 표시하지 않는다.
+  const pending = value.kind === "new" || (!!value.update && !!original);
 
   useEffect(() => { onAvailabilityChange(available); }, [available, onAvailabilityChange]);
   useEffect(() => { onDirtyChange?.(!!newDraft || Object.values(drafts).some(Boolean)); }, [newDraft, drafts, onDirtyChange]);

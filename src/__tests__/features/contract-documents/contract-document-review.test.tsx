@@ -617,14 +617,16 @@ test("편집 중이나 적용 뒤에 서버 건물 정보가 바뀌면 이전 �
 
 test.each([
   ["다른 곳에서 바뀐 건물 정보", () => mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: "서울시 새 주소" }, PROPERTIES[1]] }),
-    "건물 정보가 바뀌어 등록하지 않았습니다.", "정보 수정에서 최신 정보로 다시 입력하거나 되돌린 뒤 등록해 주세요.", "수정 예정인 건물 정보가 최신 정보와 다릅니다."],
+    "건물 정보가 바뀌어 등록하지 않았습니다.", "정보 수정에서 최신 정보로 다시 입력하거나 되돌린 뒤 등록해 주세요.", "수정 예정인 건물 정보가 최신 정보와 다릅니다.", 1],
   ["건물 정보 조회 실패", () => mockProperties.mockRejectedValue(problem(500, "서버 내부에 오류가 발생했습니다")),
-    "건물 정보를 확인하지 못해 등록하지 않았습니다.", "서버 내부에 오류가 발생했습니다", "건물 정보를 불러오지 못했습니다."],
-  // 탈퇴한 유저의 목록처럼 삭제된 건물이 같은 이름·주소와 보존 정보로 남아 있다.
+    "건물 정보를 확인하지 못해 등록하지 않았습니다.", "서버 내부에 오류가 발생했습니다", "건물 정보를 불러오지 못했습니다.", 1],
+  // 탈퇴한 유저의 목록처럼 삭제된 건물이 같은 이름·주소와 보존 정보로 남아 있다. 그 목록의 건물은 모두 활성 임차인이 없다.
+  // 함께 저장할 건물이 없어졌으므로 수정 예정으로 표시하지 않는다.
   ["삭제된 건물 정보", () => mockProperties.mockResolvedValue({ properties: [
-    { ...PROPERTIES[0], address: undefined, activeTenantCount: 0, deletedAt: "2026-12-01T09:00:00", retainedTenantCount: 0 }, PROPERTIES[1],
-  ] }), "건물 정보가 바뀌어 등록하지 않았습니다.", "정보 수정에서 최신 정보로 다시 입력하거나 되돌린 뒤 등록해 주세요.", "등록할 건물을 선택하거나 새 건물을 추가해 주세요."],
-])("등록할 때 다시 읽은 %s는 화면에 남은 이전 값으로 건물을 고치지 않고 알린다", async (_label, changeServer, title, detail, fieldNotice) => {
+    { ...PROPERTIES[0], address: undefined, activeTenantCount: 0, deletedAt: "2026-12-01T09:00:00", retainedTenantCount: 0 },
+    { ...PROPERTIES[1], retainedTenantCount: 0 },
+  ] }), "건물 정보가 바뀌어 등록하지 않았습니다.", "정보 수정에서 최신 정보로 다시 입력하거나 되돌린 뒤 등록해 주세요.", "등록할 건물을 선택하거나 새 건물을 추가해 주세요.", 0],
+])("등록할 때 다시 읽은 %s는 화면에 남은 이전 값으로 건물을 고치지 않고 알린다", async (_label, changeServer, title, detail, fieldNotice, pendingTags) => {
   mockProperties.mockResolvedValue({ properties: [{ ...PROPERTIES[0], address: undefined }, PROPERTIES[1]] });
   mockDraft.mockResolvedValue({ documentId: DOCUMENT.documentId, values: VALUES });
   renderReview();
@@ -636,6 +638,7 @@ test.each([
   const notice = (await screen.findByText(title)).closest(".ant-notification-notice") as HTMLElement;
   expect(within(notice).getByText(detail)).toBeInTheDocument();
   expect(await screen.findByText(fieldNotice)).toBeInTheDocument();
+  expect(screen.queryAllByText("수정 예정")).toHaveLength(pendingTags);
   expect(mockRegister).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "계약 등록" })).toBeDisabled();
 });
@@ -779,6 +782,18 @@ test("새 건물 초안은 목록 재조회 실패와 복구 중에도 유지하
   await waitFor(() => expect(screen.getByRole("button", { name: "계약 등록" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
   await waitFor(() => expect(mockRegister).toHaveBeenCalledWith(DOCUMENT.documentId, { ...VALUES, newProperty: { name: "유지할 새 건물", address: null } }));
+});
+
+test("탈퇴한 유저의 목록에 남은 삭제된 건물은 등록할 건물로 고를 수 없다", async () => {
+  mockProperties.mockResolvedValue({ properties: [
+    { ...PROPERTIES[0], activeTenantCount: 0, retainedTenantCount: 1 },
+    { ...PROPERTIES[1], deletedAt: "2026-12-01T09:00:00", retainedTenantCount: 2 },
+  ] });
+  renderReview();
+  await waitFor(() => expect(screen.getByLabelText("등록할 건물")).toBeEnabled());
+  fireEvent.mouseDown(screen.getByLabelText("등록할 건물"));
+  await screen.findByRole("button", { name: "새 건물 추가" });
+  expect(Array.from(document.querySelectorAll(".ant-select-item-option-content"), (option) => option.textContent)).toEqual([PROPERTIES[0].name]);
 });
 
 test("건물 드롭다운의 새 건물 추가는 Tab으로 접근하고 Escape로 닫아 선택 필드로 돌아온다", async () => {
