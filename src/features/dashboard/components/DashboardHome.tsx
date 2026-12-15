@@ -28,11 +28,6 @@ const cohorts = [
   { week: "2026-09-28", users: 120, values: [100, 70, "집계 중", "—"] },
   { week: "2026-10-05", users: 140, values: [100, "집계 중", "—", "—"] },
 ];
-const campaigns = [
-  { name: "브랜드 검색", cost: 120000, conversions: 15, cpa: 8000 },
-  { name: "임대 관리 검색", cost: 360000, conversions: 25, cpa: 14400 },
-];
-const won = (value: number) => `₩${value.toLocaleString("ko-KR")}`;
 
 export function DashboardHome() {
   const [sample, setSample] = useState(false);
@@ -64,9 +59,6 @@ export function DashboardHome() {
         { title: "첫 활동 주", dataIndex: "week" }, { title: "임대인", dataIndex: "users", render: value => `${value}명` },
         ...["시작 주", "1주 후", "2주 후", "3주 후"].map((title, index) => ({ title, key: title, render: (_: unknown, row: typeof cohorts[number]) => { const value = row.values[index]; return typeof value === "number" ? <span className={styles.heat} style={{ background: `color-mix(in srgb, var(--admin-primary-fill) ${value / 4}%, var(--admin-surface))` }}>{value}%</span> : <Text type="secondary">{value}</Text>; } })),
       ]} />
-    </Card>
-    <Card title="광고가 가입으로 이어지나요?" extra={<Tag>Google Ads</Tag>}>
-      <><div className={styles.adStats}><Statistic title="광고비" value={480000} prefix="₩" /><Statistic title="가입 전환" value={40} suffix="건" /><Statistic title="가입 CPA" value={12000} prefix="₩" /></div><Table rowKey="name" pagination={false} scroll={{ x: 520 }} dataSource={campaigns} columns={[{ title: "캠페인", dataIndex: "name" }, { title: "광고비", dataIndex: "cost", align: "right", render: won }, { title: "가입 전환", dataIndex: "conversions", align: "right", render: value => `${value}건` }, { title: "가입 CPA", dataIndex: "cpa", align: "right", render: won }]} /></>
     </Card>
     <details className={styles.definitions}><summary>지표 정의와 집계 기준</summary><Title level={5}>활성 임대인</Title><Paragraph>계약·세입자 상세 조회·등록·수정 또는 수납·미납 현황 조회·처리 유저를 중복 없이 집계합니다. 자동 화면 노출·백그라운드 이벤트·내부 계정은 제외합니다.</Paragraph><Title level={5}>로그인 후 계약 등록률</Title><Paragraph>기간 내 첫 로그인 후 7일 내 계약·세입자 등록을 완료한 비율입니다. 기간 내 첫 로그인 후 7일이 지나지 않은 유저는 분모에서 제외합니다.</Paragraph><Title level={5}>주간 유지율과 리텐션 표</Title><Paragraph>상단 유지율은 지지난주 전체 핵심 활동 유저 기준입니다. 표는 최초 핵심 활동 주별 신규 집단을 추적하므로 서로 다른 지표입니다.</Paragraph></details>
   </div>;

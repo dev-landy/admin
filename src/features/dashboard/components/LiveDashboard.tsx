@@ -24,26 +24,36 @@ export function LiveDashboard({ queries, onSample, range, onRangeChange }: { ran
   const queryClient = useQueryClient();
   const signupsFetching = useIsFetching({ queryKey: signupQueryKey }) > 0;
   const retentionFormId = useId();
-  const { posthog, retention, activation, ads } = queries;
+  const { posthog, retention, activation } = queries;
   const product = !posthog.error && posthog.data?.status === "success" ? posthog.data.data : undefined;
   const funnel = !activation.error && activation.data?.status === "success" ? activation.data.data : undefined;
   const retained = !retention.error && retention.data?.status === "success" ? retention.data.data : undefined;
-  const advertising = !ads.error && ads.data?.status === "success" ? ads.data.data : undefined;
-  const busy = signupsFetching || posthog.isFetching || retention.isFetching || activation.isFetching || ads.isFetching;
+  const busy = signupsFetching || posthog.isFetching || retention.isFetching || activation.isFetching;
+  const refreshAll = () => {
+    void queryClient.invalidateQueries({ queryKey: signupQueryKey });
+    void posthog.refetch();
+    void retention.refetch();
+    void activation.refetch();
+  };
   const cards = [
     { title: "로그인 사용자", value: funnel?.logins, suffix: "명", note: "최근 30일 · 로그인 성공 사용자 · 중복 제외" },
     { title: "로그인 후 계약 등록률", value: funnel?.rate, suffix: "%", note: funnel ? `${funnel.registered} / ${funnel.eligible}명 · 관찰 중 ${funnel.pending}명 제외` : "기간 내 첫 로그인 후 7일 내 계약 등록" },
     { title: "활성 임대인 · MAU", value: product?.mau, suffix: "명", note: product ? `직전 30일 대비 ${product.mau - product.previousMau >= 0 ? "+" : ""}${product.mau - product.previousMau}명` : "PostHog 연결 후 집계" },
     { title: "다음 주 유지율", value: retained?.retention.rate, suffix: "%", note: retained ? `${retained.retention.from} → ${retained.retention.to} · ${retained.retention.returned} / ${retained.retention.base}명${retained.retention.base === 0 ? " · 기준 유저 없음" : ""}` : "완료된 두 주 기준" },
   ];
-  const money = (value: number | null) => value === null ? "—" : new Intl.NumberFormat("ko-KR", { style: "currency", currency: advertising?.currency || "KRW", maximumFractionDigits: 2 }).format(value);
   const points = product?.activity ?? [];
   const key = series === "정보 관리" ? "info" : series === "수납 관리" ? "rent" : "all";
   const maximum = Math.max(1, ...points.map(point => point[key]));
   return <div className={styles.home}>
-    <PageHeader title="홈" extra={<Space wrap><Button aria-label="전체 다시 조회" loading={busy} onClick={() => { void queryClient.invalidateQueries({ queryKey: signupQueryKey }); void posthog.refetch(); void retention.refetch(); void activation.refetch(); void ads.refetch(); }}>전체 다시 조회</Button><Text>예시 데이터 보기</Text><Switch aria-label="예시 데이터 보기" checked={false} onChange={onSample} /></Space>} />
+    <PageHeader title="홈" extra={<Space wrap>
+      <Button aria-label="전체 다시 조회" loading={busy} onClick={refreshAll}>전체 다시 조회</Button>
+      <Text>예시 데이터 보기</Text>
+      <Switch aria-label="예시 데이터 보기" checked={false} onChange={onSample} />
+    </Space>} />
     <SignupOverview />
-    <div className={styles.sourceStatus} aria-live="polite"><Status title="PostHog" result={posthog.data} error={posthog.error} loading={posthog.isFetching} /><Status title="Google Ads" result={ads.data} error={ads.error} loading={ads.isFetching} /></div>
+    <div aria-live="polite">
+      <Status title="PostHog" result={posthog.data} error={posthog.error} loading={posthog.isFetching} />
+    </div>
     <Space wrap><Tag>실제 데이터</Tag><Text>{product ? `${product.start} – ${product.end}` : "최근 30일 · 오늘 제외"}</Text></Space>
     <Row gutter={[16, 16]}>{cards.map((metric, index) => <Col xs={24} sm={12} xl={6} key={metric.title}><Card className={styles.metric}><Statistic title={metric.title} loading={index === 3 ? retention.isLoading : index === 2 ? posthog.isLoading : activation.isLoading} value={metric.value ?? "—"} suffix={metric.value != null ? metric.suffix : undefined} /><Text type="secondary">{metric.note}</Text></Card></Col>)}</Row>
     <Row gutter={[20, 20]}><Col xs={24} xl={12}><Card title="실제로 관리하는 임대인" extra={<Button loading={posthog.isFetching} onClick={() => { void posthog.refetch(); }}>활동 다시 조회</Button>} className={styles.panel} loading={posthog.isLoading}>
@@ -58,9 +68,6 @@ export function LiveDashboard({ queries, onSample, range, onRangeChange }: { ran
       <Status title="리텐션" result={retention.data} error={retention.error} loading={retention.isFetching} />
       {retained?.retentionRange && <Paragraph>조회 기간: {retained.retentionRange.start} – {retained.retentionRange.end}</Paragraph>}
       {retained ? <Table<Cohort> rowKey="week" pagination={false} scroll={{ x: 620 }} dataSource={retained.cohorts} locale={{ emptyText: "완료된 주의 핵심 활동 유저가 없습니다." }} columns={[{ title: "첫 활동 주", dataIndex: "week" }, { title: "임대인", dataIndex: "users", render: value => `${value}명` }, ...["시작 주", "1주 후", "2주 후", "3주 후"].map((title, index) => ({ title, key: title, render: (_: unknown, row: Cohort) => typeof row.values[index] === "number" ? <span className={styles.heat} style={{ background: `color-mix(in srgb, var(--admin-primary-fill) ${Number(row.values[index]) / 4}%, var(--admin-surface))` }}>{row.values[index]}%</span> : <Text type="secondary">{row.values[index]}</Text> }))]} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="PostHog 연결 후 표시됩니다." />}
-    </Card>
-    <Card title="광고 성과" extra={<Space><Tag>Google Ads</Tag><Button loading={ads.isFetching} onClick={() => { void ads.refetch(); }}>광고 다시 조회</Button></Space>} loading={ads.isLoading}>
-      {advertising ? <><Paragraph type="secondary">{advertising.start} – {advertising.end} · {advertising.timezone} · {advertising.currency}</Paragraph><div className={styles.adStats}><Statistic title="광고비" value={money(advertising.cost)} /><Statistic title="전체 주요 전환" value={advertising.conversions} precision={2} suffix="건" /><Statistic title="전환당 비용" value={money(advertising.cpa)} /></div><Table rowKey="id" pagination={{ pageSize: 10, hideOnSinglePage: true }} scroll={{ x: 520 }} dataSource={advertising.campaigns} columns={[{ title: "캠페인", dataIndex: "name" }, { title: "광고비", dataIndex: "cost", align: "right", render: money }, { title: "전체 주요 전환", dataIndex: "conversions", align: "right" }, { title: "전환당 비용", dataIndex: "cpa", align: "right", render: money }]} /></> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Google Ads 연결 오류를 확인하세요." />}
     </Card>
     <details className={styles.definitions}><summary>지표 정의와 집계 기준</summary><Title level={5}>실제 집계 이벤트</Title><Paragraph>정보 관리: 계약·호실 상세 화면 조회와 room_updated. 수납 관리: rooms·profit·profit/income 화면 조회, 수동 payment_recorded·payment_updated, tenant_overdue_notification_changed. 각 화면 조회는 $screen 이벤트의 $screen_name을 사용합니다.</Paragraph><Paragraph>백엔드의 숫자 유저 ID로 식별된 활동만 포함합니다. is_internal 또는 is_test가 true인 사용자는 제외합니다. 해당 속성이 없는 내부 계정은 자동으로 구분되지 않으므로 PostHog에서 표시해야 합니다.</Paragraph><Title level={5}>유지율</Title><Paragraph>상단은 선택 기간의 마지막 완료 주와 그 이전 주의 전체 핵심 활동 유저 재사용률이며, 표는 수집된 이력의 최초 핵심 활동 주별 집단 기준입니다.</Paragraph></details>
   </div>;
