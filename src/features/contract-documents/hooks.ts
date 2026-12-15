@@ -1,4 +1,5 @@
-import { type Query, type QueryClient, useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useSyncExternalStore } from "react";
+import { notifyManager, type Query, type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { OPERATIONAL_QUERY_OPTIONS } from "@/lib/query/query-policy";
 import { invalidateRentalIdentityQueries } from "@/lib/query/rental-identity";
 import {
@@ -24,7 +25,12 @@ function isContractDocumentQueryExceptFiles(query: Query) {
 }
 
 export function useContractDocument(documentId: string) {
-  return useQuery({ queryKey: contractDocumentKeys.detail(documentId), queryFn: () => fetchContractDocument(documentId) });
+  return useQuery({
+    queryKey: contractDocumentKeys.detail(documentId), queryFn: () => fetchContractDocument(documentId),
+    // 목록에서 처리된 것으로 보이는 계약서도 캐시에는 이전 상세가 남아 있을 수 있다. 검수 화면에 들어올 때마다 다시 받고,
+    // 받기 전에는 입력을 열지 않는다.
+    refetchOnMount: "always",
+  });
 }
 
 export function useContractDocuments(status: ContractDocumentListStatus, page: number, size: number, filters: ContractDocumentListFilters = {}) {
@@ -95,12 +101,19 @@ export type ContractDocumentDecision = "registration" | "rejection";
 
 /**
  * 이 계약서에 보내고 응답을 기다리는 등록·반려를 알려 준다. 요청을 보낸 입력 화면이 사라져도 응답을 받아 상세 무효화를
- * 시작할 때까지 남는다.
+ * 시작할 때까지 남는다. 화면을 그린 뒤 구독을 시작하기 전에 끝난 요청도 놓치지 않도록, 그릴 때마다 요청 캐시의 지금 상태를
+ * 읽는다. 첫 렌더의 결과를 보관했다가 구독 뒤의 변경으로만 바꾸면 그 사이에 끝난 요청을 계속 기다린다.
  */
 export function usePendingContractDocumentDecision(documentId: string): ContractDocumentDecision | undefined {
-  const registering = useIsMutating({ mutationKey: registrationKey(documentId) }) > 0;
-  const rejecting = useIsMutating({ mutationKey: rejectionKey(documentId) }) > 0;
-  return registering ? "registration" : rejecting ? "rejection" : undefined;
+  const queryClient = useQueryClient();
+  // 요청 캐시는 다른 화면이 요청을 준비하며 그리는 중에도 알리므로, 다시 그리는 것은 다음 차례로 미룬다.
+  const subscribe = useCallback(
+    (onChange: () => void) => queryClient.getMutationCache().subscribe(() => notifyManager.schedule(onChange)), [queryClient]);
+  const read = (): ContractDocumentDecision | undefined => {
+    if (queryClient.isMutating({ mutationKey: registrationKey(documentId) }) > 0) return "registration";
+    return queryClient.isMutating({ mutationKey: rejectionKey(documentId) }) > 0 ? "rejection" : undefined;
+  };
+  return useSyncExternalStore(subscribe, read, read);
 }
 
 export function useRetryContractStorage() {

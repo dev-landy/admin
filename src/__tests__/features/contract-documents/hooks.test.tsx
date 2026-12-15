@@ -1,8 +1,11 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect } from "react";
+import { createRoot } from "react-dom/client";
 import { registerContractDocument, rejectContractDocument, retryContractStorage } from "@/features/contract-documents/api";
-import { contractDocumentKeys, useRegisterContractDocument, useRejectContractDocument, useRetryContractStorage } from "@/features/contract-documents/hooks";
+import {
+  contractDocumentKeys, usePendingContractDocumentDecision, useRegisterContractDocument, useRejectContractDocument, useRetryContractStorage,
+} from "@/features/contract-documents/hooks";
 import { alimtalkKeys } from "@/features/alimtalk/hooks";
 import { fetchNotifications, fetchOutbox } from "@/features/notifications/api";
 import { notificationKeys, useNotifications, useOutbox } from "@/features/notifications/hooks";
@@ -80,6 +83,53 @@ test.each([
   for (const key of affectedKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   for (const key of keptKeys) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
   client.clear();
+});
+
+// 요청을 보낸 화면을 떠난 뒤 같은 계약서를 다시 열어 그렸고, 구독을 시작하기 전에 응답이 온 경우다. act는 그리기와 구독을
+// 한 번에 마치므로 밖에서 그리고, 그린 직후의 레이아웃 효과에서 응답을 돌려준다.
+test.each(["등록", "반려"] as const)("%s 응답이 다시 연 화면을 그린 뒤 구독하기 전에 와도 응답 대기로 남지 않는다", async (action) => {
+  const { client, wrapper } = setup();
+  let respond!: () => void;
+  const responded = new Promise<void>((resolve) => { respond = resolve; });
+  mockRegister.mockImplementation(async () => {
+    await responded;
+    return { documentId: "document-1", status: "REGISTERED", tenantId: 9, uploadStatus: "COMPLETED" };
+  });
+  mockReject.mockImplementation(async () => {
+    await responded;
+    return { documentId: "document-1", status: "REJECTED", uploadStatus: "SUBMITTED" };
+  });
+  const { result, unmount } = renderHook(() => ({
+    register: useRegisterContractDocument("document-1"), reject: useRejectContractDocument("document-1"),
+  }), { wrapper });
+  act(() => {
+    if (action === "등록") result.current.register.mutate(VALUES);
+    else result.current.reject.mutate({ reason: "DUPLICATE", notifyUser: false });
+  });
+  unmount();
+
+  function PendingDecision() {
+    return <>{usePendingContractDocumentDecision("document-1") ?? "없음"}</>;
+  }
+  function RespondAfterRender() {
+    useLayoutEffect(() => respond(), []);
+    return null;
+  }
+  const container = document.createElement("div");
+  const environment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const previous = environment.IS_REACT_ACT_ENVIRONMENT;
+  environment.IS_REACT_ACT_ENVIRONMENT = false;
+  const root = createRoot(container);
+  try {
+    root.render(<QueryClientProvider client={client}><PendingDecision /><RespondAfterRender /></QueryClientProvider>);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(client.isMutating()).toBe(0);
+    expect(container.textContent).toBe("없음");
+  } finally {
+    root.unmount();
+    environment.IS_REACT_ACT_ENVIRONMENT = previous;
+    client.clear();
+  }
 });
 
 test.each(["등록", "반려"] as const)("%s 뒤에는 열려 있는 알림·발송 대기열 목록을 바로 다시 불러온다", async (action) => {

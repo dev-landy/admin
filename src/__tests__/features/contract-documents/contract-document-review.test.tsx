@@ -1373,11 +1373,8 @@ async function renderOutsideAct(step: () => void) {
   const previous = environment.IS_REACT_ACT_ENVIRONMENT;
   environment.IS_REACT_ACT_ENVIRONMENT = false;
   try {
-    const unsubscribeMutations = client.getMutationCache().subscribe((event) => console.log("MUTATION EVENT", event.type, event.mutation?.state.status));
-    const unsubscribeQueries = client.getQueryCache().subscribe((event) => { if (event.type === "updated" && JSON.stringify(event.query.queryKey).includes("detail")) console.log("QUERY EVENT", event.action.type, event.query.state.fetchStatus); });
     step();
     await new Promise((resolve) => setTimeout(resolve, 20));
-    unsubscribeMutations(); unsubscribeQueries();
   } finally {
     environment.IS_REACT_ACT_ENVIRONMENT = previous;
   }
@@ -1600,6 +1597,20 @@ test.each([
   expect(onBack).not.toHaveBeenCalled();
 });
 
+// 목록은 처리된 계약서로 보여 주지만 캐시의 상세는 처리 전 그대로다. 운영에서는 받은 상세를 60초 동안 새 데이터로 본다.
+test.each(["등록", "반려"] as const)("다른 관리자가 %s한 계약서를 60초 안에 다시 열면 상세를 다시 받아 처리된 상태로 연다", async (action) => {
+  renderReview();
+  applyOperationalStaleTime();
+  expect(await screen.findByLabelText("세입자 이름")).toBeEnabled();
+  leaveReview();
+
+  mockDocument.mockResolvedValue(DECIDED[action]);
+  rerenderPage(<ContractDocumentReview documentId={DOCUMENT.documentId} onBack={onBack} />);
+  expect(screen.queryByLabelText("세입자 이름")).not.toBeInTheDocument();
+  await expectDecidedView(action);
+  expect(mockDocument).toHaveBeenCalledTimes(2);
+});
+
 test("다시 연 화면은 다시 받는 상세 조회가 실패하면 입력을 열지 않고, 다시 조회해 최신 상태를 받은 뒤 연다", async () => {
   let settle: (() => void) | undefined;
   mockRegister.mockImplementationOnce(() => new Promise((resolve) => {
@@ -1719,33 +1730,30 @@ test("다시 연 화면이 이어받은 등록이 실패하면 입력을 열고,
   expect(mockRegister).toHaveBeenCalledTimes(2);
 });
 
-test("등록 응답을 기다리는 동안 같은 계약서를 다시 열면 응답을 받을 때까지 입력을 열지 않고 다른 계약서는 그대로 검수한다", async () => {
-  let finish: (() => void) | undefined;
-  mockRegister.mockImplementationOnce(() => new Promise((resolve) => {
-    finish = () => resolve({ documentId: DOCUMENT.documentId, status: "REGISTERED", tenantId: TENANT.tenantId, uploadStatus: "SUBMITTED" });
-  }));
+test.each(["등록", "반려"] as const)("%s 응답을 기다리는 동안 같은 계약서를 다시 열면 응답을 받을 때까지 입력을 열지 않고 다른 계약서는 그대로 검수한다", async (action) => {
+  const decision = holdDecision(action, "success");
   mockDocument.mockImplementation(async (documentId) => ({ ...DOCUMENT, documentId }));
   await prepareRegistration();
-  fireEvent.click(screen.getByRole("button", { name: "계약 등록" }));
-  await waitFor(() => expect(finish).toBeDefined());
+  await submitDecision(action);
+  await waitFor(() => expect(decision.settle).toBeDefined());
   leaveReview();
 
-  // 다른 계약서는 이 등록과 관계없이 입력할 수 있다.
+  // 다른 계약서는 이 요청과 관계없이 입력할 수 있다.
   rerenderPage(<ContractDocumentReview documentId="document-2" onBack={onBack} />);
   expect(await screen.findByLabelText("세입자 이름")).toBeEnabled();
-  expect(screen.queryByText("등록 결과를 확인하는 중입니다.")).not.toBeInTheDocument();
+  expect(screen.queryByText(`${action} 결과를 확인하는 중입니다.`)).not.toBeInTheDocument();
   leaveReview();
 
   // 같은 계약서를 다시 열면 캐시의 상세는 아직 검수 대기지만 응답을 받기 전에는 입력을 열지 않는다.
   rerenderPage(<ContractDocumentReview documentId={DOCUMENT.documentId} onBack={onBack} />);
-  expect(await screen.findByText("등록 결과를 확인하는 중입니다.")).toBeInTheDocument();
+  expect(await screen.findByText(`${action} 결과를 확인하는 중입니다.`)).toBeInTheDocument();
   expect(screen.queryByLabelText("세입자 이름")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "계약 등록" })).not.toBeInTheDocument();
 
-  mockDocument.mockImplementation(async (documentId) => ({ ...DOCUMENT, documentId, status: "REGISTERED", tenantId: TENANT.tenantId }));
-  await act(async () => finish!());
-  await waitFor(() => expect(screen.getByLabelText("세입자 이름")).toHaveValue(TENANT.name));
-  expect(screen.queryByText("등록 결과를 확인하는 중입니다.")).not.toBeInTheDocument();
+  mockDocument.mockImplementation(async (documentId) => ({ ...DECIDED[action], documentId }));
+  await act(async () => decision.settle!());
+  await expectDecidedView(action);
+  expect(screen.queryByText(`${action} 결과를 확인하는 중입니다.`)).not.toBeInTheDocument();
   expect(document.querySelector(".ant-notification-notice-title")).toBeNull();
   expect(onBack).not.toHaveBeenCalled();
 });
